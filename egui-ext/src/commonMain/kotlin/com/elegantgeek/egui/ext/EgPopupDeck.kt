@@ -473,6 +473,8 @@ fun EgPopupDeckHost(
     router.onHandleClaim = {
         edgeJob?.cancel()
         edgeJob = null
+        edgeDragging = false
+        edgeDragDirection = 0
         if (!state.expanded) {
             handDragging = true
             handProgress = 0f
@@ -496,6 +498,8 @@ fun EgPopupDeckHost(
     router.onBodyClaim = {
         edgeJob?.cancel()
         edgeJob = null
+        edgeDragging = false
+        edgeDragDirection = 0
         bodyActive = true
         bodyDragUpPx = 0f
         bodyDragCardId = state.topCard?.id

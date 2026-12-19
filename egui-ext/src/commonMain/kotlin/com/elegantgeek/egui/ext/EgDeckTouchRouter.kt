@@ -199,9 +199,12 @@ class EgDeckTouchRouter {
         val card = geom.topCard
         if (card != null && card.contains(x, y)) {
             geom.handle?.let { if (it.contains(x, y)) return EgDeckTouchZone.HANDLE }
+        }
+        // 工具条优先于卡身：若卡顶与工具条有重叠，按钮仍需可点。
+        geom.toolbar?.let { if (it.contains(x, y)) return EgDeckTouchZone.TOOLBAR }
+        if (card != null && card.contains(x, y)) {
             return EgDeckTouchZone.BODY
         }
-        geom.toolbar?.let { if (it.contains(x, y)) return EgDeckTouchZone.TOOLBAR }
         return EgDeckTouchZone.BLANK
     }
 
