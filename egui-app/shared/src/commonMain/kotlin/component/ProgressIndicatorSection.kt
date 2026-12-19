@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -25,7 +27,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 
 fun LazyListScope.progressIndicatorSection() {
     item(key = "progressIndicator") {
-        SmallTitle(text = "ProgressIndicator")
+        SmallTitle(text = tr("ProgressIndicator"))
         val progressValues = remember { listOf(0.0f, 0.25f, 0.5f, 0.75f, 1.0f, null) }
         val animatedProgress = rememberInfiniteTransition().animateFloat(
             initialValue = 0f,

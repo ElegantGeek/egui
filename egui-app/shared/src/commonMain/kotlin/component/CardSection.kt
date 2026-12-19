@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,7 +33,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 fun LazyListScope.cardSection(backdrop: Backdrop? = null) {
     item(key = "card") {
-        SmallTitle(text = "Card")
+        SmallTitle(text = tr("Card"))
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -46,13 +48,13 @@ fun LazyListScope.cardSection(backdrop: Backdrop? = null) {
         ) {
             Text(
                 color = MiuixTheme.colorScheme.onPrimaryVariant,
-                text = "Card",
+                text = tr("Card"),
                 fontSize = 19.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 color = MiuixTheme.colorScheme.onPrimaryVariant,
-                text = "ShowIndication: true",
+                text = tr("ShowIndication: true"),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Normal,
             )
@@ -68,17 +70,17 @@ fun LazyListScope.cardSection(backdrop: Backdrop? = null) {
                 modifier = Modifier.weight(1f),
                 insideMargin = PaddingValues(16.dp),
                 pressFeedbackType = PressFeedbackType.Sink,
-                onClick = { println("Card click") },
+                onClick = { println(tr("Card click")) },
                 content = {
                     Text(
                         color = MiuixTheme.colorScheme.onSurface,
-                        text = "Card",
+                        text = tr("Card"),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        text = "PressFeedback\nType: Sink",
+                        text = tr("PressFeedback\nType: Sink"),
                         style = MiuixTheme.textStyles.paragraph,
                     )
                 },
@@ -87,17 +89,17 @@ fun LazyListScope.cardSection(backdrop: Backdrop? = null) {
                 modifier = Modifier.weight(1f),
                 insideMargin = PaddingValues(16.dp),
                 pressFeedbackType = PressFeedbackType.Tilt,
-                onLongPress = { println("Card long press") },
+                onLongPress = { println(tr("Card long press")) },
                 content = {
                     Text(
                         color = MiuixTheme.colorScheme.onSurface,
-                        text = "Card",
+                        text = tr("Card"),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        text = "PressFeedback\nType: Tilt",
+                        text = tr("PressFeedback\nType: Tilt"),
                         style = MiuixTheme.textStyles.paragraph,
                     )
                 },
@@ -128,13 +130,13 @@ private fun LongPressHoldDownCardDemo(backdrop: Backdrop?) {
         content = {
             Text(
                 color = MiuixTheme.colorScheme.onSurface,
-                text = "Card",
+                text = tr("Card"),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Medium,
             )
             Text(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                text = "Long press to show dialog",
+                text = tr("Long press to show dialog"),
                 style = MiuixTheme.textStyles.paragraph,
             )
         },
@@ -148,8 +150,8 @@ private fun LongPressHoldDownCardDemo(backdrop: Backdrop?) {
     GlassDialog(
         show = showDialog,
         backdrop = backdrop,
-        title = "Long Press Action",
-        summary = "Triggered by long pressing the card.",
+        title = tr("Long Press Action"),
+        summary = tr("Triggered by long pressing the card."),
         onDismissRequest = dismissDialog,
     ) {
         Row(
@@ -159,14 +161,14 @@ private fun LongPressHoldDownCardDemo(backdrop: Backdrop?) {
                 onClick = dismissDialog,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(text = "Cancel", style = MiuixTheme.textStyles.button)
+                Text(text = tr("Cancel"), style = MiuixTheme.textStyles.button)
             }
             GlassDialogButton(
                 onClick = dismissDialog,
                 modifier = Modifier.weight(1f),
                 role = GlassDialogButtonRole.Primary,
             ) {
-                Text(text = "Confirm", style = MiuixTheme.textStyles.button)
+                Text(text = tr("Confirm"), style = MiuixTheme.textStyles.button)
             }
         }
     }

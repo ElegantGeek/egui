@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
@@ -29,7 +31,7 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 fun LazyListScope.badgeSection() {
     item(key = "badge") {
-        SmallTitle(text = "Badge")
+        SmallTitle(text = tr("Badge"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
@@ -50,28 +52,28 @@ fun LazyListScope.badgeSection() {
                     BadgedBox(badge = { Badge() }) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Messages),
-                            contentDescription = "Messages",
+                            contentDescription = tr("Messages"),
                             modifier = Modifier.size(28.dp),
                         )
                     }
                     BadgedBox(badge = { Badge { Text("8") } }) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Email),
-                            contentDescription = "Email",
+                            contentDescription = tr("Email"),
                             modifier = Modifier.size(28.dp),
                         )
                     }
                     BadgedBox(badge = { Badge { Text("99+") } }) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
-                            contentDescription = "Settings",
+                            contentDescription = tr("Settings"),
                             modifier = Modifier.size(28.dp),
                         )
                     }
                     BadgedBox(badge = { Badge { Text("5") } }) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Favorites),
-                            contentDescription = "Favorites",
+                            contentDescription = tr("Favorites"),
                             modifier = Modifier.size(28.dp),
                         )
                     }

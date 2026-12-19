@@ -1,6 +1,8 @@
 // Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -121,14 +123,14 @@ import utils.pageScrollModifiers
 import kotlin.time.Duration.Companion.milliseconds
 
 private val NavItems: List<GlassNavigationItem> = listOf(
-    GlassNavigationItem(MiuixIcons.Symbol.Desktop.toImageVector(), "Home"),
-    GlassNavigationItem(MiuixIcons.Symbol.Add.toImageVector(), "Add"),
-    GlassNavigationItem(MiuixIcons.Symbol.Image.toImageVector(), "Image"),
-    GlassNavigationItem(MiuixIcons.Symbol.Settings.toImageVector(), "Settings"),
+    GlassNavigationItem(MiuixIcons.Symbol.Desktop.toImageVector(), tr("Home")),
+    GlassNavigationItem(MiuixIcons.Symbol.Add.toImageVector(), tr("Add")),
+    GlassNavigationItem(MiuixIcons.Symbol.Image.toImageVector(), tr("Image")),
+    GlassNavigationItem(MiuixIcons.Symbol.Settings.toImageVector(), tr("Settings")),
 )
 
-private val TabRowPlacements = listOf("TopAppBar", "List")
-private val TopBarTabRowCounts = listOf("1", "2", "3", "4")
+private val TabRowPlacements: List<String> get() = listOf(tr("TopAppBar"), tr("List"))
+private val TopBarTabRowCounts: List<String> get() = listOf("1", "2", "3", "4")
 private const val TABS_IN_TOP_BAR = 0
 private const val TABS_IN_LIST = 1
 private const val OVERLAY_NONE = 0
@@ -137,15 +139,15 @@ private const val OVERLAY_DIALOG = 2
 private const val OVERLAY_BOTTOM_SHEET = 3
 private const val OVERLAY_HALF_BOTTOM_SHEET = 4
 
-private val LogLevels = listOf("Verbose", "Debug", "Info", "Warn", "Error")
-private val LongDropdownItems = (1..20).map { "Option $it" }
+private val LogLevels: List<String> get() = listOf(tr("Verbose"), tr("Debug"), tr("Info"), tr("Warn"), tr("Error"))
+private val LongDropdownItems = (1..20).map { tr("Option $it") }
 
-private val SortOrders = listOf("Updated", "Created", "Title")
-private val PrimaryTabTitles = listOf("Sound", "Haptics")
-private val ScrollableTabTitles = listOf("All", "Apps", "Games", "Media", "Tools", "Updates")
-private val NeutralTabTitles = listOf("Home", "Widget", "Theme", "Paper")
-private val SegmentedTabTitles = listOf("Privacy", "Security")
-private val AlignedPopupLabels = listOf("Start", "Center", "End")
+private val SortOrders: List<String> get() = listOf(tr("Updated"), "Created", tr("Title"))
+private val PrimaryTabTitles: List<String> get() = listOf(tr("Sound"), tr("Haptics"))
+private val ScrollableTabTitles: List<String> get() = listOf(tr("All"), tr("Apps"), tr("Games"), tr("Media"), tr("Tools"), tr("Updates"))
+private val NeutralTabTitles: List<String> get() = listOf(tr("Home"), tr("Widget"), tr("Theme"), tr("Paper"))
+private val SegmentedTabTitles: List<String> get() = listOf(tr("Privacy"), tr("Security"))
+private val AlignedPopupLabels: List<String> get() = listOf(tr("Start"), tr("Center"), tr("End"))
 private val AlignedPopupModes = listOf(Alignment.Start, Alignment.CenterHorizontally, Alignment.End)
 
 /**
@@ -328,7 +330,7 @@ fun GlassPage(padding: PaddingValues) {
                                 ) {
                                     Icon(
                                         imageVector = MiuixIcons.Symbol.Search.toImageVector(),
-                                        contentDescription = "Search",
+                                        contentDescription = tr("Search"),
                                         modifier = Modifier.size(28.dp),
                                         tint = MiuixTheme.colorScheme.onSurface,
                                     )
@@ -342,7 +344,7 @@ fun GlassPage(padding: PaddingValues) {
             },
             topBar = {
                 GlassTopAppBar(
-                    title = "Glass Component",
+                    title = tr("Glass Component"),
                     contentModifier = Modifier.glassSearchBarTransition(searchExpanded, appState.enableBlur) { 1f }
                         .appPageTopBarInsets(),
                     expandable = !isWideScreen,
@@ -362,7 +364,7 @@ fun GlassPage(padding: PaddingValues) {
                         ) {
                             Icon(
                                 imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
-                                contentDescription = "Back",
+                                contentDescription = tr("Back"),
                                 modifier = Modifier.size(28.dp),
                                 tint = MiuixTheme.colorScheme.onSurface,
                             )
@@ -375,7 +377,7 @@ fun GlassPage(padding: PaddingValues) {
                             ) {
                                 Icon(
                                     imageVector = MiuixIcons.Symbol.Search.toImageVector(),
-                                    contentDescription = "Search",
+                                    contentDescription = tr("Search"),
                                     modifier = Modifier.size(28.dp),
                                     tint = MiuixTheme.colorScheme.onSurface,
                                 )
@@ -393,7 +395,7 @@ fun GlassPage(padding: PaddingValues) {
                             ) {
                                 Icon(
                                     imageVector = MiuixIcons.Symbol.Settings.toImageVector(),
-                                    contentDescription = "Sort",
+                                    contentDescription = tr("Sort"),
                                     modifier = Modifier.size(28.dp).glassPopupAnchorContent(menuAnchor),
                                     tint = MiuixTheme.colorScheme.onSurface,
                                 )
@@ -481,7 +483,7 @@ fun GlassPage(padding: PaddingValues) {
                     contentPadding = pageContentPadding(innerPadding, padding),
                 ) {
                     if (!tabsInTopBar) {
-                        item(key = "glass-tabs-title") { SmallTitle(text = "TabRow") }
+                        item(key = "glass-tabs-title") { SmallTitle(text = tr("TabRow")) }
                         item(key = "glass-tabs") {
                             GlassPageTabRows(
                                 backdrop = tabBackdrop,
@@ -499,7 +501,7 @@ fun GlassPage(padding: PaddingValues) {
                             )
                         }
                     }
-                    item(key = "glass-popup-title") { SmallTitle(text = "Popup") }
+                    item(key = "glass-popup-title") { SmallTitle(text = tr("Popup")) }
                     item(key = "glass-popup") {
                         Card(
                             modifier = Modifier
@@ -538,7 +540,7 @@ fun GlassPage(padding: PaddingValues) {
                             }
                         }
                     }
-                    item(key = "glass-dropdown-title") { SmallTitle(text = "Dropdown") }
+                    item(key = "glass-dropdown-title") { SmallTitle(text = tr("Dropdown")) }
                     item(key = "glass-dropdown") {
                         Card(
                             modifier = Modifier
@@ -546,8 +548,8 @@ fun GlassPage(padding: PaddingValues) {
                                 .padding(bottom = 12.dp),
                         ) {
                             GlassDropdownPreference(
-                                title = "Bluetooth Stack Log",
-                                summary = "Select a Bluetooth logging level",
+                                title = tr("Bluetooth Stack Log"),
+                                summary = tr("Select a Bluetooth logging level"),
                                 items = LogLevels,
                                 selectedIndex = logLevel,
                                 onSelectedIndexChange = { logLevel = it },
@@ -555,8 +557,8 @@ fun GlassPage(padding: PaddingValues) {
                                 visuals = popupVisuals,
                             )
                             GlassDropdownPreference(
-                                title = "Scrollable Dropdown",
-                                summary = "Scroll through a long list of options",
+                                title = tr("Scrollable Dropdown"),
+                                summary = tr("Scroll through a long list of options"),
                                 items = LongDropdownItems,
                                 selectedIndex = longDropdownIndex,
                                 onSelectedIndexChange = { longDropdownIndex = it },
@@ -565,7 +567,7 @@ fun GlassPage(padding: PaddingValues) {
                             )
                         }
                     }
-                    item(key = "layout-title") { SmallTitle(text = "Layout") }
+                    item(key = "layout-title") { SmallTitle(text = tr("Layout")) }
                     item(key = "layout") {
                         Card(
                             modifier = Modifier
@@ -574,18 +576,18 @@ fun GlassPage(padding: PaddingValues) {
                         ) {
                             if (isRuntimeShaderSupported()) {
                                 SwitchPreference(
-                                    title = "TopAppBar Progressive Blur",
+                                    title = tr("TopAppBar Progressive Blur"),
                                     checked = topAppBarProgressiveBlur,
                                     onCheckedChange = { topAppBarProgressiveBlur = it },
                                 )
                             }
                             SwitchPreference(
-                                title = "NavigationBar Search Button",
+                                title = tr("NavigationBar Search Button"),
                                 checked = navigationBarSearchButton,
                                 onCheckedChange = { navigationBarSearchButton = it },
                             )
                             GlassDropdownPreference(
-                                title = "TabRow Placement",
+                                title = tr("TabRow Placement"),
                                 items = TabRowPlacements,
                                 selectedIndex = tabRowPlacement,
                                 onSelectedIndexChange = { tabRowPlacement = it },
@@ -594,7 +596,7 @@ fun GlassPage(padding: PaddingValues) {
                             )
                             if (tabsInTopBar) {
                                 GlassDropdownPreference(
-                                    title = "TopAppBar TabRow Count",
+                                    title = tr("TopAppBar TabRow Count"),
                                     items = TopBarTabRowCounts,
                                     selectedIndex = topBarTabRowCount - 1,
                                     onSelectedIndexChange = { topBarTabRowCount = it + 1 },
@@ -604,7 +606,7 @@ fun GlassPage(padding: PaddingValues) {
                             }
                         }
                     }
-                    item(key = "controls-title") { SmallTitle(text = "Material") }
+                    item(key = "controls-title") { SmallTitle(text = tr("Material")) }
                     item(key = "controls") {
                         Card(
                             modifier = Modifier
@@ -612,7 +614,7 @@ fun GlassPage(padding: PaddingValues) {
                                 .padding(bottom = 12.dp),
                         ) {
                             GlassDropdownPreference(
-                                title = "Material",
+                                title = tr("Material"),
                                 items = GlassDemoDefaults.MaterialNames,
                                 selectedIndex = materialIndex,
                                 onSelectedIndexChange = { materialIndex = it },
@@ -620,7 +622,7 @@ fun GlassPage(padding: PaddingValues) {
                                 visuals = popupVisuals,
                             )
                             GlassDropdownPreference(
-                                title = "Bloom Stroke",
+                                title = tr("Bloom Stroke"),
                                 items = GlassDemoDefaults.StrokeNames,
                                 selectedIndex = strokeIndex,
                                 onSelectedIndexChange = { strokeIndex = it },
@@ -628,13 +630,13 @@ fun GlassPage(padding: PaddingValues) {
                                 visuals = popupVisuals,
                             )
                             SwitchPreference(
-                                title = "Wallpaper",
+                                title = tr("Wallpaper"),
                                 checked = wallpaper,
                                 onCheckedChange = { wallpaper = it },
                             )
                             ArrowPreference(
-                                title = "GlassDialog",
-                                summary = "Dialog with a glass backdrop",
+                                title = tr("GlassDialog"),
+                                summary = tr("Dialog with a glass backdrop"),
                                 holdDownState = overlayIndex == OVERLAY_DIALOG,
                                 onClick = {
                                     dialogActive = true
@@ -642,8 +644,8 @@ fun GlassPage(padding: PaddingValues) {
                                 },
                             )
                             ArrowPreference(
-                                title = "GlassBottomSheet",
-                                summary = "Sheet with a glass backdrop",
+                                title = tr("GlassBottomSheet"),
+                                summary = tr("Sheet with a glass backdrop"),
                                 holdDownState = overlayIndex == OVERLAY_BOTTOM_SHEET,
                                 onClick = {
                                     sheetActive = true
@@ -651,8 +653,8 @@ fun GlassPage(padding: PaddingValues) {
                                 },
                             )
                             ArrowPreference(
-                                title = "Half GlassBottomSheet",
-                                summary = "Half-height sheet with a glass backdrop",
+                                title = tr("Half GlassBottomSheet"),
+                                summary = tr("Half-height sheet with a glass backdrop"),
                                 holdDownState = overlayIndex == OVERLAY_HALF_BOTTOM_SHEET,
                                 onClick = {
                                     sheetActive = true
@@ -661,21 +663,21 @@ fun GlassPage(padding: PaddingValues) {
                             )
                             HorizontalDivider(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                             SliderPreference(
-                                title = "Corner Radius",
+                                title = tr("Corner Radius"),
                                 valueText = "${cornerRadius.toInt()}",
                                 value = cornerRadius / 64f,
                                 onValueChange = { cornerRadius = it * 64f },
                                 insideMargin = PaddingValues(16.dp, 16.dp, 16.dp, 0.dp),
                             )
                             SliderPreference(
-                                title = "Corner Smoothing",
+                                title = tr("Corner Smoothing"),
                                 valueText = "${(smoothing * 100).toInt() / 100f}",
                                 value = smoothing,
                                 onValueChange = { smoothing = it },
                                 insideMargin = PaddingValues(16.dp, 16.dp, 16.dp, 0.dp),
                             )
                             SliderPreference(
-                                title = "Alpha",
+                                title = tr("Alpha"),
                                 valueText = "${(alpha * 100).toInt() / 100f}",
                                 value = alpha,
                                 onValueChange = { alpha = it },
@@ -716,14 +718,14 @@ fun GlassPage(padding: PaddingValues) {
                     onMeasured = { menuWidth = with(density) { it.width.toDp() } },
                 ) {
                     GlassPopupItem(
-                        text = "View",
+                        text = tr("View"),
                         onClick = { overlayIndex = OVERLAY_NONE },
                         icon = MiuixIcons.Symbol.Image.toImageVector(),
-                        summary = "List View",
+                        summary = tr("List View"),
                         showArrow = true,
                     )
                     GlassPopupItem(
-                        text = "Sort By",
+                        text = tr("Sort By"),
                         onClick = {
                             if (overlayIndex == OVERLAY_POPUP) {
                                 submenuAnchor = latestSubmenuAnchor.rect
@@ -740,7 +742,7 @@ fun GlassPage(padding: PaddingValues) {
                         arrowRotation = { submenuArrowState.value * (1f - menuAnchor.secondaryBackProgress) },
                     )
                     GlassPopupItem(
-                        text = "Settings",
+                        text = tr("Settings"),
                         onClick = { overlayIndex = OVERLAY_NONE },
                         icon = MiuixIcons.Symbol.Settings.toImageVector(),
                     )
@@ -758,7 +760,7 @@ fun GlassPage(padding: PaddingValues) {
                 visuals = popupVisuals,
             ) {
                 GlassPopupItem(
-                    text = "Sort By",
+                    text = tr("Sort By"),
                     onClick = { submenu = false },
                     icon = MiuixIcons.Symbol.Edit.toImageVector(),
                     summary = SortOrders[sortOrder],

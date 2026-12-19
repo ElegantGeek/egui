@@ -49,6 +49,7 @@ kotlin {
                 api(projects.miuixUi)
                 api(projects.miuixPreference)
                 api(projects.miuixMaterial)
+                api(projects.eguiExt)
                 api(libs.jetbrains.compose.components.resources)
                 implementation(projects.miuixBlur)
                 implementation(projects.miuixGlass)
@@ -74,7 +75,7 @@ val generateVersionInfo =
     tasks.register<GenerateVersionInfoTask>("generateVersionInfo") {
         description = "GenerateVersionInfoTask"
         versionName.set(BuildConfig.APPLICATION_VERSION_NAME)
-        versionCode.set(1)
+        versionCode.set(2)
         outputFile.set(generatedSrcDir.map { it.file("kotlin/misc/VersionInfo.kt") })
     }
 

@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,12 +24,12 @@ import top.yukonga.miuix.kmp.basic.TextButton
 
 fun LazyListScope.buttonSection() {
     item(key = "button") {
-        var buttonText by remember { mutableStateOf("Cancel") }
-        var submitButtonText by remember { mutableStateOf("Submit") }
+        var buttonText by remember { mutableStateOf(tr("Cancel")) }
+        var submitButtonText by remember { mutableStateOf(tr("Submit")) }
         var clickCount by remember { mutableIntStateOf(0) }
         var submitClickCount by remember { mutableIntStateOf(0) }
 
-        SmallTitle(text = "Button")
+        SmallTitle(text = tr("Button"))
         Row(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
@@ -38,7 +40,7 @@ fun LazyListScope.buttonSection() {
                 text = buttonText,
                 onClick = {
                     clickCount++
-                    buttonText = "Click: $clickCount"
+                    buttonText = tr("Click: $clickCount")
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -47,7 +49,7 @@ fun LazyListScope.buttonSection() {
                 text = submitButtonText,
                 onClick = {
                     submitClickCount++
-                    submitButtonText = "Click: $submitClickCount"
+                    submitButtonText = tr("Click: $submitClickCount")
                 },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -60,14 +62,14 @@ fun LazyListScope.buttonSection() {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             TextButton(
-                text = "Disabled",
+                text = tr("Disabled"),
                 onClick = {},
                 modifier = Modifier.weight(1f),
                 enabled = false,
             )
             Spacer(Modifier.width(12.dp))
             TextButton(
-                text = "Disabled",
+                text = tr("Disabled"),
                 onClick = {},
                 enabled = false,
                 modifier = Modifier.weight(1f),
@@ -75,4 +77,5 @@ fun LazyListScope.buttonSection() {
             )
         }
     }
+    eguiPillButtonDemo()
 }

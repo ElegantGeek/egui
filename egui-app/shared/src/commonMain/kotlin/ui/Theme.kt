@@ -3,6 +3,8 @@
 
 package ui
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -81,13 +83,13 @@ fun isInDarkTheme(): Boolean = when (LocalColorMode.current) {
 }
 
 val KeyColors: List<Pair<String, Color>> = listOf(
-    "Blue" to Color(0xFF3482FF),
-    "Green" to Color(0xFF36D167),
-    "Purple" to Color(0xFF7C4DFF),
-    "Yellow" to Color(0xFFFFB21D),
-    "Orange" to Color(0xFFFF5722),
-    "Pink" to Color(0xFFE91E63),
-    "Teal" to Color(0xFF00BCD4),
+    tr("Blue") to Color(0xFF3482FF),
+    tr("Green") to Color(0xFF36D167),
+    tr("Purple") to Color(0xFF7C4DFF),
+    tr("Yellow") to Color(0xFFFFB21D),
+    tr("Orange") to Color(0xFFFF5722),
+    tr("Pink") to Color(0xFFE91E63),
+    tr("Teal") to Color(0xFF00BCD4),
 )
 
 fun keyColorFor(index: Int): Color? = if (index <= 0) null else KeyColors.getOrNull(index - 1)?.second

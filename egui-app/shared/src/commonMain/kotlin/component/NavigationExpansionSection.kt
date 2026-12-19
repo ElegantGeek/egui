@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import LocalNavigator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,7 +50,7 @@ private val StarShape = GenericShape { size, _ ->
 
 fun LazyListScope.navigationExpansionSection(origin: String) {
     item(key = "nav_expansion") {
-        SmallTitle(text = "Component expansion")
+        SmallTitle(text = tr("Component expansion"))
         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             ExpansionPreference(
                 destination = Route.ExpansionDetail(origin, 1),
@@ -75,8 +77,8 @@ private fun ExpansionPreference(
     val navigator = LocalNavigator.current
     val sourceColor = MiuixTheme.colorScheme.surfaceContainer
     ArrowPreference(
-        title = "Push another Navigation page",
-        summary = "Component expansion",
+        title = tr("Push another Navigation page"),
+        summary = tr("Component expansion"),
         modifier = Modifier.navTransitionSource(destination, containerColor = sourceColor, corners = corners, sourceKey = "expansion-${destination.id}")
             .absoluteSquircleSurface(sourceColor, corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft),
         onClick = { navigator.push(destination) },
@@ -92,7 +94,7 @@ private fun ExpansionCard(destination: Route.ExpansionDetail, modifier: Modifier
         onClick = { navigator.push(destination) },
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = "Title")
+            Text(text = tr("Title"))
         }
     }
 }
@@ -109,7 +111,7 @@ private fun ExpansionShapeCard(destination: Route.ExpansionDetail, shape: Shape,
         onClick = { navigator.push(destination) },
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = "Title")
+            Text(text = tr("Title"))
         }
     }
 }

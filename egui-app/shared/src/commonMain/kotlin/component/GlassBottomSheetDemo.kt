@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,14 +74,14 @@ internal fun GlassBottomSheetDemo(
     val isScrolled by remember(pagerState, scrollStates) {
         derivedStateOf { scrollStates[pagerState.currentPage].value > 0 }
     }
-    val tabTitles = remember { listOf("Featured", "Shortcuts") }
+    val tabTitles = remember { listOf(tr("Featured"), tr("Shortcuts")) }
     GlassBottomSheet(
         show = show,
         insideMargin = DpSize(0.dp, 0.dp),
         modifier = modifier,
         progressiveBlur = true,
         scrollOffset = { scrollStates[pagerState.currentPage].value.toFloat() },
-        title = "Glass BottomSheet",
+        title = tr("Glass BottomSheet"),
         backdrop = backdrop,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
@@ -92,7 +94,7 @@ internal fun GlassBottomSheetDemo(
             ) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
-                    contentDescription = "Close",
+                    contentDescription = tr("Close"),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )
             }
@@ -104,7 +106,7 @@ internal fun GlassBottomSheetDemo(
             ) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
-                    contentDescription = "Confirm",
+                    contentDescription = tr("Confirm"),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )
             }
@@ -147,8 +149,8 @@ internal fun GlassBottomSheetDemo(
                 if (page == 0) {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         BasicComponent(
-                            title = "Drag or scroll",
-                            summary = "Drag the handle or scroll the content to try the sheet material.",
+                            title = tr("Drag or scroll"),
+                            summary = tr("Drag the handle or scroll the content to try the sheet material."),
                             onClick = {},
                         )
                     }
@@ -156,8 +158,8 @@ internal fun GlassBottomSheetDemo(
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
                             repeat(4) { index ->
                                 BasicComponent(
-                                    title = "Sheet item ${group * 4 + index + 1}",
-                                    summary = "Content stays sharp above the blurred page.",
+                                    title = tr("Sheet item ${group * 4 + index + 1}"),
+                                    summary = tr("Content stays sharp above the blurred page."),
                                     onClick = {},
                                 )
                             }
@@ -168,15 +170,15 @@ internal fun GlassBottomSheetDemo(
                         modifier = Modifier.fillMaxWidth(),
                         role = GlassDialogButtonRole.Primary,
                     ) {
-                        Text("Done", style = MiuixTheme.textStyles.button)
+                        Text(tr("Done"), style = MiuixTheme.textStyles.button)
                     }
                 } else {
                     repeat(4) { group ->
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
                             repeat(4) { index ->
                                 BasicComponent(
-                                    title = "Shortcut ${group * 4 + index + 1}",
-                                    summary = "Swipe horizontally or tap tabs to switch pages.",
+                                    title = tr("Shortcut ${group * 4 + index + 1}"),
+                                    summary = tr("Swipe horizontally or tap tabs to switch pages."),
                                     onClick = {},
                                 )
                             }
@@ -203,7 +205,7 @@ internal fun GlassHalfBottomSheetDemo(
     GlassBottomSheet(
         show = show,
         modifier = modifier,
-        title = "Half BottomSheet",
+        title = tr("Half BottomSheet"),
         backdrop = backdrop,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
@@ -213,7 +215,7 @@ internal fun GlassHalfBottomSheetDemo(
             IconButton(onClick = onDismissRequest) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
-                    contentDescription = "Close",
+                    contentDescription = tr("Close"),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )
             }
@@ -222,7 +224,7 @@ internal fun GlassHalfBottomSheetDemo(
             IconButton(onClick = onDismissRequest) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
-                    contentDescription = "Confirm",
+                    contentDescription = tr("Confirm"),
                     tint = MiuixTheme.colorScheme.onSurface,
                 )
             }
@@ -238,20 +240,20 @@ internal fun GlassHalfBottomSheetDemo(
             GlassTextField(
                 state = textFieldState,
                 modifier = Modifier.fillMaxWidth(),
-                label = "Text field",
+                label = tr("Text field"),
                 useLabelAsPlaceholder = true,
             )
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 repeat(5) { index ->
                     BasicComponent(
-                        title = "Setting ${index + 1}",
+                        title = tr("Setting ${index + 1}"),
                         onClick = {},
                     )
                 }
             }
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 BasicComponent(
-                    title = "More settings",
+                    title = tr("More settings"),
                     onClick = onDismissRequest,
                 )
             }

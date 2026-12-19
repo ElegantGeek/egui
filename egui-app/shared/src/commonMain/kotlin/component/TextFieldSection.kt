@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,7 +28,7 @@ fun LazyListScope.textFieldSection() {
         val text3 = rememberTextFieldState(initialText = "")
         val text4 = rememberTextFieldState(initialText = "")
 
-        SmallTitle(text = "TextField")
+        SmallTitle(text = tr("TextField"))
         TextField(
             state = text1,
             modifier = Modifier
@@ -37,7 +39,7 @@ fun LazyListScope.textFieldSection() {
         )
         TextField(
             state = text2,
-            label = "With title",
+            label = tr("With title"),
             modifier = Modifier
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
@@ -46,7 +48,7 @@ fun LazyListScope.textFieldSection() {
         )
         TextField(
             state = text3,
-            label = "State-based (max 20)",
+            label = tr("State-based (max 20)"),
             inputTransformation = InputTransformation.maxLengthReject(20),
             modifier = Modifier
                 .padding(horizontal = 12.dp)
@@ -56,7 +58,7 @@ fun LazyListScope.textFieldSection() {
         )
         TextField(
             state = text4,
-            label = "Placeholder & SingleLine",
+            label = tr("Placeholder & SingleLine"),
             useLabelAsPlaceholder = true,
             lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier

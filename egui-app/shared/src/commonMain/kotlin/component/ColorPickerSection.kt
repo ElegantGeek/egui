@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,7 +82,7 @@ fun LazyListScope.colorPaletteSection() {
             )
         }
         ColorCodeSection(selectedColor)
-        SmallTitle(text = "Settings")
+        SmallTitle(text = tr("Settings"))
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -88,22 +90,22 @@ fun LazyListScope.colorPaletteSection() {
                 .padding(bottom = 12.dp),
         ) {
             SwitchPreference(
-                title = "Grayscale Column",
+                title = tr("Grayscale Column"),
                 checked = includeGrayColumn,
                 onCheckedChange = { includeGrayColumn = it },
             )
             SwitchPreference(
-                title = "Color Preview",
+                title = tr("Color Preview"),
                 checked = showPreview,
                 onCheckedChange = { showPreview = it },
             )
 
             HorizontalDivider(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 
-            PaletteSettingSlider("Rows", rows, 3..12, onValueChange = { rows = it })
-            PaletteSettingSlider("Hue Columns", hueColumns, 6..18, onValueChange = { hueColumns = it })
+            PaletteSettingSlider(tr("Rows"), rows, 3..12, onValueChange = { rows = it })
+            PaletteSettingSlider(tr("Hue Columns"), hueColumns, 6..18, onValueChange = { hueColumns = it })
             PaletteSettingSlider(
-                title = "Corner Radius",
+                title = tr("Corner Radius"),
                 value = cornerRadius,
                 range = 0..32,
                 unit = " dp",
@@ -157,7 +159,7 @@ private fun ColorPickerDemo(glassBackdrop: Backdrop?) = Column {
         )
     }
     ColorCodeSection(selectedColor)
-    SmallTitle(text = "Settings")
+    SmallTitle(text = tr("Settings"))
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -165,14 +167,14 @@ private fun ColorPickerDemo(glassBackdrop: Backdrop?) = Column {
             .padding(bottom = 12.dp),
     ) {
         GlassDropdownPreference(
-            title = "Color Space",
+            title = tr("Color Space"),
             items = colorSpaceNames,
             selectedIndex = colorSpaceIndex,
             onSelectedIndexChange = { colorSpaceIndex = it },
             backdrop = glassBackdrop,
         )
         SwitchPreference(
-            title = "Color Preview",
+            title = tr("Color Preview"),
             checked = showPreview,
             onCheckedChange = { showPreview = it },
         )
@@ -198,16 +200,16 @@ private fun ColorCodeSection(selectedColor: Color) = Column {
     val saturationPercent = (saturation * 100).roundToInt()
     val lightnessPercent = (lightness * 100).roundToInt()
 
-    SmallTitle(text = "Color Code")
+    SmallTitle(text = tr("Color Code"))
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .padding(bottom = 12.dp),
     ) {
-        ColorCodeRow(label = "HEX", value = "#$hex")
-        ColorCodeRow(label = "RGBA", value = "$red, $green, $blue, $opacity")
-        ColorCodeRow(label = "HSL", value = "$hueDegrees°, $saturationPercent%, $lightnessPercent%")
+        ColorCodeRow(label = tr("HEX"), value = "#$hex")
+        ColorCodeRow(label = tr("RGBA"), value = "$red, $green, $blue, $opacity")
+        ColorCodeRow(label = tr("HSL"), value = "$hueDegrees°, $saturationPercent%, $lightnessPercent%")
     }
 }
 
@@ -232,7 +234,7 @@ private fun ColorCodeRow(label: String, value: String) {
                 modifier = Modifier
                     .pointerInput(Unit) { detectTapGestures(onLongPress = { copyValue() }) }
                     .semantics {
-                        onLongClick(label = "Copy $label") {
+                        onLongClick(label = tr("Copy $label")) {
                             copyValue()
                             true
                         }

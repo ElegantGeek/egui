@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.getValue
@@ -34,7 +36,7 @@ fun LazyListScope.dropdownPopupSection() {
         var holdWindow by remember { mutableStateOf(false) }
         var overlaySelected by remember { mutableIntStateOf(0) }
         var windowSelected by remember { mutableIntStateOf(0) }
-        val options = remember { listOf("Name", "Date", "Size") }
+        val options = remember { listOf(tr("Name"), tr("Date"), tr("Size")) }
         val overlayEntry = remember(overlaySelected) {
             DropdownEntry(
                 items = options.mapIndexed { index, text ->
@@ -60,20 +62,20 @@ fun LazyListScope.dropdownPopupSection() {
         val dropdownColors = DropdownDefaults.dropdownColors()
         val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
 
-        SmallTitle(text = "Dropdown Popup")
+        SmallTitle(text = tr("Dropdown Popup"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
         ) {
             BasicComponent(
-                title = "OverlayDropdownPopup",
-                summary = "Sort by ${options[overlaySelected]} · select to close",
+                title = tr("OverlayDropdownPopup"),
+                summary = tr("Sort by ${options[overlaySelected]} · select to close"),
                 onClick = {
                     showOverlay = true
                     holdOverlay = true
                 },
-                onClickLabel = "Choose overlay sort order",
+                onClickLabel = tr("Choose overlay sort order"),
                 role = Role.DropdownList,
                 holdDownState = holdOverlay,
                 endActions = {
@@ -93,13 +95,13 @@ fun LazyListScope.dropdownPopupSection() {
                 },
             )
             BasicComponent(
-                title = "WindowDropdownPopup",
-                summary = "Sort by ${options[windowSelected]} · select to close",
+                title = tr("WindowDropdownPopup"),
+                summary = tr("Sort by ${options[windowSelected]} · select to close"),
                 onClick = {
                     showWindow = true
                     holdWindow = true
                 },
-                onClickLabel = "Choose window sort order",
+                onClickLabel = tr("Choose window sort order"),
                 role = Role.DropdownList,
                 holdDownState = holdWindow,
                 endActions = {
@@ -127,8 +129,8 @@ fun LazyListScope.dropdownPopupSection() {
         var overlaySelected by remember { mutableIntStateOf(0) }
         var windowSelected by remember { mutableIntStateOf(0) }
         var windowOrderSelected by remember { mutableIntStateOf(0) }
-        val options = remember { listOf("Name", "Date", "Size") }
-        val orderOptions = remember { listOf("Ascending", "Descending") }
+        val options = remember { listOf(tr("Name"), tr("Date"), tr("Size")) }
+        val orderOptions = remember { listOf(tr("Ascending"), tr("Descending")) }
         val overlayEntry = remember(overlaySelected) {
             DropdownEntry(
                 items = options.mapIndexed { index, text ->
@@ -165,28 +167,28 @@ fun LazyListScope.dropdownPopupSection() {
         val dropdownColors = DropdownDefaults.dropdownColors()
         val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
 
-        SmallTitle(text = "Dropdown Dialog")
+        SmallTitle(text = tr("Dropdown Dialog"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
         ) {
             BasicComponent(
-                title = "OverlayDropdownDialog",
-                summary = "Sort by ${options[overlaySelected]} · select, then Done",
+                title = tr("OverlayDropdownDialog"),
+                summary = tr("Sort by ${options[overlaySelected]} · select, then Done"),
                 onClick = {
                     showOverlay = true
                     holdOverlay = true
                 },
-                onClickLabel = "Open overlay sort dialog",
+                onClickLabel = tr("Open overlay sort dialog"),
                 role = Role.DropdownList,
                 holdDownState = holdOverlay,
                 endActions = {
                     DropdownArrowEndAction(actionColor = actionColor)
                     OverlayDropdownDialog(
                         entry = overlayEntry,
-                        title = "Sort by",
-                        dialogButtonString = "Done",
+                        title = tr("Sort by"),
+                        dialogButtonString = tr("Done"),
                         show = showOverlay,
                         onDismiss = {
                             showOverlay = false
@@ -199,21 +201,21 @@ fun LazyListScope.dropdownPopupSection() {
                 },
             )
             BasicComponent(
-                title = "WindowDropdownDialog",
+                title = tr("WindowDropdownDialog"),
                 summary = "${options[windowSelected]} · ${orderOptions[windowOrderSelected]} · select, then Done",
                 onClick = {
                     showWindow = true
                     holdWindow = true
                 },
-                onClickLabel = "Open grouped window sort dialog",
+                onClickLabel = tr("Open grouped window sort dialog"),
                 role = Role.DropdownList,
                 holdDownState = holdWindow,
                 endActions = {
                     DropdownArrowEndAction(actionColor = actionColor)
                     WindowDropdownDialog(
                         entries = windowEntries,
-                        title = "Sort and order",
-                        dialogButtonString = "Done",
+                        title = tr("Sort and order"),
+                        dialogButtonString = tr("Done"),
                         show = showWindow,
                         onDismiss = {
                             showWindow = false

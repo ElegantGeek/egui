@@ -3,6 +3,8 @@
 
 @file:OptIn(ExperimentalScrollBarApi::class)
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -79,7 +81,7 @@ fun ColorPage(
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 AdaptiveTopAppBar(
-                    title = "Color",
+                    title = tr("Color"),
                     showTopAppBar = appState.showTopAppBar,
                     isWideScreen = isWideScreen,
                     scrollBehavior = topAppBarScrollBehavior,
@@ -103,31 +105,31 @@ fun ColorPage(
             ) {
                 colorPaletteSection(
                     keyPrefix = "current",
-                    title = "Current Theme Colors",
+                    title = tr("Current Theme Colors"),
                     containerColor = currentColors.surfaceContainer,
                     rows = currentRows,
                 )
                 colorPaletteSection(
                     keyPrefix = "light",
-                    title = "Light Theme Colors",
+                    title = tr("Light Theme Colors"),
                     containerColor = LightColorScheme.surfaceContainer,
                     rows = LightColorRows,
                 )
                 colorPaletteSection(
                     keyPrefix = "dynamic_light",
-                    title = "Dynamic Light Colors",
+                    title = tr("Dynamic Light Colors"),
                     containerColor = dynLight.surfaceContainer,
                     rows = dynLightRows,
                 )
                 colorPaletteSection(
                     keyPrefix = "dark",
-                    title = "Dark Theme Colors",
+                    title = tr("Dark Theme Colors"),
                     containerColor = DarkColorScheme.surfaceContainer,
                     rows = DarkColorRows,
                 )
                 colorPaletteSection(
                     keyPrefix = "dynamic_dark",
-                    title = "Dynamic Dark Colors",
+                    title = tr("Dynamic Dark Colors"),
                     containerColor = dynDark.surfaceContainer,
                     rows = dynDarkRows,
                     bottomPadding = false,

@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.getValue
@@ -58,49 +60,49 @@ fun LazyListScope.spinnerSection() {
                     icon = {
                         Icon(
                             DefaultSpinnerIconPainter,
-                            "Icon",
+                            tr("Icon"),
                             Modifier.padding(end = 12.dp),
                             Color(0xFFFF5B29),
                         )
                     },
-                    text = "Option 1",
-                    summary = "Red",
+                    text = tr("Option 1"),
+                    summary = tr("Red"),
                 ),
                 DropdownItem(
                     icon = {
                         Icon(
                             DefaultSpinnerIconPainter,
-                            "Icon",
+                            tr("Icon"),
                             Modifier.padding(end = 12.dp),
                             Color(0xFF36D167),
                         )
                     },
-                    text = "Option 2",
-                    summary = "Green",
+                    text = tr("Option 2"),
+                    summary = tr("Green"),
                 ),
                 DropdownItem(
                     icon = {
                         Icon(
                             DefaultSpinnerIconPainter,
-                            "Icon",
+                            tr("Icon"),
                             Modifier.padding(end = 12.dp),
                             Color(0xFF3482FF),
                         )
                     },
-                    text = "Option 3",
-                    summary = "Blue",
+                    text = tr("Option 3"),
+                    summary = tr("Blue"),
                 ),
                 DropdownItem(
                     icon = {
                         Icon(
                             DefaultSpinnerIconPainter,
-                            "Icon",
+                            tr("Icon"),
                             Modifier.padding(end = 12.dp),
                             Color(0xFFFFB21D),
                         )
                     },
-                    text = "Option 4",
-                    summary = "Yellow",
+                    text = tr("Option 4"),
+                    summary = tr("Yellow"),
                 ),
             )
         }
@@ -169,86 +171,86 @@ fun LazyListScope.spinnerSection() {
             )
         }
 
-        SmallTitle(text = "Spinner")
+        SmallTitle(text = tr("Spinner"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
         ) {
             OverlaySpinnerPreference(
-                title = "SpinnerPref (O)",
-                summary = if (overlayExpanded) "Expanded" else "Collapsed",
+                title = tr("SpinnerPref (O)"),
+                summary = if (overlayExpanded) tr("Expanded") else tr("Collapsed"),
                 items = spinnerOptions,
                 selectedIndex = superSpinnerOptionSelected.value,
                 onSelectedIndexChange = { newOption -> superSpinnerOptionSelected.value = newOption },
                 onExpandedChange = { overlayExpanded = it },
             )
             WindowSpinnerPreference(
-                title = "SpinnerPref (W)",
-                summary = if (windowExpanded) "Expanded" else "Collapsed",
+                title = tr("SpinnerPref (W)"),
+                summary = if (windowExpanded) tr("Expanded") else tr("Collapsed"),
                 items = spinnerOptions,
                 selectedIndex = windowSpinnerOptionSelected.value,
                 onSelectedIndexChange = { newOption -> windowSpinnerOptionSelected.value = newOption },
                 onExpandedChange = { windowExpanded = it },
             )
             OverlaySpinnerPreference(
-                title = "SpinnerPref (O)",
-                summary = "As Dialog (O)" + if (overlayDialogExpanded) " (Expanded)" else " (Collapsed)",
-                dialogButtonString = "OK",
+                title = tr("SpinnerPref (O)"),
+                summary = tr("As Dialog (O)") + if (overlayDialogExpanded) " (Expanded)" else " (Collapsed)",
+                dialogButtonString = tr("OK"),
                 items = spinnerOptions,
                 selectedIndex = superSpinnerOptionSelectedDialog.value,
                 onSelectedIndexChange = { newOption -> superSpinnerOptionSelectedDialog.value = newOption },
                 onExpandedChange = { overlayDialogExpanded = it },
             )
             WindowSpinnerPreference(
-                title = "SpinnerPref (W)",
-                summary = "As Dialog (W)" + if (windowDialogExpanded) " (Expanded)" else " (Collapsed)",
-                dialogButtonString = "OK",
+                title = tr("SpinnerPref (W)"),
+                summary = tr("As Dialog (W)") + if (windowDialogExpanded) " (Expanded)" else " (Collapsed)",
+                dialogButtonString = tr("OK"),
                 items = spinnerOptions,
                 selectedIndex = windowSpinnerOptionSelectedDialog.value,
                 onSelectedIndexChange = { newOption -> windowSpinnerOptionSelectedDialog.value = newOption },
                 onExpandedChange = { windowDialogExpanded = it },
             )
             OverlaySpinnerPreference(
-                title = "Grouped SpinnerPref (O)",
-                summary = if (overlayGroupedExpanded) "Expanded" else "Collapsed",
+                title = tr("Grouped SpinnerPref (O)"),
+                summary = if (overlayGroupedExpanded) tr("Expanded") else tr("Collapsed"),
                 entries = overlayGroupedSpinnerOptions,
                 collapseOnSelection = false,
                 onExpandedChange = { overlayGroupedExpanded = it },
             )
             WindowSpinnerPreference(
-                title = "Grouped SpinnerPref (W)",
-                summary = if (windowGroupedExpanded) "Expanded" else "Collapsed",
+                title = tr("Grouped SpinnerPref (W)"),
+                summary = if (windowGroupedExpanded) tr("Expanded") else tr("Collapsed"),
                 entries = windowGroupedSpinnerOptions,
                 collapseOnSelection = false,
                 onExpandedChange = { windowGroupedExpanded = it },
             )
             OverlaySpinnerPreference(
-                title = "Grouped SpinnerPref (O)",
-                summary = "As Dialog (O)" + if (overlayGroupedDialogExpanded) " (Expanded)" else " (Collapsed)",
-                dialogButtonString = "OK",
+                title = tr("Grouped SpinnerPref (O)"),
+                summary = tr("As Dialog (O)") + if (overlayGroupedDialogExpanded) " (Expanded)" else " (Collapsed)",
+                dialogButtonString = tr("OK"),
                 entries = overlayGroupedDialogSpinnerOptions,
                 onExpandedChange = { overlayGroupedDialogExpanded = it },
             )
             WindowSpinnerPreference(
-                title = "Grouped SpinnerPref (W)",
-                summary = "As Dialog (W)" + if (windowGroupedDialogExpanded) " (Expanded)" else " (Collapsed)",
-                dialogButtonString = "OK",
+                title = tr("Grouped SpinnerPref (W)"),
+                summary = tr("As Dialog (W)") + if (windowGroupedDialogExpanded) " (Expanded)" else " (Collapsed)",
+                dialogButtonString = tr("OK"),
                 entries = windowGroupedDialogSpinnerOptions,
                 onExpandedChange = { windowGroupedDialogExpanded = it },
             )
             OverlaySpinnerPreference(
-                title = "Disabled SpinnerPref (O)",
-                summary = "Collapsed",
-                items = listOf(DropdownItem(text = "Option 5")),
+                title = tr("Disabled SpinnerPref (O)"),
+                summary = tr("Collapsed"),
+                items = listOf(DropdownItem(text = tr("Option 5"))),
                 selectedIndex = 0,
                 onSelectedIndexChange = {},
                 enabled = false,
             )
             WindowSpinnerPreference(
-                title = "Disabled SpinnerPref (W)",
-                summary = "Collapsed",
-                items = listOf(DropdownItem(text = "Option 6")),
+                title = tr("Disabled SpinnerPref (W)"),
+                summary = tr("Collapsed"),
+                items = listOf(DropdownItem(text = tr("Option 6"))),
                 selectedIndex = 0,
                 onSelectedIndexChange = {},
                 enabled = false,
@@ -291,7 +293,7 @@ private fun groupedSpinnerOptions(
     DropdownEntry(
         items = spinnerOptions.mapIndexed { index, item ->
             item.copy(
-                text = "Option ${index + 1}",
+                text = tr("Option ${index + 1}"),
                 enabled = index % 2 == 0,
                 selected = group3SelectedIndex == index,
                 onClick = {

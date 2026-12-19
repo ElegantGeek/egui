@@ -3,6 +3,8 @@
 
 @file:OptIn(ExperimentalScrollBarApi::class)
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -73,7 +75,7 @@ fun ComponentPage(
     if (demo == ComponentDemo.Snackbar) {
         val snackbarHostState = remember { SnackbarHostState() }
         ComponentPageContent(
-            title = demo.title,
+            title = tr(demo.title),
             padding = padding,
             onBack = { navigator.pop() },
             extraTop = 0.dp,
@@ -83,7 +85,7 @@ fun ComponentPage(
         }
     } else {
         ComponentPageContent(
-            title = demo.title,
+            title = tr(demo.title),
             padding = padding,
             onBack = { navigator.pop() },
             glassEnabled = isRuntimeShaderSupported() && when (demo) {
@@ -131,7 +133,7 @@ fun ComponentPage(
 
                 ComponentDemo.ProgressiveBlur -> progressiveBlurSection()
 
-                ComponentDemo.Snackbar -> error("Snackbar requires its own host")
+                ComponentDemo.Snackbar -> error(tr("Snackbar requires its own host"))
             }
         }
     }

@@ -44,6 +44,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -148,6 +149,12 @@ import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
+import com.elegantgeek.egui.ext.EgPopupDeckHost
+import com.elegantgeek.egui.ext.EgTokens
+import com.elegantgeek.egui.ext.LocalEgPalette
+import com.elegantgeek.egui.ext.LocalEgPopupDeck
+import com.elegantgeek.egui.ext.rememberEgPopupDeckState
+import com.elegantgeek.egui.i18n.tr
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 import ui.isInDarkTheme
 import utils.FPSMonitor
@@ -170,11 +177,10 @@ private object UIConstants {
     const val ICON_PAGE_INDEX = 1
     const val COLOR_PAGE_INDEX = 2
     const val TEXT_STYLE_PAGE_INDEX = 3
-    const val EGUI_PAGE_INDEX = 5
-    const val PAGE_COUNT = 6
+    const val PAGE_COUNT = 5
     const val GITHUB_URL = "https://github.com/elegantgeek/egui"
 
-    val PAGE_TITLES = listOf("Home", "Icon", "Color", "TextStyle", "Settings", "EGUI")
+    val PAGE_TITLES: List<String> get() = listOf(tr("Home"), tr("Icon"), tr("Color"), tr("TextStyle"), tr("Settings"))
 }
 
 enum class FloatingNavigationBarAlignment(val value: Int) {
@@ -211,14 +217,13 @@ fun AppContent(
     val backStack = rememberNavBackStack<Route>(Route.Main)
     val navigator = remember { Navigator(backStack) }
 
-    val navigationItems = remember {
+    val navigationItems = remember(appState.language) {
         listOf(
             NavigationItem(UIConstants.PAGE_TITLES[0], MiuixIcons.Symbol.HomeScreen.toImageVector()),
             NavigationItem(UIConstants.PAGE_TITLES[1], MiuixIcons.Symbol.Photos.toImageVector()),
             NavigationItem(UIConstants.PAGE_TITLES[2], MiuixIcons.Symbol.DecorationMaintenance.toImageVector()),
             NavigationItem(UIConstants.PAGE_TITLES[3], MiuixIcons.Symbol.Book.toImageVector()),
             NavigationItem(UIConstants.PAGE_TITLES[4], MiuixIcons.Symbol.AppSettings.toImageVector()),
-            NavigationItem(UIConstants.PAGE_TITLES[5], MiuixIcons.Symbol.Custom.toImageVector()),
         )
     }
 
@@ -275,8 +280,13 @@ fun AppContent(
         },
     )
     val topLayer = remember { TopLayerState() }
+    val egPopupDeck = rememberEgPopupDeckState()
+    val popupBackdrop = rememberBlurBackdrop()
+    val isDarkTheme = isInDarkTheme()
 
     CompositionLocalProvider(
+        LocalEgPopupDeck provides egPopupDeck,
+        LocalEgPalette provides EgTokens.palette(isDarkTheme),
         LocalNavigator provides navigator,
         LocalMainPagerState provides mainPagerState,
         LocalIsWideScreen provides isWideScreen,
@@ -288,7 +298,6 @@ fun AppContent(
         val navCornerRadius = if (isInMultiWindowMode()) 0.dp else rememberNavSystemCornerRadius()
         val isCrossActivityStyle = appState.navTransitionStyle == 1
         val backdropColor = MiuixTheme.colorScheme.surface
-        val isDarkTheme = isInDarkTheme()
         val effects = remember(
             appState.enableCornerClip,
             navCornerRadius,
@@ -382,6 +391,13 @@ fun AppContent(
                                         } else {
                                             Modifier
                                         },
+                                    )
+                                    .then(
+                                        if (popupBackdrop != null) {
+                                            Modifier.layerBackdrop(popupBackdrop)
+                                        } else {
+                                            Modifier
+                                        },
                                     ),
                             ) {
                                 AppNavHost(
@@ -409,6 +425,10 @@ fun AppContent(
                         }
                     }
                     TopLayerHost(topLayer)
+                    EgPopupDeckHost(
+                        state = egPopupDeck,
+                        backdrop = popupBackdrop,
+                    )
                 }
             }
         }
@@ -574,8 +594,8 @@ private fun PersistentGlassNavigationRail(
     }
     val secondaryItems = remember {
         listOf(
-            GlassNavigationItem(icon = MiuixIcons.Symbol.Custom.toImageVector(), label = "Preferences"),
-            GlassNavigationItem(icon = MiuixIcons.Symbol.Wallpaper.toImageVector(), label = "Glass"),
+            GlassNavigationItem(icon = MiuixIcons.Symbol.Custom.toImageVector(), label = tr("Preferences")),
+            GlassNavigationItem(icon = MiuixIcons.Symbol.Wallpaper.toImageVector(), label = tr("Glass")),
         )
     }
     val selectedIndex = when (currentRoute) {
@@ -926,21 +946,21 @@ private fun FloatingToolbar(
                     IconButton(onClick = { /* Action 1 */ }) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
-                            contentDescription = "Edit",
+                            contentDescription = tr("Edit"),
                             tint = iconTint,
                         )
                     }
                     IconButton(onClick = { /* Action 2 */ }) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
-                            contentDescription = "Delete",
+                            contentDescription = tr("Delete"),
                             tint = iconTint,
                         )
                     }
                     IconButton(onClick = { /* Action 3 */ }) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
-                            contentDescription = "More",
+                            contentDescription = tr("More"),
                             tint = iconTint,
                         )
                     }
@@ -1077,16 +1097,15 @@ private fun AppPage(
     page: Int,
     padding: PaddingValues,
 ) {
-    when (page) {
-        UIConstants.MAIN_PAGE_INDEX -> MainPage(padding = padding)
-        UIConstants.ICON_PAGE_INDEX -> IconsPage(padding = padding)
-        UIConstants.COLOR_PAGE_INDEX -> ColorPage(padding = padding)
-        UIConstants.TEXT_STYLE_PAGE_INDEX -> TextStylePage(padding = padding)
-        UIConstants.EGUI_PAGE_INDEX -> {
-            val extraPage = LocalExtraPage.current
-            if (extraPage != null) extraPage(padding) else Box(Modifier.fillMaxSize())
+    val language = LocalAppState.current.language
+    key(language) {
+        when (page) {
+            UIConstants.MAIN_PAGE_INDEX -> MainPage(padding = padding)
+            UIConstants.ICON_PAGE_INDEX -> IconsPage(padding = padding)
+            UIConstants.COLOR_PAGE_INDEX -> ColorPage(padding = padding)
+            UIConstants.TEXT_STYLE_PAGE_INDEX -> TextStylePage(padding = padding)
+            else -> SettingsPage(padding = padding)
         }
-        else -> SettingsPage(padding = padding)
     }
 }
 

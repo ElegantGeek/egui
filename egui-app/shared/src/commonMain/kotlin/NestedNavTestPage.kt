@@ -3,6 +3,8 @@
 
 @file:OptIn(ExperimentalScrollBarApi::class)
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,7 +76,7 @@ fun NestedNavTestPage(padding: PaddingValues) {
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 AdaptiveTopAppBar(
-                    title = "Nested Navigation",
+                    title = tr("Nested Navigation"),
                     showTopAppBar = appState.showTopAppBar,
                     isWideScreen = isWideScreen,
                     scrollBehavior = topAppBarScrollBehavior,
@@ -107,13 +109,13 @@ fun NestedNavTestPage(padding: PaddingValues) {
             ) {
                 item(key = "nested_hint") {
                     Column {
-                        SmallTitle(text = "Back semantics")
+                        SmallTitle(text = tr("Back semantics"))
                         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                             BasicComponent(
-                                title = "One back stream, nested",
-                                summary = "System back pops the inner stack below first. At inner " +
-                                    "level 1 it falls through and pops this page. While another " +
-                                    "page covers this one, back never touches the inner stack.",
+                                title = tr("One back stream, nested"),
+                                summary = tr("System back pops the inner stack below first. At inner ") +
+                                    tr("level 1 it falls through and pops this page. While another ") +
+                                    tr("page covers this one, back never touches the inner stack."),
                             )
                         }
                     }
@@ -121,7 +123,7 @@ fun NestedNavTestPage(padding: PaddingValues) {
                 item(key = "nested_stack") {
                     val innerBackStack = rememberNavBackStack<InnerRoute>(InnerRoute.Level(1))
                     Column {
-                        SmallTitle(text = "Inner stack")
+                        SmallTitle(text = tr("Inner stack"))
                         Card(
                             modifier = Modifier
                                 .padding(horizontal = 12.dp)
@@ -174,21 +176,21 @@ private fun InnerLevelContent(
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.surfaceContainer),
     ) {
-        SmallTitle(text = "Level ${List(depth) { it + 1 }.joinToString(" / ")}")
+        SmallTitle(text = tr("Level ${List(depth) { it + 1 }.joinToString(" / ")}"))
         ArrowPreference(
-            title = "Push inner level",
-            summary = "System back pops it before this page",
+            title = tr("Push inner level"),
+            summary = tr("System back pops it before this page"),
             onClick = onPushInner,
         )
         if (depth > 1) {
             ArrowPreference(
-                title = "Pop inner level",
+                title = tr("Pop inner level"),
                 onClick = onPopInner,
             )
         }
         ArrowPreference(
-            title = "Push an outer page on top",
-            summary = "Back then pops the outer page, not this stack",
+            title = tr("Push an outer page on top"),
+            summary = tr("Back then pops the outer page, not this stack"),
             onClick = onPushOuter,
         )
     }

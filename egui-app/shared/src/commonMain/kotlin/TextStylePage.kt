@@ -3,6 +3,8 @@
 
 @file:OptIn(ExperimentalScrollBarApi::class)
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,7 +52,7 @@ private data class TextStyleEntry(
 )
 
 private const val SAMPLE_TEXT_CN = "天地玄黄 宇宙洪荒"
-private const val SAMPLE_TEXT_EN = "The Quick Brown Fox Jumps"
+private val SAMPLE_TEXT_EN: String get() = tr("The Quick Brown Fox Jumps")
 private const val SAMPLE_TEXT_NUM = "0123456789 !@#$%&"
 
 @Composable
@@ -92,7 +94,7 @@ fun TextStylePage(
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 AdaptiveTopAppBar(
-                    title = "Text Style",
+                    title = tr("Text Style"),
                     showTopAppBar = appState.showTopAppBar,
                     isWideScreen = isWideScreen,
                     scrollBehavior = topAppBarScrollBehavior,
@@ -114,11 +116,11 @@ fun TextStylePage(
                 overscrollEffect = null,
                 contentPadding = contentPadding,
             ) {
-                textStyleSection("title", "Title Styles", styleEntries.subList(0, 4))
-                textStyleSection("headline", "Headline Styles", styleEntries.subList(4, 6))
-                textStyleSection("body", "Body Styles", styleEntries.subList(6, 12))
-                textStyleSection("footnote", "Footnote Styles", styleEntries.subList(12, 14))
-                textStyleSection("all", "All Styles Overview", styleEntries)
+                textStyleSection("title", tr("Title Styles"), styleEntries.subList(0, 4))
+                textStyleSection("headline", tr("Headline Styles"), styleEntries.subList(4, 6))
+                textStyleSection("body", tr("Body Styles"), styleEntries.subList(6, 12))
+                textStyleSection("footnote", tr("Footnote Styles"), styleEntries.subList(12, 14))
+                textStyleSection("all", tr("All Styles Overview"), styleEntries)
             }
             VerticalScrollBar(
                 adapter = rememberScrollBarAdapter(lazyListState),

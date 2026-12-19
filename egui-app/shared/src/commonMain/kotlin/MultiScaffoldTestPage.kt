@@ -1,6 +1,8 @@
 // Copyright 2025, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,7 +56,7 @@ fun MultiScaffoldTestPage(
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 AdaptiveTopAppBar(
-                    title = "Multi-Scaffold Test",
+                    title = tr("Multi-Scaffold Test"),
                     showTopAppBar = appState.showTopAppBar,
                     isWideScreen = isWideScreen,
                     scrollBehavior = topAppBarScrollBehavior,
@@ -98,12 +100,12 @@ fun MultiScaffoldTestPage(
                     contentWindowInsets = WindowInsets(0),
                 ) {
                     Column {
-                        SmallTitle(text = "Top Left")
+                        SmallTitle(text = tr("Top Left"))
                         Card(
                             modifier = Modifier.padding(horizontal = 12.dp),
                         ) {
                             OverlayDropdownPreference(
-                                title = "Dropdown",
+                                title = tr("Dropdown"),
                                 items = dropdownOptions,
                                 selectedIndex = topLeftSelected.intValue,
                                 onSelectedIndexChange = { index -> topLeftSelected.intValue = index },
@@ -119,12 +121,12 @@ fun MultiScaffoldTestPage(
                     contentWindowInsets = WindowInsets(0),
                 ) {
                     Column {
-                        SmallTitle(text = "Top Right")
+                        SmallTitle(text = tr("Top Right"))
                         Card(
                             modifier = Modifier.padding(horizontal = 12.dp),
                         ) {
                             OverlayDropdownPreference(
-                                title = "Dropdown",
+                                title = tr("Dropdown"),
                                 items = dropdownOptions,
                                 selectedIndex = topRightSelected.intValue,
                                 onSelectedIndexChange = { index -> topRightSelected.intValue = index },
@@ -145,12 +147,12 @@ fun MultiScaffoldTestPage(
                     contentWindowInsets = WindowInsets(0),
                 ) {
                     Column {
-                        SmallTitle(text = "Bottom Left")
+                        SmallTitle(text = tr("Bottom Left"))
                         Card(
                             modifier = Modifier.padding(horizontal = 12.dp),
                         ) {
                             OverlayDropdownPreference(
-                                title = "Dropdown",
+                                title = tr("Dropdown"),
                                 items = dropdownOptions,
                                 selectedIndex = bottomLeftSelected.intValue,
                                 onSelectedIndexChange = { index -> bottomLeftSelected.intValue = index },
@@ -166,12 +168,12 @@ fun MultiScaffoldTestPage(
                     contentWindowInsets = WindowInsets(0),
                 ) {
                     Column {
-                        SmallTitle(text = "Bottom Right")
+                        SmallTitle(text = tr("Bottom Right"))
                         Card(
                             modifier = Modifier.padding(horizontal = 12.dp),
                         ) {
                             OverlayDropdownPreference(
-                                title = "Dropdown",
+                                title = tr("Dropdown"),
                                 items = dropdownOptions,
                                 selectedIndex = bottomRightSelected.intValue,
                                 onSelectedIndexChange = { index -> bottomRightSelected.intValue = index },

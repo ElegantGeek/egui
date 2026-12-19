@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -45,7 +47,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.window.WindowBottomSheet
 import ui.isInDarkTheme
 
-private val BottomSheetDropdownOptions = listOf("Option 1", "Option 2")
+private val BottomSheetDropdownOptions: List<String> get() = listOf(tr("Option 1"), tr("Option 2"))
 
 fun LazyListScope.bottomSheetSection(glassBackdrop: LayerBackdrop?) {
     item(key = "bottomSheet") {
@@ -58,15 +60,15 @@ fun LazyListScope.bottomSheetSection(glassBackdrop: LayerBackdrop?) {
         var bottomSheetDropdownSelectedOption by remember { mutableIntStateOf(0) }
         var bottomSheetSuperSwitchState by remember { mutableStateOf(true) }
 
-        SmallTitle(text = "Overlay")
+        SmallTitle(text = tr("Overlay"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
         ) {
             ArrowPreference(
-                title = "BottomSheet",
-                summary = "Standard overlay sheet",
+                title = tr("BottomSheet"),
+                summary = tr("Standard overlay sheet"),
                 onClick = {
                     showSuperBottomSheet = true
                     superBottomSheetHoldDown = true
@@ -75,25 +77,25 @@ fun LazyListScope.bottomSheetSection(glassBackdrop: LayerBackdrop?) {
             )
             if (glassBackdrop != null) {
                 ArrowPreference(
-                    title = "GlassBottomSheet",
-                    summary = "Sheet with a glass backdrop",
+                    title = tr("GlassBottomSheet"),
+                    summary = tr("Sheet with a glass backdrop"),
                     onClick = { showGlassBottomSheet = true },
                     holdDownState = showGlassBottomSheet,
                 )
                 ArrowPreference(
-                    title = "Half GlassBottomSheet",
-                    summary = "Half-height sheet with a glass backdrop",
+                    title = tr("Half GlassBottomSheet"),
+                    summary = tr("Half-height sheet with a glass backdrop"),
                     onClick = { showGlassHalfBottomSheet = true },
                     holdDownState = showGlassHalfBottomSheet,
                 )
             }
         }
 
-        SmallTitle(text = "Window")
+        SmallTitle(text = tr("Window"))
         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             ArrowPreference(
-                title = "BottomSheet",
-                summary = "Standard sheet in a separate window",
+                title = tr("BottomSheet"),
+                summary = tr("Standard sheet in a separate window"),
                 onClick = {
                     showWindowBottomSheet = true
                     windowBottomSheetHoldDown = true
@@ -153,17 +155,17 @@ private fun SuperBottomSheetDemo(
     var enableNestedScroll by remember { mutableStateOf(true) }
 
     OverlayBottomSheet(
-        title = "BottomSheet",
+        title = tr("BottomSheet"),
         show = show,
         allowDismiss = allowDismiss,
         enableNestedScroll = enableNestedScroll,
         dimColor = MiuixTheme.colorScheme.windowDimming.copy(alpha = 0.2f),
         onDismissRequest = onDismissRequest,
         startAction = {
-            BottomSheetActionButton(MiuixIcons.Symbol.Close1, "Cancel", onClick = onDismissRequest)
+            BottomSheetActionButton(MiuixIcons.Symbol.Close1, tr("Cancel"), onClick = onDismissRequest)
         },
         endAction = {
-            BottomSheetActionButton(MiuixIcons.Symbol.Ok, "Confirm", onClick = onDismissRequest)
+            BottomSheetActionButton(MiuixIcons.Symbol.Ok, tr("Confirm"), onClick = onDismissRequest)
         },
     ) {
         BottomSheetContent(
@@ -175,7 +177,7 @@ private fun SuperBottomSheetDemo(
             onSwitchCheckedChange = onSwitchCheckedChange,
         ) {
             OverlayDropdownPreference(
-                title = "DropdownPref",
+                title = tr("DropdownPref"),
                 items = BottomSheetDropdownOptions,
                 selectedIndex = dropdownSelectedIndex,
                 onSelectedIndexChange = onDropdownSelectedIndexChange,
@@ -197,18 +199,18 @@ private fun WindowBottomSheetDemo(
     var enableNestedScroll by remember { mutableStateOf(true) }
 
     WindowBottomSheet(
-        title = "BottomSheet",
+        title = tr("BottomSheet"),
         show = show,
         allowDismiss = allowDismiss,
         enableNestedScroll = enableNestedScroll,
         onDismissRequest = onDismissRequest,
         startAction = {
             val dismissState = LocalDismissState.current
-            BottomSheetActionButton(MiuixIcons.Symbol.Close1, "Cancel", onClick = { dismissState?.invoke() })
+            BottomSheetActionButton(MiuixIcons.Symbol.Close1, tr("Cancel"), onClick = { dismissState?.invoke() })
         },
         endAction = {
             val dismissState = LocalDismissState.current
-            BottomSheetActionButton(MiuixIcons.Symbol.Ok, "Confirm", onClick = { dismissState?.invoke() })
+            BottomSheetActionButton(MiuixIcons.Symbol.Ok, tr("Confirm"), onClick = { dismissState?.invoke() })
         },
     ) {
         BottomSheetContent(
@@ -220,7 +222,7 @@ private fun WindowBottomSheetDemo(
             onSwitchCheckedChange = onSwitchCheckedChange,
         ) {
             WindowDropdownPreference(
-                title = "DropdownPref",
+                title = tr("DropdownPref"),
                 items = BottomSheetDropdownOptions,
                 selectedIndex = dropdownSelectedIndex,
                 onSelectedIndexChange = onDropdownSelectedIndexChange,
@@ -253,31 +255,31 @@ private fun BottomSheetContent(
             .scrollEndHaptic(),
     ) {
         item {
-            SmallTitle(text = "Settings", insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+            SmallTitle(text = tr("Settings"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
             Card(
                 modifier = Modifier.padding(bottom = 12.dp),
                 colors = cardColors,
             ) {
                 SwitchPreference(
-                    title = "Allow Dismiss",
-                    summary = "Drag or Back to dismiss",
+                    title = tr("Allow Dismiss"),
+                    summary = tr("Drag or Back to dismiss"),
                     checked = allowDismiss,
                     onCheckedChange = onAllowDismissChange,
                 )
                 SwitchPreference(
-                    title = "Enable Nested Scroll",
-                    summary = "Scroll content vs Drag sheet",
+                    title = tr("Enable Nested Scroll"),
+                    summary = tr("Scroll content vs Drag sheet"),
                     checked = enableNestedScroll,
                     onCheckedChange = onEnableNestedScrollChange,
                 )
             }
         }
         item {
-            SmallTitle(text = "Content", insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+            SmallTitle(text = tr("Content"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
             val textFieldState = rememberTextFieldState()
             TextField(
                 state = textFieldState,
-                label = "TextField",
+                label = tr("TextField"),
                 modifier = Modifier.padding(bottom = 12.dp),
             )
             Card(
@@ -286,7 +288,7 @@ private fun BottomSheetContent(
             ) {
                 dropdown()
                 SwitchPreference(
-                    title = "SwitchPref",
+                    title = tr("SwitchPref"),
                     checked = switchChecked,
                     onCheckedChange = onSwitchCheckedChange,
                 )

@@ -3,6 +3,8 @@
 
 @file:OptIn(ExperimentalScrollBarApi::class)
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -70,7 +72,7 @@ fun NavTestPage(
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 AdaptiveTopAppBar(
-                    title = "Navigate Test $index",
+                    title = tr("Navigate Test $index"),
                     showTopAppBar = appState.showTopAppBar,
                     isWideScreen = isWideScreen,
                     scrollBehavior = topAppBarScrollBehavior,
@@ -104,17 +106,17 @@ fun NavTestPage(
                 item(key = "nav_continuous") {
                     val navigator = LocalNavigator.current
                     Column {
-                        SmallTitle(text = "Continuous depth")
+                        SmallTitle(text = tr("Continuous depth"))
                         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                             ArrowPreference(
-                                title = "Push another Navigation page",
-                                summary = "Single push (animatedTop N -> N+1)",
+                                title = tr("Push another Navigation page"),
+                                summary = tr("Single push (animatedTop N -> N+1)"),
                                 modifier = Modifier.navTransitionSource(nextRoute, containerColor = MiuixTheme.colorScheme.surfaceContainer, corners = NavTransitionCorners(16.dp, 16.dp, 0.dp, 0.dp), sourceKey = "pushNavigation"),
                                 onClick = { navigator.push(nextRoute) },
                             )
                             ArrowPreference(
-                                title = "Push three pages at once",
-                                summary = "Continuous multi-push (N -> N+3, one shared spring)",
+                                title = tr("Push three pages at once"),
+                                summary = tr("Continuous multi-push (N -> N+3, one shared spring)"),
                                 onClick = {
                                     navigator.push(Route.Navigation(Random.nextLong().toString()))
                                     navigator.push(Route.Navigation(Random.nextLong().toString()))
@@ -122,8 +124,8 @@ fun NavTestPage(
                                 },
                             )
                             ArrowPreference(
-                                title = "Pop all Navigation pages",
-                                summary = "Continuous multi-pop back to the entry",
+                                title = tr("Pop all Navigation pages"),
+                                summary = tr("Continuous multi-pop back to the entry"),
                                 onClick = { navigator.popUntil { it !is Route.Navigation && it !is Route.ExpansionDetail } },
                             )
                         }
@@ -132,60 +134,60 @@ fun NavTestPage(
                 navigationExpansionSection(origin = route.toString())
                 item(key = "nav_gesture") {
                     Column {
-                        SmallTitle(text = "Gesture back")
+                        SmallTitle(text = tr("Gesture back"))
                         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                             BasicComponent(
-                                title = "Swipe to go back",
-                                summary = "Turn on \"Enable Swipe Back\" in Settings, then swipe a pushed page to " +
-                                    "pop it. Stack several pages with continuous push above and drag back through " +
-                                    "them; the gesture drives the same animatedTop spring.",
+                                title = tr("Swipe to go back"),
+                                summary = tr("Turn on \"Enable Swipe Back\" in Settings, then swipe a pushed page to ") +
+                                    tr("pop it. Stack several pages with continuous push above and drag back through ") +
+                                    tr("them; the gesture drives the same animatedTop spring."),
                             )
                         }
                     }
                 }
                 item(key = "nav_layout") {
-                    SmallTitle(text = "Layout test")
+                    SmallTitle(text = tr("Layout test"))
                     Card(
                         modifier = Modifier
                             .padding(horizontal = 12.dp),
                     ) {
                         ArrowPreference(
-                            title = "Long Long Long Long Long Title",
-                            summary = "Summary",
+                            title = tr("Long Long Long Long Long Title"),
+                            summary = tr("Summary"),
                             startAction = {
-                                Text(text = "Start")
+                                Text(text = tr("Start"))
                             },
                             endActions = {
-                                Text(text = "End1", textAlign = TextAlign.End)
+                                Text(text = tr("End1"), textAlign = TextAlign.End)
                                 Spacer(Modifier.width(8.dp))
-                                Text(text = "End2", textAlign = TextAlign.End)
+                                Text(text = tr("End2"), textAlign = TextAlign.End)
                             },
                             onClick = { /* Do nothing */ },
                             enabled = true,
                         )
                         ArrowPreference(
-                            title = "Title",
-                            summary = "Long Long Long Long Long Summary",
+                            title = tr("Title"),
+                            summary = tr("Long Long Long Long Long Summary"),
                             startAction = {
-                                Text(text = "Start")
+                                Text(text = tr("Start"))
                             },
                             endActions = {
-                                Text(text = "End1", textAlign = TextAlign.End)
+                                Text(text = tr("End1"), textAlign = TextAlign.End)
                                 Spacer(Modifier.width(8.dp))
-                                Text(text = "End2", textAlign = TextAlign.End)
+                                Text(text = tr("End2"), textAlign = TextAlign.End)
                             },
                             onClick = { /* Do nothing */ },
                             enabled = true,
                         )
                         ArrowPreference(
-                            title = "Title",
-                            summary = "Summary",
+                            title = tr("Title"),
+                            summary = tr("Summary"),
                             startAction = {
-                                Text(text = "Start")
+                                Text(text = tr("Start"))
                             },
                             endActions = {
                                 Text(
-                                    text = "Long Long Long Long Long End",
+                                    text = tr("Long Long Long Long Long End"),
                                     textAlign = TextAlign.End,
                                 )
                             },
@@ -193,14 +195,14 @@ fun NavTestPage(
                             enabled = true,
                         )
                         ArrowPreference(
-                            title = "Long Long Long Long Long Title",
-                            summary = "Summary",
+                            title = tr("Long Long Long Long Long Title"),
+                            summary = tr("Summary"),
                             startAction = {
-                                Text(text = "Start")
+                                Text(text = tr("Start"))
                             },
                             endActions = {
                                 Text(
-                                    text = "Long Long Long Long Long End",
+                                    text = tr("Long Long Long Long Long End"),
                                     textAlign = TextAlign.End,
                                 )
                             },
@@ -208,11 +210,11 @@ fun NavTestPage(
                             enabled = true,
                         )
                         ArrowPreference(
-                            title = "Title",
-                            summary = "Long Long Long Long Long Summary",
+                            title = tr("Title"),
+                            summary = tr("Long Long Long Long Long Summary"),
                             endActions = {
                                 Text(
-                                    text = "Long Long Long Long Long End",
+                                    text = tr("Long Long Long Long Long End"),
                                     textAlign = TextAlign.End,
                                 )
                             },
@@ -220,19 +222,19 @@ fun NavTestPage(
                             enabled = true,
                         )
                         ArrowPreference(
-                            title = "Long Long Long Long Long Title",
-                            summary = "Summary",
+                            title = tr("Long Long Long Long Long Title"),
+                            summary = tr("Summary"),
                             endActions = {
-                                Text(text = "Long Long Long Long Long End", textAlign = TextAlign.End)
+                                Text(text = tr("Long Long Long Long Long End"), textAlign = TextAlign.End)
                             },
                             onClick = { /* Do nothing */ },
                             enabled = true,
                         )
                         ArrowPreference(
-                            title = "Title",
-                            summary = "Long Long Long Long Long Summary",
+                            title = tr("Title"),
+                            summary = tr("Long Long Long Long Long Summary"),
                             endActions = {
-                                Text(text = "Long Long Long Long Long End", textAlign = TextAlign.End)
+                                Text(text = tr("Long Long Long Long Long End"), textAlign = TextAlign.End)
                             },
                             onClick = { /* Do nothing */ },
                             enabled = true,

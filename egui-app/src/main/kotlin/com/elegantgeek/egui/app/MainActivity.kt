@@ -24,10 +24,12 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 class MainActivity : ComponentActivity() {
     private var colorModeState = 0
+    private var languageState = 0
     private var predictiveBackEnabled = true
     private var lastEdgeToEdgeKey = Int.MIN_VALUE
     override fun onCreate(savedInstanceState: Bundle?) {
         colorModeState = savedInstanceState?.getInt(KEY_COLOR_MODE, 0) ?: 0
+        languageState = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getInt(KEY_LANGUAGE, 0)
         predictiveBackEnabled = savedInstanceState?.getBoolean(KEY_PREDICTIVE_BACK, true) ?: true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             HiddenApiBypass.addHiddenApiExemptions(
@@ -59,19 +61,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val onLanguageChange = remember {
+                { next: Int ->
+                    languageState = next
+                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putInt(KEY_LANGUAGE, next).apply()
+                }
+            }
+
             App(
                 onColorModeChange = onColorModeChange,
                 initialColorMode = colorModeState,
                 initialPredictiveBack = predictiveBackEnabled,
                 onPredictiveBackChange = onPredictiveBackChange,
-                extraPage = { padding ->
-                    val egMode = when (colorMode) {
-                        1, 4 -> com.elegantgeek.egui.EgThemeMode.LIGHT
-                        2, 5, 6 -> com.elegantgeek.egui.EgThemeMode.DARK
-                        else -> com.elegantgeek.egui.EgThemeMode.SYSTEM
-                    }
-                    EguiExtPage(mode = egMode, padding = padding)
-                },
+                initialLanguage = languageState,
+                onLanguageChange = onLanguageChange,
             )
         }
     }
@@ -151,6 +154,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val KEY_COLOR_MODE = "color_mode"
+        const val PREFS_NAME = "egui_prefs"
+        const val KEY_LANGUAGE = "egui_language"
         const val KEY_PREDICTIVE_BACK = "predictive_back"
 
         @SuppressLint("PrivateApi")

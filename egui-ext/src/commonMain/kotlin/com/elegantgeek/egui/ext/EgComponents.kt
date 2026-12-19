@@ -34,7 +34,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** EGUI 设计 token 的 Miuix 强调色。 */
 val eguiAccent: Color
-    @Composable get() = Color(LocalEgSkin.current.accent)
+    @Composable get() = LocalEgPalette.current.accent
 
 /** 圆角卡片（EGUI `CARD_DP=28` 层级），承载若干设置行 / 开关行。 */
 @Composable
@@ -76,10 +76,10 @@ fun EgGroupCard(
     content: @Composable ColumnScope.() -> Unit,
 ) = EgSectionCard(modifier = modifier, cornerRadius = cornerRadius, title = title, content = content)
 
-/** 左侧状态点（8dp / 9dp）。 */
+/** 左侧状态点（8dp）。 */
 @Composable
 fun EgStatusDot(
-    color: Color = Color(LocalEgSkin.current.accent),
+    color: Color = LocalEgPalette.current.accent,
     size: Dp = 8.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -103,13 +103,13 @@ fun EgSettingRow(
     statusColor: Color? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val skin = LocalEgSkin.current
+    val palette = LocalEgPalette.current
     BasicComponent(
         modifier = modifier.heightIn(min = EgTokens.RowHeight),
         title = title,
         summary = subtitle,
         startAction = if (showDot) {
-            { EgStatusDot(color = dotColor ?: Color(skin.accent)) }
+            { EgStatusDot(color = dotColor ?: palette.accent) }
         } else {
             null
         },
@@ -118,7 +118,7 @@ fun EgSettingRow(
                 Text(
                     text = status,
                     modifier = Modifier.padding(end = 12.dp),
-                    color = statusColor ?: Color(skin.soft),
+                    color = statusColor ?: palette.soft,
                     fontSize = EgTokens.Label,
                     fontWeight = FontWeight.Bold,
                 )
@@ -146,7 +146,7 @@ fun EgSwitchRow(
         onCheckedChange = onCheckedChange,
         title = title,
         modifier = modifier.heightIn(min = EgTokens.RowHeight),
-        summary = subtitle ?: if (checked) "已开启" else "未开启",
+        summary = subtitle ?: if (checked) "On" else "Off",
         insideMargin = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
         enabled = enabled,
     )
@@ -161,13 +161,13 @@ fun EgSectionLabel(
     Text(
         text = text,
         modifier = modifier.padding(top = EgTokens.SectionLabelTop, bottom = 6.dp),
-        color = Color(LocalEgSkin.current.soft),
+        color = LocalEgPalette.current.soft,
         fontSize = EgTokens.Label,
         fontWeight = FontWeight.Bold,
     )
 }
 
-/** 主 / 次按钮条：玻璃感底色 + 强调色文字（或 Miuix primary 实心），圆角取高度一半。 */
+/** 主 / 次按钮条：药丸圆角。 */
 @Composable
 fun EgActionBar(
     primaryText: String,
@@ -177,7 +177,7 @@ fun EgActionBar(
     onSecondaryClick: (() -> Unit)? = null,
     primaryEnabled: Boolean = true,
 ) {
-    val skin = LocalEgSkin.current
+    val palette = LocalEgPalette.current
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -189,8 +189,8 @@ fun EgActionBar(
                 modifier = Modifier.weight(1f).height(EgTokens.RowHeight),
                 cornerRadius = 26.dp,
                 colors = ButtonDefaults.textButtonColors(
-                    color = Color(skin.ghostButtonFill),
-                    textColor = Color(skin.accent),
+                    color = palette.ghostButtonFill,
+                    textColor = palette.accent,
                 ),
             )
         }

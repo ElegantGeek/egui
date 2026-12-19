@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -27,7 +29,7 @@ fun LazyListScope.searchBarSection() {
         var searchValue by remember { mutableStateOf("") }
         var expanded by remember { mutableStateOf(false) }
         val suggestions = remember { List(4) { "Suggestion $it" } }
-        SmallTitle(text = "SearchBar")
+        SmallTitle(text = tr("SearchBar"))
         SearchBar(
             modifier = Modifier.padding(bottom = 12.dp),
             inputField = {
@@ -37,7 +39,7 @@ fun LazyListScope.searchBarSection() {
                     onSearch = { expanded = false },
                     expanded = expanded,
                     onExpandedChange = { expanded = it },
-                    label = "Search",
+                    label = tr("Search"),
                 )
             },
             outsideEndAction = {
@@ -52,7 +54,7 @@ fun LazyListScope.searchBarSection() {
                                 searchValue = ""
                             },
                         ),
-                    text = "Cancel",
+                    text = tr("Cancel"),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = MiuixTheme.colorScheme.primary,

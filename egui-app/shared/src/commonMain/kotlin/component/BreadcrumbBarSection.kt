@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -18,14 +20,14 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 
 fun LazyListScope.breadcrumbBarSection() {
     item(key = "breadcrumbBar") {
-        SmallTitle(text = "BreadcrumbBar")
+        SmallTitle(text = tr("BreadcrumbBar"))
         val items = remember {
             listOf(
                 BreadcrumbItem(
                     path = "/storage/emulated/0",
-                    text = "Internal storage",
+                    text = tr("Internal storage"),
                 ),
-                BreadcrumbItem(path = "DataBackup"),
+                BreadcrumbItem(path = tr("DataBackup")),
                 BreadcrumbItem(path = "apps"),
                 BreadcrumbItem(path = "com.tencent.mobileqq"),
                 BreadcrumbItem(path = "user_0"),

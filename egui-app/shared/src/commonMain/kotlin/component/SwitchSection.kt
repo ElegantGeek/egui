@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +26,7 @@ fun LazyListScope.switchSection() {
         val switch = remember { mutableStateOf(false) }
         val switchTrue = remember { mutableStateOf(true) }
 
-        SmallTitle(text = "Switch")
+        SmallTitle(text = tr("Switch"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
@@ -60,6 +62,7 @@ fun LazyListScope.switchSection() {
             }
         }
     }
+    eguiRowsDemo()
 }
 
 fun LazyListScope.switchPreferenceSection() {
@@ -69,20 +72,20 @@ fun LazyListScope.switchPreferenceSection() {
         val superSwitchAnimState = remember { mutableStateOf(false) }
 
         val expanded = superSwitchAnimState.value
-        SmallTitle(text = "SwitchPreference")
+        SmallTitle(text = tr("SwitchPreference"))
         val items = remember(expanded) {
             listOf(
                 CardItem("expand") {
                     SwitchPreference(
-                        title = "Switch",
-                        summary = "Click to expand a Switch",
+                        title = tr("Switch"),
+                        summary = tr("Click to expand a Switch"),
                         checked = superSwitchAnimState.value,
                         onCheckedChange = { superSwitchAnimState.value = it },
                     )
                 },
                 CardItem("expandedSwitch", visible = expanded) {
                     SwitchPreference(
-                        title = "Switch",
+                        title = tr("Switch"),
                         checked = superSwitchState.value,
                         endActions = {
                             Text(
@@ -98,7 +101,7 @@ fun LazyListScope.switchPreferenceSection() {
                 },
                 CardItem("disabledSwitch") {
                     SwitchPreference(
-                        title = "Disabled Switch",
+                        title = tr("Disabled Switch"),
                         checked = true,
                         enabled = false,
                         onCheckedChange = {},

@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.drop
 import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.TextStyles
+import com.elegantgeek.egui.i18n.AppLanguage
+import com.elegantgeek.egui.i18n.EgLocale
+import com.elegantgeek.egui.i18n.resolveIsChinese
 import ui.AppTheme
 import ui.keyColorFor
 
@@ -29,13 +32,15 @@ fun App(
     initialColorMode: Int = 0,
     initialPredictiveBack: Boolean = true,
     onPredictiveBackChange: ((Boolean) -> Unit)? = null,
-    extraPage: (@Composable (PaddingValues) -> Unit)? = null,
+    initialLanguage: Int = 0,
+    onLanguageChange: ((Int) -> Unit)? = null,
 ) {
     var appState by remember {
         mutableStateOf(
             AppState(
                 colorMode = initialColorMode,
                 enablePredictiveBack = initialPredictiveBack,
+                language = initialLanguage,
             ),
         )
     }
@@ -48,6 +53,12 @@ fun App(
         snapshotFlow { appState.colorMode }
             .drop(1)
             .collect { currentOnColorModeChange?.invoke(it) }
+    }
+    val currentOnLanguageChange by rememberUpdatedState(onLanguageChange)
+    LaunchedEffect(Unit) {
+        snapshotFlow { appState.language }
+            .drop(1)
+            .collect { currentOnLanguageChange?.invoke(it) }
     }
 
     AppTheme(
@@ -62,7 +73,6 @@ fun App(
             onUpdateAppState = updateAppState,
             padding = padding,
             onPredictiveBackChange = onPredictiveBackChange,
-            extraPage = extraPage,
         )
     }
 }
@@ -74,7 +84,8 @@ fun App(
     onUpdateAppState: ((AppState) -> AppState) -> Unit,
     padding: PaddingValues = PaddingValues(0.dp),
     onPredictiveBackChange: ((Boolean) -> Unit)? = null,
-    extraPage: (@Composable (PaddingValues) -> Unit)? = null,
+    initialLanguage: Int = 0,
+    onLanguageChange: ((Int) -> Unit)? = null,
 ) {
     val currentDensity = LocalDensity.current
     val appDensity = remember(currentDensity, appState.densityScale) {
@@ -90,7 +101,6 @@ fun App(
         LocalPlatformDensity provides currentDensity,
         LocalDensity provides appDensity,
         LocalOnPredictiveBackChange provides onPredictiveBackChange,
-        LocalExtraPage provides extraPage,
     ) {
         AppContent(padding = padding)
     }

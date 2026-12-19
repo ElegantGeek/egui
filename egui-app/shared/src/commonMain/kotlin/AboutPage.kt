@@ -3,6 +3,8 @@
 
 @file:OptIn(ExperimentalScrollBarApi::class)
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -140,7 +142,7 @@ fun AboutPage(
             Box(modifier = if (barBackdrop != null) Modifier.layerBackdrop(barBackdrop) else Modifier) {
                 BlurredBar(backdrop, blurActive) {
                     AdaptiveTopAppBar(
-                        title = "About",
+                        title = tr("About"),
                         showTopAppBar = true,
                         isWideScreen = LocalIsWideScreen.current,
                         expandable = false,
@@ -283,7 +285,7 @@ private fun AboutContent(
                                     Modifier
                                 },
                             ),
-                        text = "EGUI for Compose",
+                        text = tr("EGUI for Compose"),
                         color = MiuixTheme.colorScheme.onBackground,
                         fontWeight = FontWeight.Bold,
                         fontSize = 35.sp,
@@ -359,7 +361,7 @@ private fun AboutContent(
                                         modifier = Modifier.padding(horizontal = 12.dp),
                                     ) {
                                         ArrowPreference(
-                                            title = "View Source",
+                                            title = tr("View Source"),
                                             endActions = {
                                                 Text(
                                                     text = "GitHub",
@@ -370,7 +372,7 @@ private fun AboutContent(
                                             onClick = { uriHandler.openUri("https://github.com/elegantgeek/egui") },
                                         )
                                         ArrowPreference(
-                                            title = "Upstream (Miuix, Apache-2.0)",
+                                            title = tr("Upstream (Miuix, Apache-2.0)"),
                                             endActions = {
                                                 Text(
                                                     text = "GitHub",
@@ -387,10 +389,10 @@ private fun AboutContent(
                                             .padding(top = 12.dp),
                                     ) {
                                         ArrowPreference(
-                                            title = "License",
+                                            title = tr("License"),
                                             endActions = {
                                                 Text(
-                                                    text = "Apache-2.0",
+                                                    text = tr("Apache-2.0"),
                                                     fontSize = MiuixTheme.textStyles.body2.fontSize,
                                                     color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                                                 )
@@ -400,7 +402,7 @@ private fun AboutContent(
                                             },
                                         )
                                         ArrowPreference(
-                                            title = "Third Party Licenses",
+                                            title = tr("Third Party Licenses"),
                                             modifier = Modifier.navTransitionSource(Route.License, containerColor = MiuixTheme.colorScheme.surfaceContainer, corners = NavTransitionCorners(0.dp, 0.dp, 16.dp, 16.dp), sourceKey = "license"),
                                             onClick = { navigator.push(Route.License) },
                                         )
@@ -439,7 +441,7 @@ private fun AboutContent(
     GlassBottomSheet(
         backdrop = overlayBackdrop,
         show = showTextureSet,
-        title = "Background Effect",
+        title = tr("Background Effect"),
         onDismissRequest = {
             showTextureSet = false
         },
@@ -448,17 +450,17 @@ private fun AboutContent(
         LazyColumn(contentPadding = innerPadding) {
             item {
                 GlassCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    val effectVariantOptions = listOf("OS2", "OS3")
+                    val effectVariantOptions = listOf(tr("OS2"), tr("OS3"))
                     GlassDropdownPreference(
                         backdrop = overlayBackdrop,
-                        title = "Effect Variant",
+                        title = tr("Effect Variant"),
                         items = effectVariantOptions,
                         selectedIndex = if (isOs3Effect) 1 else 0,
                         onSelectedIndexChange = { isOs3Effect = (it == 1) },
                     )
 
                     SwitchPreference(
-                        title = "Dynamic Background",
+                        title = tr("Dynamic Background"),
                         checked = dynamicBackground.value,
                         onCheckedChange = {
                             dynamicBackground.value = it
@@ -466,7 +468,7 @@ private fun AboutContent(
                     )
 
                     SwitchPreference(
-                        title = "Full Screen Background",
+                        title = tr("Full Screen Background"),
                         checked = isFullScreenBackground.value,
                         onCheckedChange = {
                             isFullScreenBackground.value = it

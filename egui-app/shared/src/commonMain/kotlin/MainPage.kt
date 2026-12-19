@@ -3,6 +3,8 @@
 
 @file:OptIn(ExperimentalScrollBarApi::class)
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +36,7 @@ import component.breadcrumbBarSection
 import component.buttonSection
 import component.cardSection
 import component.checkboxSection
+import component.eguiPopupCardSection
 import component.groupedCardItems
 import component.otherPageSection
 import component.progressIndicatorSection
@@ -112,7 +115,7 @@ fun MainPage(
             topBar = {
                 BlurredBar(backdrop, blurActive) {
                     AdaptiveTopAppBar(
-                        title = "Home",
+                        title = tr("Home"),
                         showTopAppBar = appState.showTopAppBar,
                         isWideScreen = isWideScreen,
                         scrollBehavior = topAppBarScrollBehavior,
@@ -142,12 +145,18 @@ fun MainPage(
                 ) {
                     DemoGroups.forEach { (group, demos) ->
                         if (!group.requiresRuntimeShader || runtimeShaderSupported) {
+                            val groupTitle = when (group) {
+                                ComponentDemoGroup.Ui -> tr("Components")
+                                ComponentDemoGroup.Preference -> tr("Preferences")
+                                ComponentDemoGroup.Blur -> tr("Blur")
+                            }
                             if (group != ComponentDemoGroup.Ui) {
-                                item(key = group.title, contentType = "section_title") {
-                                    SmallTitle(text = group.title)
+                                item(key = group.name, contentType = "section_title") {
+                                    SmallTitle(text = groupTitle)
                                 }
                             }
                             if (group == ComponentDemoGroup.Ui) {
+                                eguiPopupCardSection()
                                 searchBarSection()
                                 basicComponentSection()
                                 switchSection()
@@ -162,15 +171,15 @@ fun MainPage(
                                 badgeSection()
                             }
                             groupedCardItems(
-                                keyPrefix = "${group.title}-pages",
+                                keyPrefix = "${group.name}-pages",
                                 outerTopPadding = 0.dp,
                                 outerBottomPadding = 12.dp,
                                 items = buildList {
                                     if (group == ComponentDemoGroup.Ui) {
                                         add(
-                                            CardItem("PullToRefresh") {
+                                            CardItem(tr("PullToRefresh")) {
                                                 ArrowPreference(
-                                                    title = "PullToRefresh",
+                                                    title = tr("PullToRefresh"),
                                                     modifier = Modifier.navTransitionSource(
                                                         Route.PullToRefresh,
                                                         containerColor = MiuixTheme.colorScheme.surfaceContainer,
@@ -189,7 +198,7 @@ fun MainPage(
                                             CardItem(demo.name) {
                                                 val destination = Route.Component(demo)
                                                 ArrowPreference(
-                                                    title = demo.title,
+                                                    title = tr(demo.title),
                                                     modifier = Modifier.navTransitionSource(
                                                         destination,
                                                         containerColor = MiuixTheme.colorScheme.surfaceContainer,
@@ -209,7 +218,7 @@ fun MainPage(
                         SmallTitle(text = "egui-glass")
                         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                             ArrowPreference(
-                                title = "Glass Component",
+                                title = tr("Glass Component"),
                                 modifier = Modifier.navTransitionSource(Route.Glass, containerColor = MiuixTheme.colorScheme.surfaceContainer, sourceKey = "glass"),
                                 onClick = { navigator.push(Route.Glass) },
                             )
@@ -250,7 +259,7 @@ private class MainPageMenuState(
     var cascadingViewIndex by mutableIntStateOf(0)
     var cascadingFilterIndex by mutableIntStateOf(0)
     var cascadingCollapseOnSelection by mutableStateOf(true)
-    var selectedMultiOptions by mutableStateOf(setOf("Multi selection 2", "Multi selection 3"))
+    var selectedMultiOptions by mutableStateOf(setOf(tr("Multi selection 2"), tr("Multi selection 3")))
 }
 
 @Composable
@@ -267,7 +276,7 @@ private fun MainPageTopBarActions(
     glassTopBar: Boolean,
     menuState: MainPageMenuState,
 ) {
-    TooltipBox(text = "Options") {
+    TooltipBox(text = tr("Options")) {
         if (glassTopBar) {
             GlassIconButton(
                 onClick = { menuState.showOptionsMenu = !menuState.showOptionsMenu },
@@ -279,7 +288,7 @@ private fun MainPageTopBarActions(
             ) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.Tune.toImageVector(),
-                    contentDescription = "Tune",
+                    contentDescription = tr("Tune"),
                     modifier = Modifier.size(28.dp).glassPopupAnchorContent(menuState.optionsAnchor),
                 )
             }
@@ -291,14 +300,14 @@ private fun MainPageTopBarActions(
             ) {
                 Icon(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Tune),
-                    contentDescription = "Tune",
+                    contentDescription = tr("Tune"),
                     modifier = Modifier.size(24.dp),
                 )
             }
         }
     }
     Spacer(Modifier.width(8.dp))
-    TooltipBox(text = "More") {
+    TooltipBox(text = tr("More")) {
         if (glassTopBar) {
             GlassIconButton(
                 onClick = { menuState.showMoreMenu = !menuState.showMoreMenu },
@@ -310,7 +319,7 @@ private fun MainPageTopBarActions(
             ) {
                 Icon(
                     imageVector = MiuixIcons.Symbol.More.toImageVector(),
-                    contentDescription = "More",
+                    contentDescription = tr("More"),
                     modifier = Modifier.size(28.dp).glassPopupAnchorContent(menuState.moreAnchor),
                 )
             }
@@ -322,7 +331,7 @@ private fun MainPageTopBarActions(
             ) {
                 Icon(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
-                    contentDescription = "More",
+                    contentDescription = tr("More"),
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -364,9 +373,9 @@ private fun rememberMainPageCascadingEntries(menuState: MainPageMenuState): List
     menuState.cascadingFilterIndex,
     menuState.cascadingCollapseOnSelection,
 ) {
-    val sortLabels = listOf("Sort by capture date", "Sort by date added")
-    val viewLabels = listOf("Group by date", "Compact")
-    val filterLabels = listOf("All items", "Camera album")
+    val sortLabels = listOf(tr("Sort by capture date"), tr("Sort by date added"))
+    val viewLabels = listOf(tr("Group by date"), "Compact")
+    val filterLabels = listOf(tr("All items"), tr("Camera album"))
     listOf(
         DropdownEntry(
             items = sortLabels.mapIndexed { idx, label ->
@@ -380,14 +389,14 @@ private fun rememberMainPageCascadingEntries(menuState: MainPageMenuState): List
         DropdownEntry(
             items = listOf(
                 DropdownItem(
-                    text = "Collapse On Selection",
+                    text = tr("Collapse On Selection"),
                     selected = menuState.cascadingCollapseOnSelection,
                     onClick = {
                         menuState.cascadingCollapseOnSelection = !menuState.cascadingCollapseOnSelection
                     },
                 ),
                 DropdownItem(
-                    text = "View mode",
+                    text = tr("View mode"),
                     children = viewLabels.mapIndexed { idx, label ->
                         DropdownItem(
                             text = label,
@@ -397,7 +406,7 @@ private fun rememberMainPageCascadingEntries(menuState: MainPageMenuState): List
                     },
                 ),
                 DropdownItem(
-                    text = "Filter",
+                    text = tr("Filter"),
                     children = filterLabels.mapIndexed { idx, label ->
                         DropdownItem(
                             text = label,
@@ -416,7 +425,7 @@ private fun rememberMainPageMoreItems(menuState: MainPageMenuState): List<Dropdo
     val optionItems = remember(menuState.selectedIndex1) {
         listOf(
             DropdownEntry(
-                items = listOf("Selection 1", "Selection 2").mapIndexed { index, text ->
+                items = listOf(tr("Selection 1"), tr("Selection 2")).mapIndexed { index, text ->
                     DropdownItem(
                         text = text,
                         selected = menuState.selectedIndex1 == index,
@@ -445,4 +454,4 @@ private fun rememberMainPageMoreItems(menuState: MainPageMenuState): List<Dropdo
     return remember(optionItems, multiSelectItems) { optionItems + multiSelectItems }
 }
 
-private val MainPageMultiSelectOptions = listOf("Multi selection 1", "Multi selection 2", "Multi selection 3")
+private val MainPageMultiSelectOptions: List<String> get() = listOf(tr("Multi selection 1"), tr("Multi selection 2"), tr("Multi selection 3"))

@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.getValue
@@ -25,21 +27,21 @@ fun LazyListScope.dropdownSection() {
         var windowDropdownOptionSelected by remember { mutableIntStateOf(0) }
         var overlayExpanded by remember { mutableStateOf(false) }
         var windowExpanded by remember { mutableStateOf(false) }
-        val dropdownOptions = remember { listOf("Option 1", "Option 2", "Option 3", "Option 4") }
+        val dropdownOptions = remember { listOf(tr("Option 1"), tr("Option 2"), tr("Option 3"), tr("Option 4")) }
         val dropdownLongOptions = remember {
             listOf(
-                "Option 1",
-                "Long Option 2",
-                "Long Long Option 3",
-                "Long Long Long Option 4",
-                "Long Long Long Long Option 5",
-                "Long Long Long Long Long Option 6",
-                "Long Long Long Long Long Long Option 7",
-                "Long Long Long Long Long Long Long Option 8",
-                "Long Long Long Long Long Long Long Long Option 9",
-                "Long Long Long Long Long Long Long Long Long Option 10",
-                "Long Long Long Long Long Long Long Long Long Long Option 11",
-                "Long Long Long Long Long Long Long Long Long Long Long Option 12",
+                tr("Option 1"),
+                tr("Long Option 2"),
+                tr("Long Long Option 3"),
+                tr("Long Long Long Option 4"),
+                tr("Long Long Long Long Option 5"),
+                tr("Long Long Long Long Long Option 6"),
+                tr("Long Long Long Long Long Long Option 7"),
+                tr("Long Long Long Long Long Long Long Option 8"),
+                tr("Long Long Long Long Long Long Long Long Option 9"),
+                tr("Long Long Long Long Long Long Long Long Long Option 10"),
+                tr("Long Long Long Long Long Long Long Long Long Long Option 11"),
+                tr("Long Long Long Long Long Long Long Long Long Long Long Option 12"),
             )
         }
 
@@ -54,7 +56,7 @@ fun LazyListScope.dropdownSection() {
         ) {
             listOf(
                 DropdownEntry(
-                    items = listOf("Option A-1", "Option A-2")
+                    items = listOf(tr("Option A-1"), tr("Option A-2"))
                         .mapIndexed { index, text ->
                             DropdownItem(
                                 text = text,
@@ -64,7 +66,7 @@ fun LazyListScope.dropdownSection() {
                         },
                 ),
                 DropdownEntry(
-                    items = listOf("Option B-1", "Option B-2", "Option B-3")
+                    items = listOf(tr("Option B-1"), tr("Option B-2"), tr("Option B-3"))
                         .mapIndexed { index, text ->
                             DropdownItem(
                                 text = text,
@@ -74,7 +76,7 @@ fun LazyListScope.dropdownSection() {
                         },
                 ),
                 DropdownEntry(
-                    items = listOf("Option C-1", "Option C-2", "Option C-3", "Option C-4")
+                    items = listOf(tr("Option C-1"), tr("Option C-2"), tr("Option C-3"), tr("Option C-4"))
                         .mapIndexed { index, string ->
                             DropdownItem(
                                 text = string,
@@ -98,7 +100,7 @@ fun LazyListScope.dropdownSection() {
         ) {
             listOf(
                 DropdownEntry(
-                    items = listOf("Option A-1", "Option A-2")
+                    items = listOf(tr("Option A-1"), tr("Option A-2"))
                         .mapIndexed { index, text ->
                             DropdownItem(
                                 text = text,
@@ -108,7 +110,7 @@ fun LazyListScope.dropdownSection() {
                         },
                 ),
                 DropdownEntry(
-                    items = listOf("Option B-1", "Option B-2", "Option B-3")
+                    items = listOf(tr("Option B-1"), tr("Option B-2"), tr("Option B-3"))
                         .mapIndexed { index, text ->
                             DropdownItem(
                                 text = text,
@@ -118,7 +120,7 @@ fun LazyListScope.dropdownSection() {
                         },
                 ),
                 DropdownEntry(
-                    items = listOf("Option C-1", "Option C-2", "Option C-3", "Option C-4")
+                    items = listOf(tr("Option C-1"), tr("Option C-2"), tr("Option C-3"), tr("Option C-4"))
                         .mapIndexed { index, string ->
                             DropdownItem(
                                 text = string,
@@ -131,15 +133,15 @@ fun LazyListScope.dropdownSection() {
             )
         }
 
-        SmallTitle(text = "Dropdown")
+        SmallTitle(text = tr("Dropdown"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
         ) {
             OverlayDropdownPreference(
-                title = "DropdownPref (O)",
-                summary = if (overlayExpanded) "Expanded" else "Collapsed",
+                title = tr("DropdownPref (O)"),
+                summary = if (overlayExpanded) tr("Expanded") else tr("Collapsed"),
                 items = dropdownOptions,
                 selectedIndex = overlayDropdownOptionSelected,
                 onSelectedIndexChange = { newOption ->
@@ -148,8 +150,8 @@ fun LazyListScope.dropdownSection() {
                 onExpandedChange = { overlayExpanded = it },
             )
             WindowDropdownPreference(
-                title = "DropdownPref (W)",
-                summary = if (windowExpanded) "Expanded" else "Collapsed",
+                title = tr("DropdownPref (W)"),
+                summary = if (windowExpanded) tr("Expanded") else tr("Collapsed"),
                 items = dropdownLongOptions,
                 selectedIndex = windowDropdownOptionSelected,
                 onSelectedIndexChange = { newOption ->
@@ -158,29 +160,29 @@ fun LazyListScope.dropdownSection() {
                 onExpandedChange = { windowExpanded = it },
             )
             OverlayDropdownPreference(
-                title = "Grouped DropdownPref (O)",
-                summary = if (overlayGroupedExpanded) "Expanded" else "Collapsed",
+                title = tr("Grouped DropdownPref (O)"),
+                summary = if (overlayGroupedExpanded) tr("Expanded") else tr("Collapsed"),
                 entries = overlayMultiGroupOptions,
                 collapseOnSelection = false,
                 onExpandedChange = { overlayGroupedExpanded = it },
             )
             WindowDropdownPreference(
-                title = "Grouped DropdownPref (W)",
-                summary = if (windowGroupedExpanded) "Expanded" else "Collapsed",
+                title = tr("Grouped DropdownPref (W)"),
+                summary = if (windowGroupedExpanded) tr("Expanded") else tr("Collapsed"),
                 entries = windowMultiGroupOptions,
                 collapseOnSelection = false,
                 onExpandedChange = { windowGroupedExpanded = it },
             )
             OverlayDropdownPreference(
-                title = "Disabled DropdownPref (O)",
-                items = listOf("Option 1"),
+                title = tr("Disabled DropdownPref (O)"),
+                items = listOf(tr("Option 1")),
                 selectedIndex = 0,
                 onSelectedIndexChange = {},
                 enabled = false,
             )
             WindowDropdownPreference(
-                title = "Disabled DropdownPref (W)",
-                items = listOf("Option 1"),
+                title = tr("Disabled DropdownPref (W)"),
+                items = listOf(tr("Option 1")),
                 selectedIndex = 0,
                 onSelectedIndexChange = {},
                 enabled = false,

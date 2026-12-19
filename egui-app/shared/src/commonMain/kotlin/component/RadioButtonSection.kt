@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
@@ -18,7 +20,7 @@ import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 
 fun LazyListScope.radioButtonSection() {
     item(key = "radioButton") {
-        SmallTitle(text = "RadioButtonPreference")
+        SmallTitle(text = tr("RadioButtonPreference"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
@@ -26,8 +28,8 @@ fun LazyListScope.radioButtonSection() {
         ) {
             RadioButtonCardsDemo()
             RadioButtonPreference(
-                title = "Disabled RadioButton",
-                summary = "This option is unavailable",
+                title = tr("Disabled RadioButton"),
+                summary = tr("This option is unavailable"),
                 selected = true,
                 enabled = false,
                 onClick = {},
@@ -40,10 +42,10 @@ fun LazyListScope.radioButtonSection() {
 private fun RadioButtonCardsDemo() {
     var selectedIndex by remember { mutableIntStateOf(0) }
 
-    listOf("Option A", "Option B", "Option C").forEachIndexed { index, title ->
+    listOf(tr("Option A"), tr("Option B"), tr("Option C")).forEachIndexed { index, title ->
         RadioButtonPreference(
             title = title,
-            summary = "Selected: ${selectedIndex == index}",
+            summary = tr("Selected: ${selectedIndex == index}"),
             selected = selectedIndex == index,
             onClick = { selectedIndex = index },
         )

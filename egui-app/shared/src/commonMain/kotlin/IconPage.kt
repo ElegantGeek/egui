@@ -3,6 +3,8 @@
 
 @file:OptIn(ExperimentalScrollBarApi::class)
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -122,11 +124,11 @@ private data class IconSection(
 )
 
 private val SymbolPresetWeights = listOf(
-    "Light" to SymbolWeights.Light,
-    "Normal" to SymbolWeights.Normal,
-    "Regular" to SymbolWeights.Regular,
-    "Medium" to SymbolWeights.Medium,
-    "Demibold" to SymbolWeights.Demibold,
+    tr("Light") to SymbolWeights.Light,
+    tr("Normal") to SymbolWeights.Normal,
+    tr("Regular") to SymbolWeights.Regular,
+    tr("Medium") to SymbolWeights.Medium,
+    tr("Demibold") to SymbolWeights.Demibold,
 )
 private val IconCellShape = RoundedCornerShape(12.dp)
 
@@ -215,7 +217,7 @@ fun IconsPage(
             coroutineScope.launch {
                 snackbarHostState.newestSnackbarData()?.dismiss()
                 snackbarHostState.showSnackbar(
-                    message = "Copied \"$name\"",
+                    message = tr("Copied \"$name\""),
                     duration = SnackbarDuration.Short,
                 )
             }
@@ -301,7 +303,7 @@ fun IconsPage(
             topBar = {
                 BlurredBar(backdrop.takeIf { blurActive }, blurActive) {
                     AdaptiveTopAppBar(
-                        title = "Icon",
+                        title = tr("Icon"),
                         showTopAppBar = appState.showTopAppBar,
                         isWideScreen = isWideScreen,
                         scrollBehavior = topAppBarScrollBehavior,
@@ -320,7 +322,7 @@ fun IconsPage(
                                 GlassIconButton(onClick = { searchExpanded = true }) {
                                     Icon(
                                         imageVector = MiuixIcons.Symbol.Search.toImageVector(),
-                                        contentDescription = "Search icons",
+                                        contentDescription = tr("Search icons"),
                                         modifier = Modifier.size(28.dp),
                                         tint = colorScheme.onSurface,
                                     )
@@ -341,12 +343,12 @@ fun IconsPage(
                                             )
                                             legacySearchOffset = with(density) { offset.y.toDp() } - searchTopInset()
                                             legacySearchStatus = SearchStatus(
-                                                label = "Search icons",
+                                                label = tr("Search icons"),
                                             )
                                         },
                                 ) {
                                     SearchBarFake(
-                                        label = "Search icons",
+                                        label = tr("Search icons"),
                                         searchBarTopPadding = searchBarTopPadding,
                                     )
                                 }
@@ -412,7 +414,7 @@ fun IconsPage(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = "Variable Weight (wght)",
+                                        text = tr("Variable Weight (wght)"),
                                         style = MiuixTheme.textStyles.body2,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -598,7 +600,7 @@ fun IconsPage(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = "Close",
+                                text = tr("Close"),
                                 style = MiuixTheme.textStyles.button,
                             )
                         }
@@ -614,7 +616,7 @@ fun IconsPage(
                 onDismissRequest = { searchExpanded = false },
                 expanded = searchExpanded,
                 scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + SearchResultVerticalPadding,
-                label = "Search icons",
+                label = tr("Search icons"),
                 scrollOffset = {
                     when {
                         searchListState.layoutInfo.totalItemsCount == 0 -> 0f

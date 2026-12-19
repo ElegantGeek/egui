@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
@@ -27,7 +29,7 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 fun LazyListScope.tooltipSection() {
     item(key = "tooltip") {
-        SmallTitle(text = "Tooltip")
+        SmallTitle(text = tr("Tooltip"))
         val richState = rememberTooltipState(isPersistent = true)
         Card(
             modifier = Modifier
@@ -45,21 +47,21 @@ fun LazyListScope.tooltipSection() {
                         justifyContent(FlexJustifyContent.SpaceEvenly)
                     },
                 ) {
-                    TooltipBox(text = "Edit") {
+                    TooltipBox(text = tr("Edit")) {
                         IconButton(onClick = {}) {
-                            Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit), contentDescription = "Edit")
+                            Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit), contentDescription = tr("Edit"))
                         }
                     }
                     RichTooltipBox(
-                        title = "Rich tooltip",
-                        text = "Rich tooltips show a title, supporting text, and an optional action. " +
-                            "Move onto the tooltip to use the action, or tap outside to dismiss.",
-                        actionText = "Got it",
+                        title = tr("Rich tooltip"),
+                        text = tr("Rich tooltips show a title, supporting text, and an optional action. ") +
+                            tr("Move onto the tooltip to use the action, or tap outside to dismiss."),
+                        actionText = tr("Got it"),
                         onActionClick = {},
                         state = richState,
                     ) {
                         IconButton(onClick = {}) {
-                            Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Info), contentDescription = "Rich tooltip")
+                            Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Info), contentDescription = tr("Rich tooltip"))
                         }
                     }
                 }

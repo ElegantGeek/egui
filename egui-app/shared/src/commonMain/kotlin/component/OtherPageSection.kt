@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import LocalNavigator
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,7 +21,7 @@ import kotlin.random.Random
 
 fun LazyListScope.otherPageSection() {
     item(key = "otherTitle") {
-        SmallTitle(text = "Other")
+        SmallTitle(text = tr("Other"))
     }
     groupedCardItems(
         keyPrefix = "other",
@@ -30,8 +32,8 @@ fun LazyListScope.otherPageSection() {
                 val navigator = LocalNavigator.current
                 val destination = Route.Navigation(rememberSaveable { Random.nextLong().toString() })
                 ArrowPreference(
-                    title = "Navigation test",
-                    summary = "Navigate to a Navigation Page",
+                    title = tr("Navigation test"),
+                    summary = tr("Navigate to a Navigation Page"),
                     modifier = Modifier.navTransitionSource(
                         destination,
                         containerColor = MiuixTheme.colorScheme.surfaceContainer,
@@ -44,8 +46,8 @@ fun LazyListScope.otherPageSection() {
             CardItem("multiScaffoldTest") {
                 val navigator = LocalNavigator.current
                 ArrowPreference(
-                    title = "MultiScaffold Test",
-                    summary = "Navigate to a MultiScaffold Page",
+                    title = tr("MultiScaffold Test"),
+                    summary = tr("Navigate to a MultiScaffold Page"),
                     modifier = Modifier.navTransitionSource(Route.MultiScaffold, containerColor = MiuixTheme.colorScheme.surfaceContainer, cornerRadius = 0.dp, sourceKey = "multiScaffoldTest"),
                     onClick = { navigator.push(Route.MultiScaffold) },
                 )
@@ -53,8 +55,8 @@ fun LazyListScope.otherPageSection() {
             CardItem("nestedNavTest") {
                 val navigator = LocalNavigator.current
                 ArrowPreference(
-                    title = "Nested Navigation Test",
-                    summary = "A NavDisplay nested inside an entry",
+                    title = tr("Nested Navigation Test"),
+                    summary = tr("A NavDisplay nested inside an entry"),
                     modifier = Modifier.navTransitionSource(Route.NestedNav, containerColor = MiuixTheme.colorScheme.surfaceContainer, cornerRadius = 0.dp, sourceKey = "nestedNavTest"),
                     onClick = { navigator.push(Route.NestedNav) },
                 )
@@ -62,8 +64,8 @@ fun LazyListScope.otherPageSection() {
             CardItem("overscrollLoadMoreTest") {
                 val navigator = LocalNavigator.current
                 ArrowPreference(
-                    title = "Overscroll + Load More Test",
-                    summary = "Fling to the bottom, then fling again",
+                    title = tr("Overscroll + Load More Test"),
+                    summary = tr("Fling to the bottom, then fling again"),
                     modifier = Modifier.navTransitionSource(
                         Route.OverscrollLoadMore,
                         containerColor = MiuixTheme.colorScheme.surfaceContainer,

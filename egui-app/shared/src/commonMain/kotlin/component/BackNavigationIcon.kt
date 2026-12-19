@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import LocalAppState
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -40,7 +42,7 @@ fun BackNavigationIcon(
                     if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
                 },
             painter = rememberSymbolPainter(if (glassStyle) MiuixIcons.Symbol.ChevronBackward else MiuixIcons.Symbol.Back),
-            contentDescription = "Back",
+            contentDescription = tr("Back"),
             tint = if (glassStyle) colorScheme.onSurface else colorScheme.onBackground,
         )
     }

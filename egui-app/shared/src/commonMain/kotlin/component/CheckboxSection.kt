@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +28,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 fun LazyListScope.checkboxSection() {
     item(key = "checkbox") {
-        SmallTitle(text = "Checkbox")
+        SmallTitle(text = tr("Checkbox"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
@@ -39,7 +41,7 @@ fun LazyListScope.checkboxSection() {
 
 fun LazyListScope.checkboxPreferenceSection() {
     item(key = "checkboxPreference") {
-        SmallTitle(text = "CheckboxPreference")
+        SmallTitle(text = tr("CheckboxPreference"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
@@ -48,7 +50,7 @@ fun LazyListScope.checkboxPreferenceSection() {
             CheckboxPreferenceEndDemo()
             CheckboxPreferenceDemo()
             CheckboxPreference(
-                title = "Disabled Checkbox",
+                title = tr("Disabled Checkbox"),
                 checked = true,
                 enabled = false,
                 onCheckedChange = {},
@@ -116,7 +118,7 @@ private fun CheckboxPreferenceEndDemo() {
 
     CheckboxPreference(
         checkboxLocation = CheckboxLocation.End,
-        title = "Checkbox",
+        title = tr("Checkbox"),
         checked = checked,
         endActions = {
             Text(
@@ -134,7 +136,7 @@ private fun CheckboxPreferenceDemo() {
     var checked by remember { mutableStateOf(false) }
 
     CheckboxPreference(
-        title = "Checkbox",
+        title = tr("Checkbox"),
         summary = "State: $checked",
         checked = checked,
         onCheckedChange = { checked = it },

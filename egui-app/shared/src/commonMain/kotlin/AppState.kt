@@ -1,7 +1,6 @@
 // Copyright 2025, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -47,6 +46,8 @@ data class AppState(
     val enableBlur: Boolean = true,
     // Display
     val densityScale: Float = DEFAULT_DENSITY_SCALE,
+    // Language (0 = follow system, 1 = 简体中文, 2 = English)
+    val language: Int = 0,
 )
 
 const val MIN_DENSITY_SCALE = 0.8f
@@ -67,6 +68,3 @@ val LocalPlatformDensity = staticCompositionLocalOf<Density?> { null }
 
 val LocalOnPredictiveBackChange = staticCompositionLocalOf<((Boolean) -> Unit)?> { null }
 
-
-/** EGUI 扩展页槽位：由 egui-app 注入（「EGUI 扩展」第 6 个分页）。 */
-val LocalExtraPage = staticCompositionLocalOf<(@Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit)?> { null }

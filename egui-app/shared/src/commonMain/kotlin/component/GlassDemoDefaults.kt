@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import top.yukonga.miuix.kmp.material.GlassMaterial
@@ -11,17 +13,17 @@ import top.yukonga.miuix.kmp.material.GlassMaterials
 /** Preview choices for the glass component demo. */
 internal object GlassDemoDefaults {
     private val materials: List<Pair<String, GlassMaterial?>> = listOf(
-        "Component default" to null,
-        "Pured Thin Glass Light" to GlassMaterials.PuredThinGlassLight,
-        "Pured Thin Glass Dark" to GlassMaterials.PuredThinGlassDark,
-        "Popup View Glass Light" to GlassMaterials.PopupViewGlassLight,
-        "Popup View Glass Dark" to GlassMaterials.PopupViewGlassDark,
-        "Action Bar Mask Light" to GlassMaterials.ActionBarMaskLight,
-        "Action Bar Mask Dark" to GlassMaterials.ActionBarMaskDark,
+        tr("Component default") to null,
+        tr("Pured Thin Glass Light") to GlassMaterials.PuredThinGlassLight,
+        tr("Pured Thin Glass Dark") to GlassMaterials.PuredThinGlassDark,
+        tr("Popup View Glass Light") to GlassMaterials.PopupViewGlassLight,
+        tr("Popup View Glass Dark") to GlassMaterials.PopupViewGlassDark,
+        tr("Action Bar Mask Light") to GlassMaterials.ActionBarMaskLight,
+        tr("Action Bar Mask Dark") to GlassMaterials.ActionBarMaskDark,
     )
 
-    val MaterialNames: List<String> = materials.map { it.first }
-    val StrokeNames: List<String> = listOf("None", "Small", "Middle", "Big")
+    val MaterialNames: List<String> get() = materials.map { tr(it.first) }
+    val StrokeNames: List<String> get() = listOf(tr("None"), tr("Small"), tr("Middle"), tr("Big"))
 
     fun material(index: Int): GlassMaterial? = materials.getOrNull(index)?.second
 

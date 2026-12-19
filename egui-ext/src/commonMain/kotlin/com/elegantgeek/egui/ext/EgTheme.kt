@@ -8,26 +8,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import com.elegantgeek.egui.EgSkin
-import com.elegantgeek.egui.EgThemeMode
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
-/** 当前 EGUI 皮肤（与 MiuixTheme 同步解析）。 */
-val LocalEgSkin = staticCompositionLocalOf { EgSkin.of(false) }
+/** EGUI 三档主题模式。 */
+enum class EgThemeMode { LIGHT, DARK, SYSTEM }
+
+/** 当前 EGUI 皮肤调色板（与 MiuixTheme 同步解析）。 */
+val LocalEgPalette = staticCompositionLocalOf { EgTokens.palette(false) }
 
 /**
  * EGUI 三档主题（浅色 / 深色 / 跟随系统）接入 Miuix 主题：
  * - `EgThemeMode` → Miuix `ColorSchemeMode`；
- * - `EgSkin`（单一强调色 + 灰阶）→ Miuix `Colors`；
- * - EGUI 字体层级（32 / 17 / 16 / 15 / 12.5 / 11.5 / 10.5sp）→ Miuix `TextStyles`。
+ * - `EgPalette`（单一强调色 + 灰阶）→ Miuix `Colors`；
+ * - EGUI 字体层级 → Miuix `TextStyles`。
  */
 @Composable
 fun EguiTheme(
     mode: EgThemeMode = EgThemeMode.SYSTEM,
-    accent: Int? = null,
+    accent: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val night = when (mode) {
@@ -35,9 +37,9 @@ fun EguiTheme(
         EgThemeMode.DARK -> true
         EgThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val skin = remember(night, accent) { EgSkin.of(night, accent) }
-    val lightColors = remember(accent) { EgSkin.of(false, accent).toMiuixColors() }
-    val darkColors = remember(accent) { EgSkin.of(true, accent).toMiuixColors() }
+    val palette = remember(night, accent) { EgTokens.palette(night, accent) }
+    val lightColors = remember(accent) { EgTokens.miuixColors(EgTokens.palette(false, accent)) }
+    val darkColors = remember(accent) { EgTokens.miuixColors(EgTokens.palette(true, accent)) }
     val controller = remember(mode, lightColors, darkColors) {
         ThemeController(
             colorSchemeMode = when (mode) {
@@ -61,7 +63,7 @@ fun EguiTheme(
             footnote2 = baseText.footnote2.copy(fontSize = EgTokens.Small),
         )
     }
-    CompositionLocalProvider(LocalEgSkin provides skin) {
+    CompositionLocalProvider(LocalEgPalette provides palette) {
         MiuixTheme(controller = controller, textStyles = textStyles, content = content)
     }
 }

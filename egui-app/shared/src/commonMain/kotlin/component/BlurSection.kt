@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,16 +92,16 @@ private fun ProgressiveBlurDemo() {
     val isInDark = isInDarkTheme()
     val blendConfigs = remember(isInDark) {
         listOf(
-            "None" to emptyList(),
-            "Info Thin" to if (isInDark) ColorBlendToken.Info_Thin_Dark else ColorBlendToken.Info_Thin_Light,
-            "Info Regular" to if (isInDark) ColorBlendToken.Info_Regular_Dark else ColorBlendToken.Info_Regular_Light,
-            "Colored Thin" to if (isInDark) ColorBlendToken.Colored_Thin_Dark else ColorBlendToken.Colored_Thin_Light,
-            "Colored Regular" to if (isInDark) ColorBlendToken.Colored_Regular_Dark else ColorBlendToken.Colored_Regular_Light,
-            "Colored Thick" to if (isInDark) ColorBlendToken.Colored_Thick_Dark else ColorBlendToken.Colored_Thick_Light,
-            "Pured Regular" to if (isInDark) ColorBlendToken.Pured_Regular_Dark else ColorBlendToken.Pured_Regular_Light,
-            "Pured Thick" to if (isInDark) ColorBlendToken.Pured_Thick_Dark else ColorBlendToken.Pured_Thick_Light,
-            "Overlay Thin" to if (isInDark) ColorBlendToken.Overlay_Thin_Light else ColorBlendToken.Overlay_Thin_Light,
-            "Overlay Thick" to if (isInDark) ColorBlendToken.Overlay_Thick_Dark else ColorBlendToken.Overlay_Thick_Light,
+            tr("None") to emptyList(),
+            tr("Info Thin") to if (isInDark) ColorBlendToken.Info_Thin_Dark else ColorBlendToken.Info_Thin_Light,
+            tr("Info Regular") to if (isInDark) ColorBlendToken.Info_Regular_Dark else ColorBlendToken.Info_Regular_Light,
+            tr("Colored Thin") to if (isInDark) ColorBlendToken.Colored_Thin_Dark else ColorBlendToken.Colored_Thin_Light,
+            tr("Colored Regular") to if (isInDark) ColorBlendToken.Colored_Regular_Dark else ColorBlendToken.Colored_Regular_Light,
+            tr("Colored Thick") to if (isInDark) ColorBlendToken.Colored_Thick_Dark else ColorBlendToken.Colored_Thick_Light,
+            tr("Pured Regular") to if (isInDark) ColorBlendToken.Pured_Regular_Dark else ColorBlendToken.Pured_Regular_Light,
+            tr("Pured Thick") to if (isInDark) ColorBlendToken.Pured_Thick_Dark else ColorBlendToken.Pured_Thick_Light,
+            tr("Overlay Thin") to if (isInDark) ColorBlendToken.Overlay_Thin_Light else ColorBlendToken.Overlay_Thin_Light,
+            tr("Overlay Thick") to if (isInDark) ColorBlendToken.Overlay_Thick_Dark else ColorBlendToken.Overlay_Thick_Light,
         )
     }
     var blendModeIndex by remember { mutableIntStateOf(0) }
@@ -108,10 +110,10 @@ private fun ProgressiveBlurDemo() {
 
     val directions = remember {
         listOf(
-            "Top" to ProgressiveBlur.Top,
-            "Bottom" to ProgressiveBlur.Bottom,
-            "Left" to ProgressiveBlur.Left,
-            "Right" to ProgressiveBlur.Right,
+            tr("Top") to ProgressiveBlur.Top,
+            tr("Bottom") to ProgressiveBlur.Bottom,
+            tr("Left") to ProgressiveBlur.Left,
+            tr("Right") to ProgressiveBlur.Right,
         )
     }
     val directionItems = remember { directions.map { it.first } }
@@ -169,11 +171,11 @@ private fun ProgressiveBlurDemo() {
             }
         }
 
-        SmallTitle(text = "Settings", insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+        SmallTitle(text = tr("Settings"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
         Card(modifier = Modifier.padding(bottom = 12.dp)) {
             GlassDropdownPreference(
                 backdrop = preferenceBackdrop,
-                title = "Direction",
+                title = tr("Direction"),
                 items = directionItems,
                 selectedIndex = directionIndex,
                 onSelectedIndexChange = { directionIndex = it },
@@ -181,7 +183,7 @@ private fun ProgressiveBlurDemo() {
 
             GlassDropdownPreference(
                 backdrop = preferenceBackdrop,
-                title = "Blend Mode",
+                title = tr("Blend Mode"),
                 items = blendModeItems,
                 selectedIndex = blendModeIndex,
                 onSelectedIndexChange = { blendModeIndex = it },
@@ -190,7 +192,7 @@ private fun ProgressiveBlurDemo() {
             HorizontalDivider(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 
             SliderPreference(
-                title = "Blur Radius",
+                title = tr("Blur Radius"),
                 valueText = "${blurRadius.toInt()}",
                 value = blurRadius / 50f,
                 onValueChange = { blurRadius = it * 50f },
@@ -198,7 +200,7 @@ private fun ProgressiveBlurDemo() {
             )
 
             SliderPreference(
-                title = "Noise",
+                title = tr("Noise"),
                 valueText = "${(noiseCoefficient * 10000).toInt() / 10000f}",
                 value = noiseCoefficient / 0.1f,
                 onValueChange = { noiseCoefficient = it * 0.1f },
@@ -206,7 +208,7 @@ private fun ProgressiveBlurDemo() {
             )
 
             SliderPreference(
-                title = "Start",
+                title = tr("Start"),
                 valueText = "${(startFraction * 100).toInt() / 100f}",
                 value = startFraction,
                 onValueChange = { startFraction = it },
@@ -214,7 +216,7 @@ private fun ProgressiveBlurDemo() {
             )
 
             SliderPreference(
-                title = "End",
+                title = tr("End"),
                 valueText = "${(endFraction * 100).toInt() / 100f}",
                 value = endFraction,
                 onValueChange = { endFraction = it },
@@ -222,7 +224,7 @@ private fun ProgressiveBlurDemo() {
             )
 
             SliderPreference(
-                title = "Curve",
+                title = tr("Curve"),
                 valueText = "${(curve * 100).toInt() / 100f}",
                 value = (curve - 0.25f) / 2.75f,
                 onValueChange = { curve = 0.25f + it * 2.75f },
@@ -261,16 +263,16 @@ private fun BlurDemo() {
 
     val blendConfigs = remember(isInDark, surface) {
         listOf(
-            "None" to emptyList(),
-            "Info Thin" to if (isInDark) ColorBlendToken.Info_Thin_Dark else ColorBlendToken.Info_Thin_Light,
-            "Info Regular" to if (isInDark) ColorBlendToken.Info_Regular_Dark else ColorBlendToken.Info_Regular_Light,
-            "Colored Thin" to if (isInDark) ColorBlendToken.Colored_Thin_Dark else ColorBlendToken.Colored_Thin_Light,
-            "Colored Regular" to if (isInDark) ColorBlendToken.Colored_Regular_Dark else ColorBlendToken.Colored_Regular_Light,
-            "Colored Thick" to if (isInDark) ColorBlendToken.Colored_Thick_Dark else ColorBlendToken.Colored_Thick_Light,
-            "Pured Regular" to if (isInDark) ColorBlendToken.Pured_Regular_Dark else ColorBlendToken.Pured_Regular_Light,
-            "Pured Thick" to if (isInDark) ColorBlendToken.Pured_Thick_Dark else ColorBlendToken.Pured_Thick_Light,
-            "Overlay Thin" to if (isInDark) ColorBlendToken.Overlay_Thin_Light else ColorBlendToken.Overlay_Thin_Light,
-            "Overlay Thick" to if (isInDark) ColorBlendToken.Overlay_Thick_Dark else ColorBlendToken.Overlay_Thick_Light,
+            tr("None") to emptyList(),
+            tr("Info Thin") to if (isInDark) ColorBlendToken.Info_Thin_Dark else ColorBlendToken.Info_Thin_Light,
+            tr("Info Regular") to if (isInDark) ColorBlendToken.Info_Regular_Dark else ColorBlendToken.Info_Regular_Light,
+            tr("Colored Thin") to if (isInDark) ColorBlendToken.Colored_Thin_Dark else ColorBlendToken.Colored_Thin_Light,
+            tr("Colored Regular") to if (isInDark) ColorBlendToken.Colored_Regular_Dark else ColorBlendToken.Colored_Regular_Light,
+            tr("Colored Thick") to if (isInDark) ColorBlendToken.Colored_Thick_Dark else ColorBlendToken.Colored_Thick_Light,
+            tr("Pured Regular") to if (isInDark) ColorBlendToken.Pured_Regular_Dark else ColorBlendToken.Pured_Regular_Light,
+            tr("Pured Thick") to if (isInDark) ColorBlendToken.Pured_Thick_Dark else ColorBlendToken.Pured_Thick_Light,
+            tr("Overlay Thin") to if (isInDark) ColorBlendToken.Overlay_Thin_Light else ColorBlendToken.Overlay_Thin_Light,
+            tr("Overlay Thick") to if (isInDark) ColorBlendToken.Overlay_Thick_Dark else ColorBlendToken.Overlay_Thick_Light,
         )
     }
     var blendModeIndex by remember { mutableIntStateOf(5) }
@@ -338,11 +340,11 @@ private fun BlurDemo() {
             }
         }
 
-        SmallTitle(text = "Settings", insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+        SmallTitle(text = tr("Settings"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
         Card(modifier = Modifier.padding(bottom = 12.dp)) {
             GlassDropdownPreference(
                 backdrop = preferenceBackdrop,
-                title = "Blend Mode",
+                title = tr("Blend Mode"),
                 items = blendModeItems,
                 selectedIndex = blendModeIndex,
                 onSelectedIndexChange = { blendModeIndex = it },
@@ -350,7 +352,7 @@ private fun BlurDemo() {
 
             GlassDropdownPreference(
                 backdrop = preferenceBackdrop,
-                title = "Edge Stroke",
+                title = tr("Edge Stroke"),
                 items = containerItems,
                 selectedIndex = containerIndex,
                 onSelectedIndexChange = { containerIndex = it },
@@ -359,7 +361,7 @@ private fun BlurDemo() {
             HorizontalDivider(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 
             SliderPreference(
-                title = "Blur Radius",
+                title = tr("Blur Radius"),
                 valueText = "${blurRadiusX.toInt()}",
                 value = blurRadiusX / 100f,
                 onValueChange = {
@@ -370,7 +372,7 @@ private fun BlurDemo() {
             )
 
             SliderPreference(
-                title = "Noise",
+                title = tr("Noise"),
                 valueText = "${(noiseCoefficient * 10000).toInt() / 10000f}",
                 value = noiseCoefficient / 0.1f,
                 onValueChange = { noiseCoefficient = it * 0.1f },
@@ -378,7 +380,7 @@ private fun BlurDemo() {
             )
 
             SliderPreference(
-                title = "Brightness",
+                title = tr("Brightness"),
                 valueText = "${(brightness * 100).toInt() / 100f}",
                 value = (brightness + 1f) / 2f,
                 onValueChange = { brightness = it * 2f - 1f },
@@ -386,7 +388,7 @@ private fun BlurDemo() {
             )
 
             SliderPreference(
-                title = "Contrast",
+                title = tr("Contrast"),
                 valueText = "${(contrast * 100).toInt() / 100f}",
                 value = contrast / 3f,
                 onValueChange = { contrast = it * 3f },
@@ -394,7 +396,7 @@ private fun BlurDemo() {
             )
 
             SliderPreference(
-                title = "Saturation",
+                title = tr("Saturation"),
                 valueText = "${(saturation * 100).toInt() / 100f}",
                 value = saturation / 3f,
                 onValueChange = { saturation = it * 3f },
@@ -435,14 +437,14 @@ private fun ForegroundBlurDemo() {
     }
     val blendConfigs = remember(isInDark, onBackground) {
         listOf(
-            "None" to emptyList(),
-            "Logo Blend" to logoBlend,
-            "Colored Thin" to if (isInDark) ColorBlendToken.Colored_Thin_Dark else ColorBlendToken.Colored_Thin_Light,
-            "Colored Regular" to if (isInDark) ColorBlendToken.Colored_Regular_Dark else ColorBlendToken.Colored_Regular_Light,
-            "Colored Thick" to if (isInDark) ColorBlendToken.Colored_Thick_Dark else ColorBlendToken.Colored_Thick_Light,
-            "Pured Regular" to if (isInDark) ColorBlendToken.Pured_Regular_Dark else ColorBlendToken.Pured_Regular_Light,
-            "Overlay Thin" to if (isInDark) ColorBlendToken.Overlay_Thin_Light else ColorBlendToken.Overlay_Thin_Light,
-            "Info Colored" to ColorBlendToken.Info_Colored_Regular,
+            tr("None") to emptyList(),
+            tr("Logo Blend") to logoBlend,
+            tr("Colored Thin") to if (isInDark) ColorBlendToken.Colored_Thin_Dark else ColorBlendToken.Colored_Thin_Light,
+            tr("Colored Regular") to if (isInDark) ColorBlendToken.Colored_Regular_Dark else ColorBlendToken.Colored_Regular_Light,
+            tr("Colored Thick") to if (isInDark) ColorBlendToken.Colored_Thick_Dark else ColorBlendToken.Colored_Thick_Light,
+            tr("Pured Regular") to if (isInDark) ColorBlendToken.Pured_Regular_Dark else ColorBlendToken.Pured_Regular_Light,
+            tr("Overlay Thin") to if (isInDark) ColorBlendToken.Overlay_Thin_Light else ColorBlendToken.Overlay_Thin_Light,
+            tr("Info Colored") to ColorBlendToken.Info_Colored_Regular,
         )
     }
     var blendModeIndex by remember { mutableIntStateOf(1) }
@@ -467,7 +469,7 @@ private fun ForegroundBlurDemo() {
             ) {
                 // Foreground blur text
                 Text(
-                    text = "Foreground Blur\nEGUI Demo",
+                    text = tr("Foreground Blur\nEGUI Demo"),
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Center,
@@ -492,12 +494,12 @@ private fun ForegroundBlurDemo() {
             }
         }
 
-        SmallTitle(text = "Settings", insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+        SmallTitle(text = tr("Settings"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
         Card(modifier = Modifier.padding(bottom = 12.dp)) {
-            val effectVariantOptions = listOf("OS2", "OS3")
+            val effectVariantOptions = listOf(tr("OS2"), tr("OS3"))
             GlassDropdownPreference(
                 backdrop = preferenceBackdrop,
-                title = "Effect Variant",
+                title = tr("Effect Variant"),
                 items = effectVariantOptions,
                 selectedIndex = if (isOs3Effect) 1 else 0,
                 onSelectedIndexChange = { isOs3Effect = (it == 1) },
@@ -505,14 +507,14 @@ private fun ForegroundBlurDemo() {
 
             GlassDropdownPreference(
                 backdrop = preferenceBackdrop,
-                title = "Blend Mode",
+                title = tr("Blend Mode"),
                 items = blendModeItems,
                 selectedIndex = blendModeIndex,
                 onSelectedIndexChange = { blendModeIndex = it },
             )
 
             SwitchPreference(
-                title = "Dynamic Background",
+                title = tr("Dynamic Background"),
                 checked = dynamicBackground.value,
                 onCheckedChange = { dynamicBackground.value = it },
             )
@@ -520,7 +522,7 @@ private fun ForegroundBlurDemo() {
             HorizontalDivider(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 
             SliderPreference(
-                title = "Blur Radius",
+                title = tr("Blur Radius"),
                 valueText = "${blurRadiusX.toInt()}",
                 value = blurRadiusX / 100f,
                 onValueChange = {
@@ -531,7 +533,7 @@ private fun ForegroundBlurDemo() {
             )
 
             SliderPreference(
-                title = "Noise",
+                title = tr("Noise"),
                 valueText = "${(noiseCoefficient * 10000).toInt() / 10000f}",
                 value = noiseCoefficient / 0.1f,
                 onValueChange = { noiseCoefficient = it * 0.1f },
@@ -539,7 +541,7 @@ private fun ForegroundBlurDemo() {
             )
 
             SliderPreference(
-                title = "Brightness",
+                title = tr("Brightness"),
                 valueText = "${(brightness * 100).toInt() / 100f}",
                 value = (brightness + 1f) / 2f,
                 onValueChange = { brightness = it * 2f - 1f },
@@ -547,7 +549,7 @@ private fun ForegroundBlurDemo() {
             )
 
             SliderPreference(
-                title = "Contrast",
+                title = tr("Contrast"),
                 valueText = "${(contrast * 100).toInt() / 100f}",
                 value = contrast / 3f,
                 onValueChange = { contrast = it * 3f },
@@ -555,7 +557,7 @@ private fun ForegroundBlurDemo() {
             )
 
             SliderPreference(
-                title = "Saturation",
+                title = tr("Saturation"),
                 valueText = "${(saturation * 100).toInt() / 100f}",
                 value = saturation / 3f,
                 onValueChange = { saturation = it * 3f },

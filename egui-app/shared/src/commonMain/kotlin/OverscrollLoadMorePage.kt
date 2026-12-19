@@ -1,6 +1,8 @@
 // Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,7 +90,7 @@ fun OverscrollLoadMorePage(
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 AdaptiveTopAppBar(
-                    title = "Overscroll + Load More",
+                    title = tr("Overscroll + Load More"),
                     showTopAppBar = appState.showTopAppBar,
                     isWideScreen = isWideScreen,
                     scrollBehavior = topAppBarScrollBehavior,
@@ -137,8 +139,8 @@ fun OverscrollLoadMorePage(
                         ),
                     ) {
                         Text(
-                            text = "Fling to the bottom fast: new items load while the bounce-back plays. " +
-                                "Fling again — inertial scrolling must keep working.",
+                            text = tr("Fling to the bottom fast: new items load while the bounce-back plays. ") +
+                                tr("Fling again — inertial scrolling must keep working."),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurface,
                         )
@@ -170,7 +172,7 @@ fun OverscrollLoadMorePage(
                             .background(MiuixTheme.colorScheme.surfaceContainer),
                     ) {
                         Text(
-                            text = "Item ${i + 1}",
+                            text = tr("Item ${i + 1}"),
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                             style = MiuixTheme.textStyles.body1,
                             color = MiuixTheme.colorScheme.onSurface,
@@ -196,7 +198,7 @@ fun OverscrollLoadMorePage(
                         ) {
                             InfiniteProgressIndicator(size = 20.dp)
                             Text(
-                                text = "Loading more…",
+                                text = tr("Loading more…"),
                                 modifier = Modifier.padding(start = 8.dp),
                                 style = MiuixTheme.textStyles.body2,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

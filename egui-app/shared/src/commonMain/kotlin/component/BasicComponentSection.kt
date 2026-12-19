@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -17,29 +19,29 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 fun LazyListScope.basicComponentSection() {
     item(key = "basicComponent") {
-        SmallTitle(text = "Basic Component")
+        SmallTitle(text = tr("Basic Component"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
         ) {
             BasicComponent(
-                title = "Title",
-                summary = "Summary",
+                title = tr("Title"),
+                summary = tr("Summary"),
                 startAction = {
                     Text(
-                        text = "Start",
+                        text = tr("Start"),
                     )
                 },
                 endActions = {
                     Text(
-                        text = "End1",
+                        text = tr("End1"),
                         fontSize = MiuixTheme.textStyles.body2.fontSize,
                         color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "End2",
+                        text = tr("End2"),
                         fontSize = MiuixTheme.textStyles.body2.fontSize,
                         color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                     )
@@ -47,23 +49,23 @@ fun LazyListScope.basicComponentSection() {
                 enabled = true,
             )
             BasicComponent(
-                title = "Title",
-                summary = "Summary",
+                title = tr("Title"),
+                summary = tr("Summary"),
                 startAction = {
                     Text(
-                        text = "Start",
+                        text = tr("Start"),
                         color = MiuixTheme.colorScheme.disabledOnSecondaryVariant,
                     )
                 },
                 endActions = {
                     Text(
-                        text = "End1",
+                        text = tr("End1"),
                         fontSize = MiuixTheme.textStyles.body2.fontSize,
                         color = MiuixTheme.colorScheme.disabledOnSecondaryVariant,
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "End2",
+                        text = tr("End2"),
                         fontSize = MiuixTheme.textStyles.body2.fontSize,
                         color = MiuixTheme.colorScheme.disabledOnSecondaryVariant,
                     )

@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.getValue
@@ -23,34 +25,34 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 fun LazyListScope.snackbarSection(snackbarHostState: SnackbarHostState) {
     item(key = "snackbar") {
         val scope = rememberCoroutineScope()
-        var actionTitle by remember { mutableStateOf("Action") }
-        SmallTitle(text = "Show Snackbar")
+        var actionTitle by remember { mutableStateOf(tr("Action")) }
+        SmallTitle(text = tr("Show Snackbar"))
         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             ArrowPreference(
-                title = "Short (4s)",
+                title = tr("Short (4s)"),
                 onClick = {
                     scope.launch {
-                        snackbarHostState.showSnackbar("This message stays for 4 seconds.")
+                        snackbarHostState.showSnackbar(tr("This message stays for 4 seconds."))
                     }
                 },
             )
             ArrowPreference(
-                title = "Long (10s)",
+                title = tr("Long (10s)"),
                 onClick = {
                     scope.launch {
                         snackbarHostState.showSnackbar(
-                            message = "This is a longer message that stays for 10 seconds.",
+                            message = tr("This is a longer message that stays for 10 seconds."),
                             duration = SnackbarDuration.Long,
                         )
                     }
                 },
             )
             ArrowPreference(
-                title = "Custom (2s)",
+                title = tr("Custom (2s)"),
                 onClick = {
                     scope.launch {
                         snackbarHostState.showSnackbar(
-                            message = "This message uses a custom 2-second duration.",
+                            message = tr("This message uses a custom 2-second duration."),
                             duration = SnackbarDuration.Custom(2000L),
                         )
                     }
@@ -60,25 +62,25 @@ fun LazyListScope.snackbarSection(snackbarHostState: SnackbarHostState) {
                 title = actionTitle,
                 onClick = {
                     scope.launch {
-                        actionTitle = "Action: Alive"
+                        actionTitle = tr("Action: Alive")
                         val result = snackbarHostState.showSnackbar(
-                            message = "This message has an action button.",
-                            actionLabel = "Undo",
+                            message = tr("This message has an action button."),
+                            actionLabel = tr("Undo"),
                             duration = SnackbarDuration.Short,
                         )
                         actionTitle = when (result) {
-                            SnackbarResult.ActionPerformed -> "Action: Undo"
-                            else -> "Action: Expired"
+                            SnackbarResult.ActionPerformed -> tr("Action: Undo")
+                            else -> tr("Action: Expired")
                         }
                     }
                 },
             )
             ArrowPreference(
-                title = "Dismissible",
+                title = tr("Dismissible"),
                 onClick = {
                     scope.launch {
                         snackbarHostState.showSnackbar(
-                            message = "Tap the close button to dismiss this message.",
+                            message = tr("Tap the close button to dismiss this message."),
                             withDismissAction = true,
                             duration = SnackbarDuration.Long,
                         )
@@ -86,11 +88,11 @@ fun LazyListScope.snackbarSection(snackbarHostState: SnackbarHostState) {
                 },
             )
             ArrowPreference(
-                title = "Indefinite",
+                title = tr("Indefinite"),
                 onClick = {
                     scope.launch {
                         snackbarHostState.showSnackbar(
-                            message = "This message stays until you dismiss it manually.",
+                            message = tr("This message stays until you dismiss it manually."),
                             withDismissAction = true,
                             duration = SnackbarDuration.Indefinite,
                         )
@@ -98,12 +100,12 @@ fun LazyListScope.snackbarSection(snackbarHostState: SnackbarHostState) {
                 },
             )
             ArrowPreference(
-                title = "Action + Close",
+                title = tr("Action + Close"),
                 onClick = {
                     scope.launch {
                         snackbarHostState.showSnackbar(
-                            message = "This message has both an action and a close button.",
-                            actionLabel = "Undo",
+                            message = tr("This message has both an action and a close button."),
+                            actionLabel = tr("Undo"),
                             withDismissAction = true,
                             duration = SnackbarDuration.Long,
                         )
@@ -111,14 +113,14 @@ fun LazyListScope.snackbarSection(snackbarHostState: SnackbarHostState) {
                 },
             )
         }
-        SmallTitle(text = "Queue Actions")
+        SmallTitle(text = tr("Queue Actions"))
         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             ArrowPreference(
-                title = "Dismiss Oldest",
+                title = tr("Dismiss Oldest"),
                 onClick = { scope.launch { snackbarHostState.oldestSnackbarData()?.dismiss() } },
             )
             ArrowPreference(
-                title = "Dismiss Newest",
+                title = tr("Dismiss Newest"),
                 onClick = { scope.launch { snackbarHostState.newestSnackbarData()?.dismiss() } },
             )
         }

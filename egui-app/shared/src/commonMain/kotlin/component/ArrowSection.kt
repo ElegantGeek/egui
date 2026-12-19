@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -44,28 +46,28 @@ fun LazyListScope.arrowSection() {
         val showVolumeDialog = rememberSaveable { mutableStateOf(false) }
         val volumeDialogHoldDown = rememberSaveable { mutableStateOf(false) }
 
-        SmallTitle(text = "Arrow")
+        SmallTitle(text = tr("Arrow"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
         ) {
             ArrowPreference(
-                title = "Arrow",
+                title = tr("Arrow"),
                 startAction = {
                     Box(
                         modifier = Modifier.padding(end = 8.dp),
                     ) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Contacts),
-                            contentDescription = "Personal",
+                            contentDescription = tr("Personal"),
                             tint = MiuixTheme.colorScheme.onBackground,
                         )
                     }
                 },
                 endActions = {
                     Text(
-                        text = "End",
+                        text = tr("End"),
                         fontSize = MiuixTheme.textStyles.body2.fontSize,
                         color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                     )
@@ -73,7 +75,7 @@ fun LazyListScope.arrowSection() {
                 onClick = {},
             )
             SliderPreference(
-                title = "Volume",
+                title = tr("Volume"),
                 valueText = "${(volume * 100).toInt()}%",
                 value = volume,
                 onValueChange = { volume = it },
@@ -84,10 +86,10 @@ fun LazyListScope.arrowSection() {
                 holdDownState = volumeDialogHoldDown.value,
             )
             ArrowPreference(
-                title = "Disabled Arrow",
+                title = tr("Disabled Arrow"),
                 endActions = {
                     Text(
-                        text = "End",
+                        text = tr("End"),
                         fontSize = MiuixTheme.textStyles.body2.fontSize,
                         color = MiuixTheme.colorScheme.disabledOnSecondaryVariant,
                     )
@@ -117,8 +119,8 @@ private fun SliderDialog(
 ) {
     OverlayDialog(
         show = show,
-        title = "Adjust Volume",
-        summary = "Enter 0-100",
+        title = tr("Adjust Volume"),
+        summary = tr("Enter 0-100"),
         onDismissRequest = onDismissRequest,
         content = {
             val textState = rememberTextFieldState(
@@ -138,13 +140,13 @@ private fun SliderDialog(
             )
             Row(horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(
-                    text = "Cancel",
+                    text = tr("Cancel"),
                     onClick = onDismissRequest,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(20.dp))
                 TextButton(
-                    text = "Confirm",
+                    text = tr("Confirm"),
                     onClick = {
                         val parsed = textState.text.toString().toIntOrNull()
                         val clamped = parsed?.coerceIn(0, 100) ?: ((volumeState() * 100).toInt())

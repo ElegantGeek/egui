@@ -3,6 +3,9 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.EgLocale
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -144,12 +147,12 @@ fun LazyListScope.numberPickerSection(glassBackdrop: Backdrop?) {
             }
         }
 
-        SmallTitle(text = "Settings")
+        SmallTitle(text = tr("Settings"))
         val items = remember(weekdayDemo, glassBackdrop) {
             listOf(
                 CardItem("demo") {
                     GlassDropdownPreference(
-                        title = "Demo",
+                        title = tr("Demo"),
                         items = NumberPickerDemos,
                         selectedIndex = demoIndex,
                         onSelectedIndexChange = { demoIndex = it },
@@ -157,18 +160,18 @@ fun LazyListScope.numberPickerSection(glassBackdrop: Backdrop?) {
                     )
                 },
                 CardItem("enabled") {
-                    SwitchPreference(title = "Enabled", checked = enabled, onCheckedChange = { enabled = it })
+                    SwitchPreference(title = tr("Enabled"), checked = enabled, onCheckedChange = { enabled = it })
                 },
                 CardItem("wrapAround") {
-                    SwitchPreference(title = "Wrap Around", checked = wrapAround, onCheckedChange = { wrapAround = it })
+                    SwitchPreference(title = tr("Wrap Around"), checked = wrapAround, onCheckedChange = { wrapAround = it })
                 },
                 CardItem("leadingZero", visible = !weekdayDemo) {
-                    SwitchPreference(title = "Leading Zero", checked = leadingZero, onCheckedChange = { leadingZero = it })
+                    SwitchPreference(title = tr("Leading Zero"), checked = leadingZero, onCheckedChange = { leadingZero = it })
                 },
                 CardItem("visibleItems") {
                     HorizontalDivider(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     SliderPreference(
-                        title = "Visible Items",
+                        title = tr("Visible Items"),
                         value = visibleItemCount.toFloat(),
                         valueText = visibleItemCount.toString(),
                         onValueChange = { visibleItemCount = it.roundToInt() },
@@ -179,7 +182,7 @@ fun LazyListScope.numberPickerSection(glassBackdrop: Backdrop?) {
                 },
                 CardItem("itemHeight") {
                     SliderPreference(
-                        title = "Item Height",
+                        title = tr("Item Height"),
                         value = itemHeight.toFloat(),
                         valueText = "$itemHeight dp",
                         onValueChange = { itemHeight = it.roundToInt() },
@@ -194,8 +197,13 @@ fun LazyListScope.numberPickerSection(glassBackdrop: Backdrop?) {
     }
 }
 
-private val NumberPickerDemos = listOf("Time", "Date", "Custom")
-private val WeekdayLabels = listOf("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+private val NumberPickerDemos: List<String> get() = listOf(tr("Time"), tr("Date"), tr("Custom"))
+private val WeekdayLabels: List<String>
+    get() = if (EgLocale.isChinese) {
+        listOf("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+    } else {
+        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    }
 
 private fun daysInMonth(year: Int, month: Int): Int = when (month) {
     2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28

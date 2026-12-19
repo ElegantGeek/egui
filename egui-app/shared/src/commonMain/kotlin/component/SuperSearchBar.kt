@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -166,7 +168,7 @@ fun SearchStatus.SearchPager(
                 exit = shrinkHorizontally() + slideOutHorizontally(targetOffsetX = { it }),
             ) {
                 Text(
-                    text = "Cancel",
+                    text = tr("Cancel"),
                     fontWeight = FontWeight.Bold,
                     color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier
@@ -268,7 +270,7 @@ fun SearchBar(
                     modifier = Modifier
                         .size(44.dp)
                         .padding(start = 8.dp, end = 16.dp),
-                    contentDescription = "Clean",
+                    contentDescription = tr("Clean"),
                 )
             }
         },
@@ -310,7 +312,7 @@ fun SearchBarFake(
         leadingIcon = {
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Search, defaultSize = 20.dp),
-                contentDescription = "Search",
+                contentDescription = tr("Search"),
                 modifier = Modifier
                     .size(44.dp)
                     .padding(start = 16.dp, end = 8.dp),

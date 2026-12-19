@@ -3,6 +3,8 @@
 
 @file:OptIn(ExperimentalScrollBarApi::class)
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,7 +83,7 @@ fun PullToRefreshPage(
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
 
-    val dropdownOptions = remember { listOf("Option 1", "Option 2", "Option 3", "Option 4") }
+    val dropdownOptions = remember { listOf(tr("Option 1"), tr("Option 2"), tr("Option 3"), tr("Option 4")) }
     var dropdownSelectedOption by remember { mutableIntStateOf(0) }
     var dropdownCount by remember { mutableIntStateOf(6) }
 
@@ -98,7 +100,7 @@ fun PullToRefreshPage(
             Box(modifier = if (barBackdrop != null) Modifier.layerBackdrop(barBackdrop) else Modifier) {
                 BlurredBar(backdrop, blurActive) {
                     AdaptiveTopAppBar(
-                        title = "PullToRefresh",
+                        title = tr("PullToRefresh"),
                         showTopAppBar = appState.showTopAppBar,
                         isWideScreen = isWideScreen,
                         scrollBehavior = topAppBarScrollBehavior,
@@ -113,7 +115,7 @@ fun PullToRefreshPage(
                                 GlassIconButton(onClick = { isRefreshing = true }) {
                                     Icon(
                                         imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
-                                        contentDescription = "Refresh",
+                                        contentDescription = tr("Refresh"),
                                         modifier = Modifier.size(28.dp),
                                         tint = MiuixTheme.colorScheme.onBackground,
                                     )
@@ -124,7 +126,7 @@ fun PullToRefreshPage(
                                 ) {
                                     Icon(
                                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
-                                        contentDescription = "Refresh",
+                                        contentDescription = tr("Refresh"),
                                         modifier = Modifier.size(24.dp),
                                         tint = MiuixTheme.colorScheme.onBackground,
                                     )
@@ -171,16 +173,16 @@ fun PullToRefreshPage(
                                     .padding(bottom = 12.dp),
                             ) {
                                 BasicComponent(
-                                    title = "Pull Progress",
+                                    title = tr("Pull Progress"),
                                     endActions = { PullProgressText(progressProvider = { currentPullProgress }) },
                                 )
                             }
                         }
                         item(key = "settings") {
-                            SmallTitle(text = "Settings")
+                            SmallTitle(text = tr("Settings"))
                             Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                                 SliderPreference(
-                                    title = "Refresh Threshold",
+                                    title = tr("Refresh Threshold"),
                                     valueText = "${(thresholdValue * 100).roundToInt()}%",
                                     value = thresholdValue,
                                     onValueChange = { thresholdValue = it },
@@ -190,7 +192,7 @@ fun PullToRefreshPage(
                                     keyPoints = ThresholdKeyPoints,
                                 )
                             }
-                            SmallTitle(text = "Dropdown Demos")
+                            SmallTitle(text = tr("Dropdown Demos"))
                         }
                         items(
                             count = dropdownCount,
@@ -213,7 +215,7 @@ fun PullToRefreshPage(
                             ) {
                                 if (i % 2 == 0) {
                                     OverlayDropdownPreference(
-                                        title = "OverlayDropdownPref ${i + 1}",
+                                        title = tr("OverlayDropdownPref ${i + 1}"),
                                         items = dropdownOptions,
                                         selectedIndex = dropdownSelectedOption,
                                         onSelectedIndexChange = { newOption ->
@@ -222,7 +224,7 @@ fun PullToRefreshPage(
                                     )
                                 } else {
                                     WindowDropdownPreference(
-                                        title = "WindowDropdownPref ${i + 1}",
+                                        title = tr("WindowDropdownPref ${i + 1}"),
                                         items = dropdownOptions,
                                         selectedIndex = dropdownSelectedOption,
                                         onSelectedIndexChange = { newOption ->

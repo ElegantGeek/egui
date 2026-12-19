@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,8 +40,8 @@ internal fun GlassDialogDemo(
     GlassDialog(
         show = show,
         backdrop = backdrop,
-        title = "Glass Dialog",
-        summary = "Blurred background with the dialog's own three-layer material.",
+        title = tr("Glass Dialog"),
+        summary = tr("Blurred background with the dialog's own three-layer material."),
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
         material = material,
@@ -49,7 +51,7 @@ internal fun GlassDialogDemo(
         val dialogTextState = rememberTextFieldState()
         GlassTextField(
             state = dialogTextState,
-            label = "Input something...",
+            label = tr("Input something..."),
             useLabelAsPlaceholder = true,
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
         )
@@ -57,28 +59,28 @@ internal fun GlassDialogDemo(
             onClick = { showNestedDialog = true },
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
         ) {
-            Text(text = "Show Another Dialog", style = MiuixTheme.textStyles.button)
+            Text(text = tr("Show Another Dialog"), style = MiuixTheme.textStyles.button)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassDialogButton(
                 onClick = onDismissRequest,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(text = "Cancel", style = MiuixTheme.textStyles.button)
+                Text(text = tr("Cancel"), style = MiuixTheme.textStyles.button)
             }
             GlassDialogButton(
                 onClick = onDismissRequest,
                 modifier = Modifier.weight(1f),
                 role = GlassDialogButtonRole.Primary,
             ) {
-                Text(text = "Confirm", style = MiuixTheme.textStyles.button)
+                Text(text = tr("Confirm"), style = MiuixTheme.textStyles.button)
             }
         }
         GlassDialog(
             show = showNestedDialog,
             backdrop = backdrop,
-            title = "Another Glass Dialog",
-            summary = "Stacked over the first dialog.",
+            title = tr("Another Glass Dialog"),
+            summary = tr("Stacked over the first dialog."),
             onDismissRequest = { showNestedDialog = false },
             material = material,
             stroke = stroke,
@@ -88,7 +90,7 @@ internal fun GlassDialogDemo(
                 modifier = Modifier.fillMaxWidth(),
                 role = GlassDialogButtonRole.Primary,
             ) {
-                Text(text = "Close", style = MiuixTheme.textStyles.button)
+                Text(text = tr("Close"), style = MiuixTheme.textStyles.button)
             }
         }
     }

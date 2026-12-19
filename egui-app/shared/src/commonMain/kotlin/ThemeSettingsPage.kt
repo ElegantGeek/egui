@@ -3,6 +3,8 @@
 
 @file:OptIn(ExperimentalScrollBarApi::class)
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -94,15 +96,15 @@ import kotlin.math.roundToInt
 
 private val PaletteStyleOptions = ThemePaletteStyle.entries.map { it.name }
 private val ColorSpecOptions = ThemeColorSpec.entries.map { it.name }
-private val KeyColorOptions = listOf("Default") + ui.KeyColors.map { it.first }
+private val KeyColorOptions: List<String> get() = listOf(tr("Default")) + ui.KeyColors.map { it.first }
 private val Spec2025SupportedPaletteStyles = setOf(
     ThemePaletteStyle.TonalSpot,
     ThemePaletteStyle.Neutral,
     ThemePaletteStyle.Vibrant,
     ThemePaletteStyle.Expressive,
 )
-private val NavTransitionStyleOptions = listOf("EGUI", "AOSP", "Expansion")
-private val PagerGestureModeOptions = listOf("Default", "Cross-Axis")
+private val NavTransitionStyleOptions: List<String> get() = listOf(tr("EGUI"), tr("AOSP"), tr("Expansion"))
+private val PagerGestureModeOptions: List<String> get() = listOf(tr("Default"), tr("Cross-Axis"))
 private val DensityScaleKeyPoints = listOf(80f, 90f, 100f, 110f)
 
 @Composable
@@ -132,7 +134,7 @@ fun ThemeSettingsPage(
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 AdaptiveTopAppBar(
-                    title = "Theme Settings",
+                    title = tr("Theme Settings"),
                     showTopAppBar = appState.showTopAppBar,
                     isWideScreen = isWideScreen,
                     scrollBehavior = topAppBarScrollBehavior,
@@ -174,7 +176,7 @@ fun ThemeSettingsPage(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         ThemeModePreview(
-                            title = "Light Mode",
+                            title = tr("Light Mode"),
                             dark = false,
                             wide = isWideScreen,
                             monetColors = lightPreviewColors,
@@ -187,7 +189,7 @@ fun ThemeSettingsPage(
                             modifier = Modifier.weight(1f),
                         )
                         ThemeModePreview(
-                            title = "Dark Mode",
+                            title = tr("Dark Mode"),
                             dark = true,
                             wide = isWideScreen,
                             monetColors = darkPreviewColors,
@@ -210,7 +212,7 @@ fun ThemeSettingsPage(
                             .padding(bottom = 12.dp),
                     ) {
                         SwitchPreference(
-                            title = "Follow System",
+                            title = tr("Follow System"),
                             checked = isSystem,
                             onCheckedChange = { followSystem ->
                                 updateAppState { state ->
@@ -231,7 +233,7 @@ fun ThemeSettingsPage(
                 }
 
                 item(key = "monetTitle") {
-                    SmallTitle(text = "Dynamic Color")
+                    SmallTitle(text = tr("Dynamic Color"))
                 }
 
                 groupedCardItems(
@@ -242,7 +244,7 @@ fun ThemeSettingsPage(
                         add(
                             CardItem("monetSwitch") {
                                 SwitchPreference(
-                                    title = "Monet Dynamic Color",
+                                    title = tr("Monet Dynamic Color"),
                                     checked = isMonet,
                                     onCheckedChange = { enableMonet ->
                                         updateAppState { state ->
@@ -264,7 +266,7 @@ fun ThemeSettingsPage(
                             CardItem("keyColor", visible = isMonet) {
                                 GlassDropdownPreference(
                                     backdrop = backdrop,
-                                    title = "Key Color",
+                                    title = tr("Key Color"),
                                     items = KeyColorOptions,
                                     selectedIndex = appState.seedIndex,
                                     onSelectedIndexChange = { updateAppState { state -> state.copy(seedIndex = it) } },
@@ -275,7 +277,7 @@ fun ThemeSettingsPage(
                             CardItem("paletteStyle", visible = isMonet && appState.seedIndex > 0) {
                                 GlassDropdownPreference(
                                     backdrop = backdrop,
-                                    title = "Palette Style",
+                                    title = tr("Palette Style"),
                                     items = PaletteStyleOptions,
                                     selectedIndex = appState.paletteStyle,
                                     onSelectedIndexChange = { updateAppState { state -> state.copy(paletteStyle = it) } },
@@ -288,13 +290,13 @@ fun ThemeSettingsPage(
                                 val isCmf = currentStyle == ThemePaletteStyle.Cmf
                                 val isSpec2025Supported = currentStyle in Spec2025SupportedPaletteStyles
                                 val (colorSpecItems, colorSpecIndex, colorSpecEnabled) = when {
-                                    isCmf -> Triple(listOf("Spec2026"), 0, false)
-                                    !isSpec2025Supported -> Triple(listOf("Spec2021"), 0, false)
+                                    isCmf -> Triple(listOf(tr("Spec2026")), 0, false)
+                                    !isSpec2025Supported -> Triple(listOf(tr("Spec2021")), 0, false)
                                     else -> Triple(ColorSpecOptions, appState.colorSpec, true)
                                 }
                                 GlassDropdownPreference(
                                     backdrop = backdrop,
-                                    title = "Color Spec",
+                                    title = tr("Color Spec"),
                                     enabled = colorSpecEnabled,
                                     items = colorSpecItems,
                                     selectedIndex = colorSpecIndex,
@@ -306,7 +308,7 @@ fun ThemeSettingsPage(
                 )
 
                 item(key = "appearanceTitle") {
-                    SmallTitle(text = "Appearance & Interaction")
+                    SmallTitle(text = tr("Appearance & Interaction"))
                 }
 
                 groupedCardItems(
@@ -318,7 +320,7 @@ fun ThemeSettingsPage(
                             add(
                                 CardItem("squircle") {
                                     SwitchPreference(
-                                        title = "Enable Squircle Shapes",
+                                        title = tr("Enable Squircle Shapes"),
                                         checked = appState.enableSquircle,
                                         onCheckedChange = { updateAppState { state -> state.copy(enableSquircle = it) } },
                                     )
@@ -327,7 +329,7 @@ fun ThemeSettingsPage(
                             add(
                                 CardItem("blur") {
                                     SwitchPreference(
-                                        title = "Enable Blur Effect",
+                                        title = tr("Enable Blur Effect"),
                                         checked = appState.enableBlur,
                                         onCheckedChange = { updateAppState { state -> state.copy(enableBlur = it) } },
                                     )
@@ -337,7 +339,7 @@ fun ThemeSettingsPage(
                         add(
                             CardItem("scrollEndHaptic") {
                                 SwitchPreference(
-                                    title = "Enable Scroll End Haptic",
+                                    title = tr("Enable Scroll End Haptic"),
                                     checked = appState.enableScrollEndHaptic,
                                     onCheckedChange = { updateAppState { state -> state.copy(enableScrollEndHaptic = it) } },
                                 )
@@ -346,7 +348,7 @@ fun ThemeSettingsPage(
                         add(
                             CardItem("pageUserScroll") {
                                 SwitchPreference(
-                                    title = "Enable Page User Scroll",
+                                    title = tr("Enable Page User Scroll"),
                                     checked = appState.enablePageUserScroll,
                                     onCheckedChange = { updateAppState { state -> state.copy(enablePageUserScroll = it) } },
                                 )
@@ -356,7 +358,7 @@ fun ThemeSettingsPage(
                             CardItem("pagerGestureMode", visible = appState.enablePageUserScroll) {
                                 GlassDropdownPreference(
                                     backdrop = backdrop,
-                                    title = "Pager Gesture Mode",
+                                    title = tr("Pager Gesture Mode"),
                                     items = PagerGestureModeOptions,
                                     selectedIndex = appState.pagerInterceptionMode,
                                     onSelectedIndexChange = { updateAppState { state -> state.copy(pagerInterceptionMode = it) } },
@@ -378,7 +380,7 @@ fun ThemeSettingsPage(
                 )
 
                 item(key = "themeNavigationTitle") {
-                    SmallTitle(text = "Navigation")
+                    SmallTitle(text = tr("Navigation"))
                 }
 
                 groupedCardItems(
@@ -390,7 +392,7 @@ fun ThemeSettingsPage(
                             CardItem("transitionStyle") {
                                 GlassDropdownPreference(
                                     backdrop = backdrop,
-                                    title = "Transition Style",
+                                    title = tr("Transition Style"),
                                     items = NavTransitionStyleOptions,
                                     selectedIndex = appState.navTransitionStyle,
                                     onSelectedIndexChange = { updateAppState { state -> state.copy(navTransitionStyle = it) } },
@@ -400,8 +402,8 @@ fun ThemeSettingsPage(
                         add(
                             CardItem("cornerClip") {
                                 SwitchPreference(
-                                    title = "Enable Corner Clip",
-                                    summary = "Clip the top scene with rounded corners during transitions",
+                                    title = tr("Enable Corner Clip"),
+                                    summary = tr("Clip the top scene with rounded corners during transitions"),
                                     checked = appState.enableCornerClip,
                                     onCheckedChange = { updateAppState { state -> state.copy(enableCornerClip = it) } },
                                 )
@@ -410,8 +412,8 @@ fun ThemeSettingsPage(
                         add(
                             CardItem("dim") {
                                 SwitchPreference(
-                                    title = "Enable Dim",
-                                    summary = "Dim the scene behind during transitions",
+                                    title = tr("Enable Dim"),
+                                    summary = tr("Dim the scene behind during transitions"),
                                     checked = appState.enableDim,
                                     onCheckedChange = { updateAppState { state -> state.copy(enableDim = it) } },
                                 )
@@ -420,8 +422,8 @@ fun ThemeSettingsPage(
                         add(
                             CardItem("blockInput") {
                                 SwitchPreference(
-                                    title = "Block Input During Transition",
-                                    summary = "Block touch input on the non-target scene",
+                                    title = tr("Block Input During Transition"),
+                                    summary = tr("Block touch input on the non-target scene"),
                                     checked = appState.blockInputDuringTransition,
                                     onCheckedChange = { updateAppState { state -> state.copy(blockInputDuringTransition = it) } },
                                 )
@@ -430,8 +432,8 @@ fun ThemeSettingsPage(
                         add(
                             CardItem("swipeBack") {
                                 SwitchPreference(
-                                    title = "Enable Swipe Back",
-                                    summary = "Swipe a pushed page to pop it; direction follows layout",
+                                    title = tr("Enable Swipe Back"),
+                                    summary = tr("Swipe a pushed page to pop it; direction follows layout"),
                                     checked = appState.enableSwipeBack,
                                     onCheckedChange = { updateAppState { state -> state.copy(enableSwipeBack = it) } },
                                 )
@@ -440,8 +442,8 @@ fun ThemeSettingsPage(
                         add(
                             CardItem("predictiveBack", visible = onPredictiveBackChange != null) {
                                 SwitchPreference(
-                                    title = "Predictive Back",
-                                    summary = "Enable predictive back gesture animation",
+                                    title = tr("Predictive Back"),
+                                    summary = tr("Enable predictive back gesture animation"),
                                     checked = appState.enablePredictiveBack,
                                     onCheckedChange = { checked ->
                                         updateAppState { state -> state.copy(enablePredictiveBack = checked) }
@@ -615,7 +617,7 @@ private fun GlobalScalePreference(
     }
 
     ArrowPreference(
-        title = "Global Scale",
+        title = tr("Global Scale"),
         endActions = {
             Text(
                 text = formatDensityScalePercent(densityScaleDraft),
@@ -674,8 +676,8 @@ private fun DensityScaleDialog(
     GlassDialog(
         show = show,
         backdrop = backdrop,
-        title = "Global Scale",
-        summary = "Adjust overall UI density scale",
+        title = tr("Global Scale"),
+        summary = tr("Adjust overall UI density scale"),
         onDismissRequest = onDismiss,
     ) {
         val focusRequester = remember { FocusRequester() }
@@ -710,7 +712,7 @@ private fun DensityScaleDialog(
                 onClick = onDismiss,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(text = "Cancel", style = MiuixTheme.textStyles.button)
+                Text(text = tr("Cancel"), style = MiuixTheme.textStyles.button)
             }
             GlassDialogButton(
                 onClick = {
@@ -720,7 +722,7 @@ private fun DensityScaleDialog(
                 modifier = Modifier.weight(1f),
                 role = GlassDialogButtonRole.Primary,
             ) {
-                Text(text = "Confirm", style = MiuixTheme.textStyles.button)
+                Text(text = tr("Confirm"), style = MiuixTheme.textStyles.button)
             }
         }
     }

@@ -35,21 +35,22 @@ import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.elegantgeek.egui.i18n.tr
 import utils.AdaptiveTopAppBar
 import utils.BlurredBar
 import utils.pageContentPadding
 import utils.pageScrollModifiers
 import utils.rememberBlurBackdrop
 
-private val NavigationBarDisplayModeOptions = listOf("IconAndText", "IconOnly", "IconWithSelectedLabel")
-private val SidebarStyleOptions = listOf("Original", "Glass")
-private val FloatingNavigationBarStyleOptions = listOf("Original", "Glass")
-private val FloatingNavigationBarPositionOptions = listOf("Center", "Start", "End")
-private val FloatingToolbarPositionOptions =
-    listOf("TopStart", "CenterStart", "BottomStart", "TopEnd", "CenterEnd", "BottomEnd", "TopCenter", "BottomCenter")
-private val FloatingToolbarOrientationOptions = listOf("Horizontal", "Vertical")
-private val FabPositionOptions = listOf("Start", "Center", "End", "EndOverlay")
-private val TopAppBarStyleOptions = listOf("Original", "Glass")
+private val NavigationBarDisplayModeOptions: List<String> get() = listOf(tr("IconAndText"), tr("IconOnly"), tr("IconWithSelectedLabel"))
+private val SidebarStyleOptions: List<String> get() = listOf(tr("Original"), tr("Glass"))
+private val FloatingNavigationBarStyleOptions: List<String> get() = listOf(tr("Original"), tr("Glass"))
+private val FloatingNavigationBarPositionOptions: List<String> get() = listOf(tr("Center"), tr("Start"), tr("End"))
+private val FloatingToolbarPositionOptions: List<String>
+    get() = listOf(tr("TopStart"), "CenterStart", tr("BottomStart"), tr("TopEnd"), "CenterEnd", tr("BottomEnd"), tr("TopCenter"), tr("BottomCenter"))
+private val FloatingToolbarOrientationOptions: List<String> get() = listOf(tr("Horizontal"), tr("Vertical"))
+private val FabPositionOptions: List<String> get() = listOf(tr("Start"), tr("Center"), tr("End"), "EndOverlay")
+private val TopAppBarStyleOptions: List<String> get() = listOf(tr("Original"), tr("Glass"))
 
 @Composable
 fun SettingsPage(
@@ -66,7 +67,7 @@ fun SettingsPage(
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 AdaptiveTopAppBar(
-                    title = "Settings",
+                    title = tr("Settings"),
                     showTopAppBar = appState.showTopAppBar,
                     isWideScreen = isWideScreen,
                     scrollBehavior = topAppBarScrollBehavior,
@@ -112,9 +113,20 @@ private fun SettingsContent(
                 outerBottomPadding = 12.dp,
                 items = buildList {
                     add(
+                        CardItem("language") {
+                            GlassDropdownPreference(
+                                backdrop = backdrop,
+                                title = tr("Language"),
+                                items = listOf(tr("Follow System"), "简体中文", "English"),
+                                selectedIndex = appState.language,
+                                onSelectedIndexChange = { updateAppState { state -> state.copy(language = it) } },
+                            )
+                        },
+                    )
+                    add(
                         CardItem("fpsMonitor") {
                             SwitchPreference(
-                                title = "Show FPS Monitor",
+                                title = tr("Show FPS Monitor"),
                                 checked = appState.showFPSMonitor,
                                 onCheckedChange = { updateAppState { state -> state.copy(showFPSMonitor = it) } },
                             )
@@ -123,7 +135,7 @@ private fun SettingsContent(
                     add(
                         CardItem("themeSettings") {
                             ArrowPreference(
-                                title = "Theme Settings",
+                                title = tr("Theme Settings"),
                                 modifier = Modifier.navTransitionSource(
                                     Route.ThemeSettings,
                                     containerColor = MiuixTheme.colorScheme.surfaceContainer,
@@ -136,7 +148,7 @@ private fun SettingsContent(
                     )
                 },
             )
-            item(key = "settingsLayoutTitle") { SmallTitle("Layout") }
+            item(key = "settingsLayoutTitle") { SmallTitle(tr("Layout")) }
             groupedCardItems(
                 keyPrefix = "settingsLayout",
                 outerTopPadding = 0.dp,
@@ -147,7 +159,7 @@ private fun SettingsContent(
                     add(
                         CardItem("showTopAppBar") {
                             SwitchPreference(
-                                title = "Show TopAppBar",
+                                title = tr("Show TopAppBar"),
                                 checked = appState.showTopAppBar,
                                 onCheckedChange = { updateAppState { state -> state.copy(showTopAppBar = it) } },
                             )
@@ -157,7 +169,7 @@ private fun SettingsContent(
                         CardItem("topAppBarStyle", visible = appState.showTopAppBar) {
                             GlassDropdownPreference(
                                 backdrop = backdrop,
-                                title = "TopAppBar Style",
+                                title = tr("TopAppBar Style"),
                                 items = TopAppBarStyleOptions,
                                 selectedIndex = appState.topAppBarStyle,
                                 onSelectedIndexChange = { updateAppState { state -> state.copy(topAppBarStyle = it) } },
@@ -167,7 +179,7 @@ private fun SettingsContent(
                     add(
                         CardItem("showNavigationBar") {
                             SwitchPreference(
-                                title = if (isWideScreen) "Show NavigationRail" else "Show NavigationBar",
+                                title = if (isWideScreen) tr("Show NavigationRail") else tr("Show NavigationBar"),
                                 checked = appState.showNavigationBar,
                                 onCheckedChange = { updateAppState { state -> state.copy(showNavigationBar = it) } },
                             )
@@ -177,7 +189,7 @@ private fun SettingsContent(
                         CardItem("sidebarStyle", visible = appState.showNavigationBar && isWideScreen) {
                             GlassDropdownPreference(
                                 backdrop = backdrop,
-                                title = "Sidebar Style",
+                                title = tr("Sidebar Style"),
                                 items = SidebarStyleOptions,
                                 selectedIndex = appState.navigationRailStyle,
                                 onSelectedIndexChange = { updateAppState { state -> state.copy(navigationRailStyle = it) } },
@@ -187,7 +199,7 @@ private fun SettingsContent(
                     add(
                         CardItem("navigationBadge", visible = appState.showNavigationBar) {
                             SwitchPreference(
-                                title = "Show Navigation Badge",
+                                title = tr("Show Navigation Badge"),
                                 checked = appState.showNavigationBarBadge,
                                 onCheckedChange = { updateAppState { state -> state.copy(showNavigationBarBadge = it) } },
                             )
@@ -197,7 +209,7 @@ private fun SettingsContent(
                         CardItem("navigationBarMode", visible = showNavigationBarOptions && !appState.useFloatingNavigationBar) {
                             GlassDropdownPreference(
                                 backdrop = backdrop,
-                                title = "NavigationBar Mode",
+                                title = tr("NavigationBar Mode"),
                                 items = NavigationBarDisplayModeOptions,
                                 selectedIndex = appState.navigationBarMode,
                                 onSelectedIndexChange = { updateAppState { state -> state.copy(navigationBarMode = it) } },
@@ -207,7 +219,7 @@ private fun SettingsContent(
                     add(
                         CardItem("useFloatingNavigationBar", visible = showNavigationBarOptions) {
                             SwitchPreference(
-                                title = "Use FloatingNavigationBar",
+                                title = tr("Use FloatingNavigationBar"),
                                 checked = appState.useFloatingNavigationBar,
                                 onCheckedChange = { updateAppState { state -> state.copy(useFloatingNavigationBar = it) } },
                             )
@@ -217,7 +229,7 @@ private fun SettingsContent(
                         CardItem("floatingNavigationBarStyle", visible = showFloatingNavigationBarOptions) {
                             GlassDropdownPreference(
                                 backdrop = backdrop,
-                                title = "FloatingNavigationBar Style",
+                                title = tr("FloatingNavigationBar Style"),
                                 items = FloatingNavigationBarStyleOptions,
                                 selectedIndex = appState.floatingNavigationBarStyle,
                                 onSelectedIndexChange = {
@@ -230,7 +242,7 @@ private fun SettingsContent(
                         CardItem("floatingNavigationBarPosition", visible = showFloatingNavigationBarOptions && appState.floatingNavigationBarStyle == 0) {
                             GlassDropdownPreference(
                                 backdrop = backdrop,
-                                title = "FloatingNavigationBar Position",
+                                title = tr("FloatingNavigationBar Position"),
                                 items = FloatingNavigationBarPositionOptions,
                                 selectedIndex = appState.floatingNavigationBarPosition,
                                 onSelectedIndexChange = {
@@ -242,7 +254,7 @@ private fun SettingsContent(
                     add(
                         CardItem("showFloatingToolbar") {
                             SwitchPreference(
-                                title = "Show FloatingToolbar",
+                                title = tr("Show FloatingToolbar"),
                                 checked = appState.showFloatingToolbar,
                                 onCheckedChange = { updateAppState { state -> state.copy(showFloatingToolbar = it) } },
                             )
@@ -252,7 +264,7 @@ private fun SettingsContent(
                         CardItem("floatingToolbarPosition", visible = appState.showFloatingToolbar) {
                             GlassDropdownPreference(
                                 backdrop = backdrop,
-                                title = "FloatingToolbar Position",
+                                title = tr("FloatingToolbar Position"),
                                 items = FloatingToolbarPositionOptions,
                                 selectedIndex = appState.floatingToolbarPosition,
                                 onSelectedIndexChange = { updateAppState { state -> state.copy(floatingToolbarPosition = it) } },
@@ -263,7 +275,7 @@ private fun SettingsContent(
                         CardItem("floatingToolbarOrientation", visible = appState.showFloatingToolbar) {
                             GlassDropdownPreference(
                                 backdrop = backdrop,
-                                title = "FloatingToolbar Orientation",
+                                title = tr("FloatingToolbar Orientation"),
                                 items = FloatingToolbarOrientationOptions,
                                 selectedIndex = appState.floatingToolbarOrientation,
                                 onSelectedIndexChange = { updateAppState { state -> state.copy(floatingToolbarOrientation = it) } },
@@ -274,7 +286,7 @@ private fun SettingsContent(
                         CardItem("floatingToolbarStyle", visible = appState.showFloatingToolbar) {
                             GlassDropdownPreference(
                                 backdrop = backdrop,
-                                title = "FloatingToolbar Style",
+                                title = tr("FloatingToolbar Style"),
                                 items = TopAppBarStyleOptions,
                                 selectedIndex = appState.floatingToolbarStyle,
                                 onSelectedIndexChange = { updateAppState { state -> state.copy(floatingToolbarStyle = it) } },
@@ -284,7 +296,7 @@ private fun SettingsContent(
                     add(
                         CardItem("showFloatingActionButton") {
                             SwitchPreference(
-                                title = "Show FloatingActionButton",
+                                title = tr("Show FloatingActionButton"),
                                 checked = appState.showFloatingActionButton,
                                 onCheckedChange = { updateAppState { state -> state.copy(showFloatingActionButton = it) } },
                             )
@@ -294,7 +306,7 @@ private fun SettingsContent(
                         CardItem("floatingActionButtonPosition", visible = appState.showFloatingActionButton) {
                             GlassDropdownPreference(
                                 backdrop = backdrop,
-                                title = "FloatingActionButton Position",
+                                title = tr("FloatingActionButton Position"),
                                 items = FabPositionOptions,
                                 selectedIndex = appState.floatingActionButtonPosition,
                                 onSelectedIndexChange = {
@@ -307,7 +319,7 @@ private fun SettingsContent(
                         CardItem("floatingActionButtonStyle", visible = appState.showFloatingActionButton) {
                             GlassDropdownPreference(
                                 backdrop = backdrop,
-                                title = "FloatingActionButton Style",
+                                title = tr("FloatingActionButton Style"),
                                 items = TopAppBarStyleOptions,
                                 selectedIndex = appState.floatingActionButtonStyle,
                                 onSelectedIndexChange = { updateAppState { state -> state.copy(floatingActionButtonStyle = it) } },
@@ -316,7 +328,7 @@ private fun SettingsContent(
                     )
                 },
             )
-            item(key = "settingsAboutTitle") { SmallTitle("Other") }
+            item(key = "settingsAboutTitle") { SmallTitle(tr("Other")) }
             groupedCardItems(
                 keyPrefix = "settingsAbout",
                 animateItems = false,
@@ -325,8 +337,8 @@ private fun SettingsContent(
                 items = listOf(
                     CardItem("about") {
                         ArrowPreference(
-                            title = "About",
-                            summary = "About this example App",
+                            title = tr("About"),
+                            summary = tr("About this example App"),
                             modifier = Modifier.navTransitionSource(Route.About, containerColor = MiuixTheme.colorScheme.surfaceContainer, sourceKey = "about"),
                             onClick = { navigator.push(Route.About) },
                         )

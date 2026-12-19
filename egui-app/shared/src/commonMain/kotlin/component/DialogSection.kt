@@ -3,6 +3,8 @@
 
 package component
 
+import com.elegantgeek.egui.i18n.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -55,15 +57,15 @@ fun LazyListScope.dialogSection(glassBackdrop: LayerBackdrop?) {
         var showCenteredWindowDialog by rememberSaveable { mutableStateOf(false) }
         var centeredWindowDialogHoldDown by rememberSaveable { mutableStateOf(false) }
 
-        SmallTitle(text = "Overlay")
+        SmallTitle(text = tr("Overlay"))
         Card(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
         ) {
             ArrowPreference(
-                title = "Dialog",
-                summary = "Standard overlay dialog",
+                title = tr("Dialog"),
+                summary = tr("Standard overlay dialog"),
                 onClick = {
                     showOverlayDialog = true
                     overlayDialogHoldDown = true
@@ -72,15 +74,15 @@ fun LazyListScope.dialogSection(glassBackdrop: LayerBackdrop?) {
             )
             if (glassBackdrop != null) {
                 ArrowPreference(
-                    title = "GlassDialog",
-                    summary = "Dialog with a glass backdrop",
+                    title = tr("GlassDialog"),
+                    summary = tr("Dialog with a glass backdrop"),
                     onClick = { showGlassDialog = true },
                     holdDownState = showGlassDialog,
                 )
             }
             ArrowPreference(
-                title = "Wide Dialog",
-                summary = "Two-column layout in landscape",
+                title = tr("Wide Dialog"),
+                summary = tr("Two-column layout in landscape"),
                 onClick = {
                     showWideSuperDialog = true
                     wideSuperDialogHoldDown = true
@@ -88,8 +90,8 @@ fun LazyListScope.dialogSection(glassBackdrop: LayerBackdrop?) {
                 holdDownState = wideSuperDialogHoldDown,
             )
             ArrowPreference(
-                title = "Centered Dialog",
-                summary = "Centered layout on any screen size",
+                title = tr("Centered Dialog"),
+                summary = tr("Centered layout on any screen size"),
                 onClick = {
                     showCenteredDialog = true
                     centeredDialogHoldDown = true
@@ -98,11 +100,11 @@ fun LazyListScope.dialogSection(glassBackdrop: LayerBackdrop?) {
             )
         }
 
-        SmallTitle(text = "Window")
+        SmallTitle(text = tr("Window"))
         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             ArrowPreference(
-                title = "Dialog",
-                summary = "Standard dialog in a separate window",
+                title = tr("Dialog"),
+                summary = tr("Standard dialog in a separate window"),
                 onClick = {
                     showWindowDialog = true
                     windowDialogHoldDown = true
@@ -110,8 +112,8 @@ fun LazyListScope.dialogSection(glassBackdrop: LayerBackdrop?) {
                 holdDownState = windowDialogHoldDown,
             )
             ArrowPreference(
-                title = "Wide Dialog",
-                summary = "Two-column layout in landscape",
+                title = tr("Wide Dialog"),
+                summary = tr("Two-column layout in landscape"),
                 onClick = {
                     showWideWindowDialog = true
                     wideWindowDialogHoldDown = true
@@ -119,8 +121,8 @@ fun LazyListScope.dialogSection(glassBackdrop: LayerBackdrop?) {
                 holdDownState = wideWindowDialogHoldDown,
             )
             ArrowPreference(
-                title = "Centered Dialog",
-                summary = "Centered layout on any screen size",
+                title = tr("Centered Dialog"),
+                summary = tr("Centered layout on any screen size"),
                 onClick = {
                     showCenteredWindowDialog = true
                     centeredWindowDialogHoldDown = true
@@ -190,21 +192,21 @@ private fun OverlayDialogDemo(
 ) {
     OverlayDialog(
         show = show,
-        title = "Dialog",
-        summary = "A dialog component inside EGUI PopupHost.",
+        title = tr("Dialog"),
+        summary = tr("A dialog component inside EGUI PopupHost."),
         onDismissRequest = onDismissRequest,
         content = {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 TextButton(
-                    text = "Cancel",
+                    text = tr("Cancel"),
                     onClick = onDismissRequest,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(20.dp))
                 TextButton(
-                    text = "Confirm",
+                    text = tr("Confirm"),
                     onClick = onDismissRequest,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -222,8 +224,8 @@ private fun WindowDialogDemo(
 ) {
     WindowDialog(
         show = show,
-        title = if (centered) "Centered Dialog" else "Dialog",
-        summary = if (centered) "Centered layout on any screen size." else "A window-level dialog, no EGUI PopupHost required.",
+        title = if (centered) "Centered Dialog" else tr("Dialog"),
+        summary = if (centered) tr("Centered layout on any screen size.") else "A window-level dialog, no EGUI PopupHost required.",
         largeScreen = if (centered) true else null,
         onDismissRequest = onDismissRequest,
         content = {
@@ -232,13 +234,13 @@ private fun WindowDialogDemo(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 TextButton(
-                    text = "Cancel",
+                    text = tr("Cancel"),
                     onClick = { dismissState?.invoke() },
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(20.dp))
                 TextButton(
-                    text = "Confirm",
+                    text = tr("Confirm"),
                     onClick = { dismissState?.invoke() },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -255,8 +257,8 @@ private fun CenteredOverlayDialogDemo(
 ) {
     OverlayDialog(
         show = show,
-        title = "Centered Dialog",
-        summary = "largeScreen = true forces the centered presentation on any window size.",
+        title = tr("Centered Dialog"),
+        summary = tr("largeScreen = true forces the centered presentation on any window size."),
         largeScreen = true,
         onDismissRequest = onDismissRequest,
         content = {
@@ -264,13 +266,13 @@ private fun CenteredOverlayDialogDemo(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 TextButton(
-                    text = "Cancel",
+                    text = tr("Cancel"),
                     onClick = onDismissRequest,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(20.dp))
                 TextButton(
-                    text = "Confirm",
+                    text = tr("Confirm"),
                     onClick = onDismissRequest,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -290,8 +292,8 @@ private fun WideSuperDialogDemo(
 
     OverlayDialog(
         show = show,
-        title = if (isLandscape) null else "Wide Dialog",
-        summary = if (isLandscape) null else "Rotate to landscape to see the effect.",
+        title = if (isLandscape) null else tr("Wide Dialog"),
+        summary = if (isLandscape) null else tr("Rotate to landscape to see the effect."),
         maxWidth = if (isLandscape) 560.dp else DialogDefaults.MaxWidth,
         onDismissRequest = onDismissRequest,
         content = {
@@ -310,8 +312,8 @@ private fun WideWindowDialogDemo(
 
     WindowDialog(
         show = show,
-        title = if (isLandscape) null else "Wide Dialog",
-        summary = if (isLandscape) null else "Rotate to landscape to see the effect.",
+        title = if (isLandscape) null else tr("Wide Dialog"),
+        summary = if (isLandscape) null else tr("Rotate to landscape to see the effect."),
         maxWidth = if (isLandscape) 560.dp else DialogDefaults.MaxWidth,
         onDismissRequest = onDismissRequest,
         content = {
@@ -341,7 +343,7 @@ private fun WideDialogContent(
             ) {
                 Text(
                     modifier = Modifier.fillMaxWidth(),
-                    text = "Wide Dialog",
+                    text = tr("Wide Dialog"),
                     style = MiuixTheme.textStyles.title4,
                     color = MiuixTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Medium,
@@ -350,7 +352,7 @@ private fun WideDialogContent(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     modifier = Modifier.fillMaxWidth(),
-                    text = "Rotate to landscape to see the effect.",
+                    text = tr("Rotate to landscape to see the effect."),
                     style = MiuixTheme.textStyles.body1,
                     color = MiuixTheme.colorScheme.onSurfaceSecondary,
                     textAlign = TextAlign.Center,
@@ -373,18 +375,18 @@ private fun WideDialogContent(
                 ),
             ) {
                 TextButton(
-                    text = "Allow Once",
+                    text = tr("Allow Once"),
                     onClick = { dismissState?.invoke() },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 TextButton(
-                    text = "Always Allow",
+                    text = tr("Always Allow"),
                     onClick = { dismissState?.invoke() },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(
-                    text = "Deny",
+                    text = tr("Deny"),
                     onClick = { dismissState?.invoke() },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -395,18 +397,18 @@ private fun WideDialogContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             TextButton(
-                text = "Allow Once",
+                text = tr("Allow Once"),
                 onClick = { dismissState?.invoke() },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
             )
             TextButton(
-                text = "Always Allow",
+                text = tr("Always Allow"),
                 onClick = { dismissState?.invoke() },
                 modifier = Modifier.fillMaxWidth(),
             )
             TextButton(
-                text = "Deny",
+                text = tr("Deny"),
                 onClick = { dismissState?.invoke() },
                 modifier = Modifier.fillMaxWidth(),
             )
