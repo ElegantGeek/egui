@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Copyright 2026, EGUI contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <!-- EGUI four-point star (same geometry as egui-native EgStarGlass) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M120,56 C120,73.6 166.4,120 184,120 C166.4,120 120,166.4 120,184 C120,166.4 73.6,120 56,120 C73.6,120 120,73.6 120,56 Z" />
+</vector>
