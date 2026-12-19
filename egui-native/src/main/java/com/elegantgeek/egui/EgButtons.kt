@@ -96,7 +96,7 @@ class EgGhostButton(context: Context) : TextView(context) {
 }
 
 /**
- * 右上角关闭键：中性透明玻璃圆钮。
+ * 右上角关闭键：中性透明圆角按钮。
  * 故意不带红黄绿，也不跟主题抢颜色——它只是"关掉这张卡"。
  *
  * 直径建议 30dp（[EgDimens.DOT_SIZE_DP] 不是它，卡片标题区用的是 30dp）。

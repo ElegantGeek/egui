@@ -214,7 +214,7 @@ fun LazyListScope.eguiRowsDemo() {
             title = tr("EGUI Settings Rows", "EGUI 设置行"),
         ) {
             EgSettingRow(
-                title = "Wi-Fi",
+                title = tr("Wi-Fi", "Wi-Fi"),
                 subtitle = if (zh) "已连接 EG-5G" else "Connected to EG-5G",
                 status = if (wifi) (if (zh) "已开启" else "On") else (if (zh) "未开启" else "Off"),
                 statusColor = if (wifi) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,

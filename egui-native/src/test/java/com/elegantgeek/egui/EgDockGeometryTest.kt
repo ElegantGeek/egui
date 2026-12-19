@@ -43,7 +43,8 @@ class EgDockGeometryTest {
         val g = geo()
         assertEquals(-1, g.cellAt(65f, 20f, 186f))
         assertEquals(-1, g.cellAt(1015f, 20f, 186f))
-        assertEquals(-1, g.cellAt(900f, 20f, 186f))
+        // 无球胶囊：原居中球位现在是正常的第三格命中区。
+        assertEquals(2, g.cellAt(900f, 20f, 186f))
     }
 
     @Test

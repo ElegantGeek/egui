@@ -19,7 +19,7 @@
 | `renderPageUnsafe(first)` 第 337–397 行 | 装配新页、侧边压入动画、280ms 后拍背景灌给玻璃卡 | `EgShell.showPage` + `EgShell.scheduleBackdropCapture`（内部）；`EgPage.addCard` / `attachBackdrop` / `captureBackdrop` | `EgShell.kt`、`EgPage.kt` |
 | `capturePageBackdrop()` 第 400–407 行 | 先隐掉玻璃卡再拍页面，避免卡片文字拍进玻璃底 | `EgPage.captureBackdrop()` | `EgPage.kt` |
 | `refreshCardBackdrops()` 第 316–327 行 | 切页后把每张卡玻璃底换到新页面 | `EgCardDeck.refreshBackdrops(full)` / `EgPage.attachBackdrop(full)` | `EgCardDeck.kt`、`EgPage.kt` |
-| `ballTapped()` 第 5658–5676 行 | 解除静止态、恢复牌堆、置顶本页主卡 | 业务自行调 `EgShell.openCard` / `expandDeck`；框架不再提供对应入口回调 | `EgShell.kt` |
+| 旧 Dock 入口回调（已移除） | 解除静止态、恢复牌堆、置顶本页主卡 | 业务自行调 `EgShell.openCard` / `expandDeck`；框架不再提供对应入口回调 | `EgShell.kt` |
 | `ensurePageCard(page, bringToTop)` 第 5682–5702 行 | 本页主卡入口：已有置顶，没有才创建 | 业务自行在开卡处用 `deck.push` 实现；框架不记“本页主卡”归属 | — |
 | 整页装配（`content` / `overlay` / `dock` 三层） | 页面容器、牌堆舞台、Dock 依次 addView | `EgShell` 内部四层：`content` → `deck` → `dock` → `morph` | `EgShell.kt` |
 
@@ -296,7 +296,7 @@
 | --- | --- | --- |
 | UI 装配与绘制（页面、行、组、卡、玻璃、按钮、抬头、小部件） | 约 1700–2000 行 | `rulesPage/marksPage/diagPage`、各 `*ChildCard`、`cardHeader`、`toggleSettingRow`、`settingsActionRow`、`glassCard`、小工具函数等 |
 | 牌堆 / 手势 / 过场（舞台、推卡、手势、姿态、翻页、收拢、恢复、关闭） | 约 1100–1300 行 | `ensureDeckStage` 到 `removeCard` 一带（第 3961–4814 行）+ `MorphView` |
-| 导航 / Dock / 背景快照 / 切页装配 | 约 500–700 行 | `go` / `renderPageUnsafe` / `capturePageBackdrop` / `refreshCardBackdrops` / `ballTapped` / `ensurePageCard` + Dock 接线 |
+| 导航 / Dock / 背景快照 / 切页装配 | 约 500–700 行 | `go` / `renderPageUnsafe` / `capturePageBackdrop` / `refreshCardBackdrops` / 已移除的旧 Dock 入口回调 / `ensurePageCard` + Dock 接线 |
 | 业务逻辑（模型、权限、服务、存储、更新、日志、图标、启动） | 约 2200–2600 行 | Shizuku/Root、无障碍、节点匹配、规则/标记匹配、配置导入导出、更新、日志、图标加载等 |
 
 合计 UI 相关大致 **3300–4000 行**，业务相关 **2200–2600 行**。

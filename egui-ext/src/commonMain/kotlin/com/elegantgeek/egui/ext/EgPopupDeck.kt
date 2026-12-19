@@ -121,8 +121,8 @@ class EgPopupDeckState {
         subtitle: String? = null,
         rows: List<EgCardRow> = emptyList(),
         badge: String? = null,
-        cancelText: String = "Cancel",
-        confirmText: String = "Confirm",
+        cancelText: String = "",
+        confirmText: String = "",
         onCancel: () -> Unit = {},
         onConfirm: () -> Unit = {},
     ): EgPopupCard {
@@ -164,13 +164,12 @@ class EgPopupDeckState {
 
 /** 浮层工具条与关闭按钮的本地化文案（由 app 层按当前语言传入）。 */
 data class EgPopupDeckStrings(
-    val add: String = "Stack another",
-    val closeTop: String = "Close top",
-    val closeAll: String = "Close all",
-    val close: String = "Close",
-    val countLabel: (topBadge: String?, topTitle: String?, total: Int) -> String = { badge, title, total ->
-        val top = badge ?: title?.takeIf { it.isNotBlank() } ?: "#$total"
-        "Deck $total · top $top"
+    val add: String = "",
+    val closeTop: String = "",
+    val closeAll: String = "",
+    val close: String = "",
+    val countLabel: (topBadge: String?, topTitle: String?, total: Int) -> String = { badge, _, total ->
+        badge ?: "#$total"
     },
 )
 

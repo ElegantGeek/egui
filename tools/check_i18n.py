@@ -31,13 +31,8 @@ APP_KT = os.path.join(SRC, "App.kt")
 # ---------------------------------------------------------------------------
 # Allowlist documentation
 # ---------------------------------------------------------------------------
-# Files owned by the parallel agent (A); their copy wiring is verified there and
-# must not block this gate.
-FILE_EXEMPT = {
-    "EgPopupDeck.kt",
-    "EguiSection.kt",
-    "AppContent.kt",
-}
+# No file-level exemptions: every UI file must pass the same bilingual gate.
+FILE_EXEMPT = set()
 
 # Properties that hold lazy-list / transition identities, never user-facing copy.
 NON_VISIBLE_PROPS = {"key", "contentType", "sourceKey", "keyPrefix"}
@@ -248,6 +243,9 @@ def classify_english_literal(rel, line, raw, prop_name, bilingual_line, zmap):
         return None
     if prop_name in NON_VISIBLE_PROPS:
         return None
+    # Invariant exceptions (error("...")) are developer diagnostics, never UI copy.
+    if re.search(r'\berror\s*\(', line):
+        return None
     decoded = unescape_kt(raw)
     sample = template_sample(raw)
     if not decoded.strip():
@@ -362,7 +360,7 @@ def main():
             bilingual_line = "if (EgLocale.isChinese)" in line_text or "if (zh)" in line_text
             prop_match = re.search(r'([A-Za-z_]\w*)\s*=\s*$', text[max(0, m.start() - 40):m.start()])
             prop_name = prop_match.group(1) if prop_match else ""
-            reason = classify_english_literal(rel, line_no, s, prop_name, bilingual_line, zmap)
+            reason = classify_english_literal(rel, line_text, s, prop_name, bilingual_line, zmap)
             if reason:
                 en_violations.append(f"{rel}:{line_no}: {reason}")
 
