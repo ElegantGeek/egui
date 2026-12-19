@@ -22,12 +22,7 @@ enum class EgDeckMode {
     EMPTY,
 }
 
-/**
- * 触点命中区域。
- *
- * [EDGE_LEFT] / [EDGE_RIGHT] 为后续左右边缘横滑预留的分类；本轮不实现边缘手势，
- * 命中预留边缘区时按普通 [BODY] / [BLANK] 降级处理（见 [EgDeckTouchDecision.zone]）。
- */
+/** 触点命中区域。 */
 enum class EgDeckTouchZone {
     /** 顶部横条：上拉展开，点击不触发空白 toggle。 */
     HANDLE,
@@ -41,10 +36,10 @@ enum class EgDeckTouchZone {
     /** 卡片之外的遮罩空白：抬手 toggle 收起 / 恢复。 */
     BLANK,
 
-    /** 左缘预留热区（本轮降级，未实现边缘横滑）。 */
+    /** 左缘热区：右滑看上一张 / 恢复历史。 */
     EDGE_LEFT,
 
-    /** 右缘预留热区（本轮降级，未实现边缘横滑）。 */
+    /** 右缘热区：左滑看下一张 / 暂存恢复。 */
     EDGE_RIGHT,
 }
 
@@ -80,6 +75,8 @@ data class EgDeckTouchConfig(
     val handleCommitFraction: Float = EgExpandGesture.CommitFraction,
     val handleFlingVelocityPx: Float,
     val bodyThresholdPx: Float,
+    /** 边缘横滑切卡的提交行程阈值（px）。 */
+    val edgeThresholdPx: Float = 0f,
 )
 
 /** 一次 down 的仲裁结果。 */
@@ -93,6 +90,19 @@ data class EgDeckTouchDecision(
     val allowBlankToggle: Boolean,
 )
 
+/** 一次边缘横滑抬手会话的结果摘要（非边缘会话为 null）。 */
+data class EgEdgeRelease(
+    val side: EgEdgeSide,
+    /** +1 = 上一张（左缘右滑），-1 = 下一张（右缘左滑）。 */
+    val direction: Int,
+    /** 沿语义方向投影的行程（px，非负）。 */
+    val traveledPx: Float,
+    /** 该方向是否存在可切换目标。 */
+    val canNavigate: Boolean,
+    /** 行程达标且有目标：提交切卡；否则回弹 / overscroll。 */
+    val committed: Boolean,
+)
+
 /** 一次抬手会话的结果摘要，供测试 / 调试断言。 */
 data class EgDeckRelease(
     val zone: EgDeckTouchZone,
@@ -102,6 +112,8 @@ data class EgDeckRelease(
     val dismissed: Boolean,
     /** 本次抬手是否触发了空白 toggle。 */
     val blankToggle: Boolean,
+    /** 边缘横滑抬手结果；非边缘会话为 null。 */
+    val edge: EgEdgeRelease? = null,
 )
 
 /** 一次指针会话的跟踪阶段。 */
@@ -110,6 +122,7 @@ private enum class EgDeckSession {
     HANDLE,
     BODY,
     BLANK,
+    EDGE,
     PASSIVE,
 }
 
@@ -146,6 +159,19 @@ class EgDeckTouchRouter {
     /** 空白抬手（位移 ≤ slop）触发 toggle。 */
     var onBlankTap: () -> Unit = {}
 
+    /** 边缘横滑认领：[side] 起手侧，[dir] 语义方向（+1 上一张 / -1 下一张）。 */
+    var onEdgeClaim: (side: EgEdgeSide, dir: Int) -> Unit = { _, _ -> }
+
+    /** 边缘横滑跟随：沿语义方向投影的行程（非负 px）。 */
+    var onEdgeDrag: (traveledAbs: Float, side: EgEdgeSide, dir: Int) -> Unit = { _, _, _ -> }
+
+    /** 边缘横滑抬手；[committed] 为 true 时提交切卡，否则回弹 / overscroll。 */
+    var onEdgeRelease: (traveledAbs: Float, side: EgEdgeSide, dir: Int, committed: Boolean) -> Unit =
+        { _, _, _, _ -> }
+
+    /** 由宿主注入：该方向是否存在可切换目标（dir < 0 看下一张，否则看上一张）。 */
+    var edgeCanNavigate: (dir: Int) -> Boolean = { false }
+
     // ---- 会话状态 ----
 
     private var session = EgDeckSession.IDLE
@@ -157,24 +183,31 @@ class EgDeckTouchRouter {
     private var claimed = false
     private var handleProgress = 0f
     private var bodyDragUpPx = 0f
+    private var edgeSide = EgEdgeSide.NONE
+    private var edgeDir = 0
+    private var edgeInCard = false
+    private var edgeTraveled = 0f
 
     /** 当前会话是否已认领（宿主据此消费 move 事件）。 */
     val isClaimed: Boolean get() = claimed && session != EgDeckSession.PASSIVE
 
     /**
-     * 纯命中分类：工具条优先；其次顶卡内的横条 / 卡身；预留边缘区按卡身 / 空白降级。
+     * 纯命中分类：横条优先级最高（避免横条与边缘 / 工具条冲突），其次工具条，
+     * 再次左右边缘热区（含卡内边缘带），最后顶卡卡身与空白。
      */
     fun classify(x: Float, y: Float, geom: EgDeckGeometry): EgDeckTouchZone {
-        geom.toolbar?.let { if (it.contains(x, y)) return EgDeckTouchZone.TOOLBAR }
         val card = geom.topCard
         if (card != null && card.contains(x, y)) {
             geom.handle?.let { if (it.contains(x, y)) return EgDeckTouchZone.HANDLE }
-            return EgDeckTouchZone.BODY
         }
-        if (geom.edgeStripPx + geom.edgeBandPx > 0f) {
-            val band = geom.edgeStripPx + geom.edgeBandPx
+        geom.toolbar?.let { if (it.contains(x, y)) return EgDeckTouchZone.TOOLBAR }
+        val band = geom.edgeStripPx + geom.edgeBandPx
+        if (band > 0f) {
             if (x < band) return EgDeckTouchZone.EDGE_LEFT
             if (x > geom.hostWidth - band) return EgDeckTouchZone.EDGE_RIGHT
+        }
+        if (card != null && card.contains(x, y)) {
+            return EgDeckTouchZone.BODY
         }
         return EgDeckTouchZone.BLANK
     }
@@ -207,12 +240,7 @@ class EgDeckTouchRouter {
         }
 
         val rawZone = classify(x, y, geom)
-        // 预留边缘区本轮降级：落在卡内按卡身，否则按空白。
-        zone = when (rawZone) {
-            EgDeckTouchZone.EDGE_LEFT,
-            EgDeckTouchZone.EDGE_RIGHT -> if (geom.topCard?.contains(x, y) == true) EgDeckTouchZone.BODY else EgDeckTouchZone.BLANK
-            else -> rawZone
-        }
+        zone = rawZone
 
         if (mode == EgDeckMode.HIDDEN) {
             session = EgDeckSession.BLANK
@@ -226,21 +254,23 @@ class EgDeckTouchRouter {
             )
         }
 
-        EgPopupDeckDebug.emit("down", zone.name)
-        return when (zone) {
-            EgDeckTouchZone.TOOLBAR -> EgDeckTouchDecision(
-                zone = zone,
-                passive = true,
-                consumeDown = false,
-                allowBlankToggle = false,
-            )
+        when (rawZone) {
+            EgDeckTouchZone.TOOLBAR -> {
+                EgPopupDeckDebug.emit("down", zone.name)
+                return EgDeckTouchDecision(
+                    zone = zone,
+                    passive = true,
+                    consumeDown = false,
+                    allowBlankToggle = false,
+                )
+            }
             EgDeckTouchZone.HANDLE -> {
                 session = EgDeckSession.HANDLE
                 claimed = true
                 handleProgress = 0f
                 onHandleClaim()
                 EgPopupDeckDebug.emit("claim-handle")
-                EgDeckTouchDecision(
+                return EgDeckTouchDecision(
                     zone = zone,
                     passive = false,
                     consumeDown = true,
@@ -249,7 +279,8 @@ class EgDeckTouchRouter {
             }
             EgDeckTouchZone.BODY -> {
                 session = EgDeckSession.BODY
-                EgDeckTouchDecision(
+                EgPopupDeckDebug.emit("down", zone.name)
+                return EgDeckTouchDecision(
                     zone = zone,
                     passive = false,
                     consumeDown = false,
@@ -258,7 +289,8 @@ class EgDeckTouchRouter {
             }
             EgDeckTouchZone.BLANK -> {
                 session = EgDeckSession.BLANK
-                EgDeckTouchDecision(
+                EgPopupDeckDebug.emit("down", zone.name)
+                return EgDeckTouchDecision(
                     zone = zone,
                     passive = false,
                     consumeDown = false,
@@ -266,12 +298,24 @@ class EgDeckTouchRouter {
                 )
             }
             EgDeckTouchZone.EDGE_LEFT,
-            EgDeckTouchZone.EDGE_RIGHT -> EgDeckTouchDecision(
-                zone = zone,
-                passive = true,
-                consumeDown = false,
-                allowBlankToggle = false,
-            )
+            EgDeckTouchZone.EDGE_RIGHT -> {
+                val hit = EgEdgeGesture.classify(x, geom.hostWidth, geom.edgeStripPx + geom.edgeBandPx)
+                edgeSide = hit.side
+                edgeDir = hit.direction
+                edgeInCard = geom.topCard?.contains(x, y) == true
+                edgeTraveled = 0f
+                session = EgDeckSession.EDGE
+                // 决策区沿用卡身 / 空白语义：卡内边缘不 toggle，卡外空白 tap 可 toggle；
+                // down 不消费，待横向匹配方向越过 slop 后再认领边缘导航。
+                zone = if (edgeInCard) EgDeckTouchZone.BODY else EgDeckTouchZone.BLANK
+                EgPopupDeckDebug.emit("down", "${edgeSide.name} d=$edgeDir c=$edgeInCard")
+                return EgDeckTouchDecision(
+                    zone = zone,
+                    passive = false,
+                    consumeDown = false,
+                    allowBlankToggle = !edgeInCard,
+                )
+            }
         }
     }
 
@@ -328,6 +372,38 @@ class EgDeckTouchRouter {
                     session = EgDeckSession.IDLE
                 }
             }
+            EgDeckSession.EDGE -> {
+                if (claimed) {
+                    edgeTraveled = projectedTravel(totalDx)
+                    onEdgeDrag(edgeTraveled, edgeSide, edgeDir)
+                    return
+                }
+                val horizontal = abs(totalDx) >= abs(totalDy)
+                if (!horizontal) {
+                    // 纵向主导：卡内向上交回卡身上滑关闭；向下 / 空白纵滑不认领先走。
+                    if (edgeInCard && totalDy < -slop && -totalDy > abs(totalDx)) {
+                        session = EgDeckSession.BODY
+                        claimed = true
+                        bodyDragUpPx = (-totalDy).coerceAtLeast(0f)
+                        onBodyClaim()
+                        onBodyDrag(bodyDragUpPx)
+                        EgPopupDeckDebug.emit("claim-body")
+                    } else if (abs(totalDy) > slop) {
+                        session = EgDeckSession.PASSIVE
+                    }
+                    return
+                }
+                if (!EgEdgeGesture.matchesDirection(edgeSide, totalDx)) {
+                    if (abs(totalDx) > slop) session = EgDeckSession.PASSIVE
+                    return
+                }
+                if (abs(totalDx) <= slop) return
+                claimed = true
+                edgeTraveled = projectedTravel(totalDx)
+                onEdgeClaim(edgeSide, edgeDir)
+                onEdgeDrag(edgeTraveled, edgeSide, edgeDir)
+                EgPopupDeckDebug.emit("claim-edge", "s=$edgeSide d=$edgeDir")
+            }
             else -> Unit
         }
     }
@@ -360,11 +436,25 @@ class EgDeckTouchRouter {
                 onBlankTap()
                 EgDeckRelease(zone, committed = false, dismissed = false, blankToggle = true)
             }
+            EgDeckSession.EDGE -> {
+                val canNavigate = edgeCanNavigate(edgeDir)
+                val committed = claimed && EgEdgeGesture.commit(canNavigate, edgeTraveled, config.edgeThresholdPx)
+                if (claimed) {
+                    onEdgeRelease(edgeTraveled, edgeSide, edgeDir, committed)
+                }
+                // 未认领的边缘空白 tap（位移 ≤ slop）仍触发空白 toggle；卡内边缘 tap 不 toggle。
+                val blankToggle = !claimed && !edgeInCard
+                val edgeRelease = EgEdgeRelease(edgeSide, edgeDir, edgeTraveled, canNavigate, committed)
+                EgDeckRelease(zone, committed = false, dismissed = false, blankToggle = blankToggle, edge = edgeRelease)
+            }
             else -> EgDeckRelease(zone, committed = false, dismissed = false, blankToggle = false)
         }
+        val edgeDetail = release.edge?.let {
+            " t=${it.traveledPx} n=${it.canNavigate} c=${it.committed}"
+        } ?: ""
         EgPopupDeckDebug.emit(
             "release",
-            "${release.zone} c=${release.committed} d=${release.dismissed} b=${release.blankToggle}",
+            "${release.zone} c=${release.committed} d=${release.dismissed} b=${release.blankToggle}$edgeDetail",
         )
         resetSession()
         return release
@@ -375,6 +465,7 @@ class EgDeckTouchRouter {
         when (session) {
             EgDeckSession.HANDLE -> onHandleRelease(handleProgress, 0f, false)
             EgDeckSession.BODY -> onBodyRelease(bodyDragUpPx, false)
+            EgDeckSession.EDGE -> if (claimed) onEdgeRelease(edgeTraveled, edgeSide, edgeDir, false)
             else -> Unit
         }
         EgPopupDeckDebug.emit("cancel", "session")
@@ -390,7 +481,15 @@ class EgDeckTouchRouter {
         startX = 0f
         startY = 0f
         lastY = 0f
+        edgeSide = EgEdgeSide.NONE
+        edgeDir = 0
+        edgeInCard = false
+        edgeTraveled = 0f
     }
+
+    /** 沿边缘语义方向投影的行程（非负 px）。 */
+    private fun projectedTravel(totalDx: Float): Float =
+        if (edgeDir > 0) totalDx.coerceAtLeast(0f) else (-totalDx).coerceAtLeast(0f)
 }
 
 /** 调度器调试可观测性：分类 / 认领 / 抬手打点，默认输出到 System.out，可挂外部 listener。 */

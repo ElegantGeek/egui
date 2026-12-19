@@ -16,14 +16,14 @@ import org.junit.Test
 /**
  * 牌堆左右边缘横滑手势的纯判定逻辑 + 历史状态路径测试。
  *
- * 几何取值与宿主手势检测器一致：屏宽 [WIDTH_PX]，最外侧系统返回带 [STRIP_PX]，
- * 内侧热区 [BAND_PX]。左缘右滑 = 上一张(+1)，右缘左滑 = 下一张(-1)。
+ * 几何取值与宿主手势检测器一致：屏宽 [WIDTH_PX]，从屏幕边缘向内的触发带 [BAND_PX] dp。
+ * 左缘右滑 = 上一张(+1)，右缘左滑 = 下一张(-1)；外侧不留 24dp 死区，
+ * 最外侧可能被系统返回带抢占，但内侧 24–56dp 必须稳定命中。
  */
 class PopupEdgeGestureTest {
     private companion object {
         const val WIDTH_PX = 400f
-        const val STRIP_PX = 24f
-        const val BAND_PX = 30f
+        const val BAND_PX = 56f
     }
 
     private fun EgPopupDeckState.pushThree() {
@@ -36,8 +36,8 @@ class PopupEdgeGestureTest {
 
     @Test
     fun classify_leftBand_isPreviousDirection() {
-        for (x in listOf(24f, 30f, 53.9f)) {
-            val hit = EgEdgeGesture.classify(x, WIDTH_PX, STRIP_PX, BAND_PX)
+        for (x in listOf(0f, 24f, 55.9f)) {
+            val hit = EgEdgeGesture.classify(x, WIDTH_PX, BAND_PX)
             assertEquals("x=$x", EgEdgeSide.LEFT, hit.side)
             assertEquals("x=$x", 1, hit.direction)
         }
@@ -45,23 +45,19 @@ class PopupEdgeGestureTest {
 
     @Test
     fun classify_rightBand_isNextDirection() {
-        for (x in listOf(346.1f, 360f, 376f)) {
-            val hit = EgEdgeGesture.classify(x, WIDTH_PX, STRIP_PX, BAND_PX)
+        for (x in listOf(344.1f, 376f, 400f)) {
+            val hit = EgEdgeGesture.classify(x, WIDTH_PX, BAND_PX)
             assertEquals("x=$x", EgEdgeSide.RIGHT, hit.side)
             assertEquals("x=$x", -1, hit.direction)
         }
     }
 
     @Test
-    fun classify_systemStripMiddleAndFarEdge_areNone() {
-        // 最外侧系统返回带内：不抢手势。
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(0f, WIDTH_PX, STRIP_PX, BAND_PX))
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(10f, WIDTH_PX, STRIP_PX, BAND_PX))
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(14f, WIDTH_PX, STRIP_PX, BAND_PX))
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(390f, WIDTH_PX, STRIP_PX, BAND_PX))
+    fun classify_middle_isNone() {
         // 屏幕中部：不抢手势。
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(200f, WIDTH_PX, STRIP_PX, BAND_PX))
-        val none = EgEdgeGesture.classify(200f, WIDTH_PX, STRIP_PX, BAND_PX)
+        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(200f, WIDTH_PX, BAND_PX))
+        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(100f, WIDTH_PX, BAND_PX))
+        val none = EgEdgeGesture.classify(200f, WIDTH_PX, BAND_PX)
         assertEquals(EgEdgeSide.NONE, none.side)
         assertEquals(0, none.direction)
     }
@@ -69,10 +65,10 @@ class PopupEdgeGestureTest {
     @Test
     fun classify_bandBoundsAreHalfOpen() {
         // 左带起点闭区间，终点开区间；右带对称。
-        assertEquals(EgEdgeSide.LEFT, EgEdgeGesture.hitSide(24f, WIDTH_PX, STRIP_PX, BAND_PX))
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(54f, WIDTH_PX, STRIP_PX, BAND_PX))
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(346f, WIDTH_PX, STRIP_PX, BAND_PX))
-        assertEquals(EgEdgeSide.RIGHT, EgEdgeGesture.hitSide(376f, WIDTH_PX, STRIP_PX, BAND_PX))
+        assertEquals(EgEdgeSide.LEFT, EgEdgeGesture.hitSide(0f, WIDTH_PX, BAND_PX))
+        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(56f, WIDTH_PX, BAND_PX))
+        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(344f, WIDTH_PX, BAND_PX))
+        assertEquals(EgEdgeSide.RIGHT, EgEdgeGesture.hitSide(400f, WIDTH_PX, BAND_PX))
     }
 
     @Test

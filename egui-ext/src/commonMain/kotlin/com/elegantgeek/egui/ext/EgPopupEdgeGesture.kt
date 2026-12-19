@@ -18,14 +18,14 @@ data class EgEdgeHit(
  * 牌堆边缘横滑手势的几何 / 决策纯函数。
  *
  * 坐标约定：[xPx] 为指针相对宿主左侧的像素位置；[widthPx] 为宿主宽度。
- * 最外侧 [SystemGestureStripDp] 保留给系统全面屏手势返回带，其后 [BandDp] 为牌堆可认领的触发热区。
+ *
+ * 可触发带为最外侧 [BandDp] dp（左缘 `0..BandDp`，右缘 `width-BandDp..width`）。
+ * 最外侧约 20–32dp 可能被系统全面屏返回带抢占，但内侧区间必须稳定命中；
+ * 分类不在外侧预留死区，事件一旦到达调度器即按边缘带判定。
  */
 object EgEdgeGesture {
-    /** 系统手势返回带宽度（dp，最外侧保留）：该区域内起手优先被系统返回占用。 */
-    const val SystemGestureStripDp: Float = 24f
-
-    /** 牌堆边缘触发热区宽度（dp，位于系统返回带之内侧）。 */
-    const val BandDp: Float = 30f
+    /** 牌堆边缘触发热区宽度（dp，从屏幕边缘向内）。 */
+    const val BandDp: Float = 56f
 
     /** 边界 overscroll 最大拉伸距离（dp）。 */
     const val OverscrollDp: Float = 34f
@@ -34,14 +34,12 @@ object EgEdgeGesture {
     fun thresholdPx(minDp: Float, widthPx: Float, widthFraction: Float): Float =
         maxOf(minDp, widthPx.coerceAtLeast(1f) * widthFraction)
 
-    /** 判定 [xPx] 落在哪一侧热区；系统返回带内与屏幕中部均返回 [EgEdgeSide.NONE]。 */
-    fun hitSide(xPx: Float, widthPx: Float, stripPx: Float, bandPx: Float): EgEdgeSide {
+    /** 判定 [xPx] 落在哪一侧热区；屏幕中部返回 [EgEdgeSide.NONE]。 */
+    fun hitSide(xPx: Float, widthPx: Float, bandPx: Float): EgEdgeSide {
         val w = widthPx.coerceAtLeast(1f)
-        val strip = stripPx.coerceAtLeast(0f)
         val band = bandPx.coerceAtLeast(0f)
-        if (xPx < strip || xPx > w - strip) return EgEdgeSide.NONE
-        if (xPx < strip + band) return EgEdgeSide.LEFT
-        if (xPx > w - strip - band) return EgEdgeSide.RIGHT
+        if (xPx < band) return EgEdgeSide.LEFT
+        if (xPx > w - band) return EgEdgeSide.RIGHT
         return EgEdgeSide.NONE
     }
 
@@ -53,8 +51,8 @@ object EgEdgeGesture {
     }
 
     /** 完整判定：侧别 + 语义方向。 */
-    fun classify(xPx: Float, widthPx: Float, stripPx: Float, bandPx: Float): EgEdgeHit {
-        val side = hitSide(xPx, widthPx, stripPx, bandPx)
+    fun classify(xPx: Float, widthPx: Float, bandPx: Float): EgEdgeHit {
+        val side = hitSide(xPx, widthPx, bandPx)
         return EgEdgeHit(side, expectedDirection(side))
     }
 
