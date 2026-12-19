@@ -150,6 +150,7 @@ import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import com.elegantgeek.egui.ext.EgPopupDeckHost
+import com.elegantgeek.egui.ext.EgPopupDeckStrings
 import com.elegantgeek.egui.ext.EgTokens
 import com.elegantgeek.egui.ext.LocalEgPalette
 import com.elegantgeek.egui.ext.LocalEgPopupDeck
@@ -428,6 +429,16 @@ fun AppContent(
                     EgPopupDeckHost(
                         state = egPopupDeck,
                         backdrop = popupBackdrop,
+                        strings = EgPopupDeckStrings(
+                            add = tr("Stack another", "再叠一张"),
+                            closeTop = tr("Close top", "关闭最上"),
+                            closeAll = tr("Close all", "全部关闭"),
+                            close = tr("Close", "关闭"),
+                            countLabel = { badge, title, total ->
+                                val topLabel = badge ?: title?.takeIf { it.isNotBlank() } ?: "#$total"
+                                tr("Deck $total · top $topLabel", "牌堆 $total 张 · 顶卡 $topLabel")
+                            },
+                        ),
                     )
                 }
             }

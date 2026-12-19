@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,7 @@ private fun pushSampleCard(deck: com.elegantgeek.egui.ext.EgPopupDeckState, numb
     val statusOpen = if (zh) "已开启" else "On"
     val statusWifi = if (zh) "已连接" else "Connected"
     deck.push(
+        badge = "#$number",
         title = if (zh) "示例卡片 #$number" else "Sample Card #$number",
         subtitle = if (zh) "EGUI 弹出卡片 · 28dp 圆角 · Miuix Card" else "EGUI popup card · 28dp radius · Miuix Card",
         rows = listOf(
@@ -73,7 +76,7 @@ private fun pushSampleCard(deck: com.elegantgeek.egui.ext.EgPopupDeckState, numb
             ),
             EgCardRow(
                 title = if (zh) "提示" else "Hint",
-                subtitle = if (zh) "左滑关闭顶卡，右滑切换下一张，点遮罩全部收起" else "Swipe left to dismiss, swipe right for next, tap scrim to close all",
+                subtitle = if (zh) "左滑关闭顶卡，右滑切换下一张，点空白不会关闭" else "Swipe left to dismiss, swipe right for next, tapping blank keeps the deck open",
                 status = "↔",
             ),
         ),
@@ -93,6 +96,19 @@ fun LazyListScope.eguiPopupCardSection() {
         val count = deck?.count ?: 0
         val zh = EgLocale.isChinese
 
+        // 浮层工具条的「再叠一张」与 Home 本卡生成同一类示例卡片。
+        SideEffect {
+            if (deck != null) {
+                deck.addCardAction = {
+                    pushSampleCard(deck, nextNumber) { lastAction = it }
+                    nextNumber++
+                }
+            }
+        }
+        DisposableEffect(deck) {
+            onDispose { deck?.addCardAction = null }
+        }
+
         SmallTitle(text = tr("EGUI Popup Cards", "EGUI 弹出卡片"))
         EgSectionCard(
             modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
@@ -104,8 +120,8 @@ fun LazyListScope.eguiPopupCardSection() {
             ) {
                 Text(
                     text = tr(
-                        "Tap to pop cards from the deck. Stack several cards, swipe the top card left to dismiss or right to switch, or tap the scrim to close all.",
-                        "点击从牌堆弹出卡片：可连续叠多张，顶卡左滑关闭、右滑切换下一张，点遮罩全部收起。",
+                        "Tap to pop cards from the deck. Stack several cards with the top toolbar; lower cards sink back with scale, offset and dim. Swipe the top card left to dismiss or right to switch; tap blank keeps the deck open; close with the toolbar or card buttons.",
+                        "点击从牌堆弹出卡片：用顶部工具条「再叠一张」可连续叠多张，后层卡片会缩放、下移并压暗沉到后台；顶卡左滑关闭、右滑切换下一张，点空白不会关闭，可用工具条或卡片按钮关闭。",
                     ),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = EgTokens.Caption,
