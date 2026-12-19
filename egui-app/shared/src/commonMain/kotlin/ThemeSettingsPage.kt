@@ -79,14 +79,10 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.ThemeColorSpec
-import top.yukonga.miuix.kmp.theme.ThemeController
-import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
+import ui.fixedKeyColorController
 import ui.isInDarkTheme
 import ui.keyColorFor
-import ui.monetThemeController
-import ui.themeColorSpecFor
-import ui.themePaletteStyleFor
+import ui.KeyColors
 import utils.AdaptiveTopAppBar
 import utils.BlurredBar
 import utils.pageContentPadding
@@ -94,15 +90,7 @@ import utils.pageScrollModifiers
 import utils.rememberBlurBackdrop
 import kotlin.math.roundToInt
 
-private val PaletteStyleOptions = ThemePaletteStyle.entries.map { it.name }
-private val ColorSpecOptions = ThemeColorSpec.entries.map { it.name }
-private val KeyColorOptions: List<String> get() = listOf(tr("Default")) + ui.KeyColors.map { tr(it.first) }
-private val Spec2025SupportedPaletteStyles = setOf(
-    ThemePaletteStyle.TonalSpot,
-    ThemePaletteStyle.Neutral,
-    ThemePaletteStyle.Vibrant,
-    ThemePaletteStyle.Expressive,
-)
+private val KeyColorOptions: List<String> get() = KeyColors.map { tr(it.first) }
 private val NavTransitionStyleOptions: List<String> get() = listOf(tr("EGUI"), tr("AOSP"), tr("Expansion"))
 private val PagerGestureModeOptions: List<String> get() = listOf(tr("Default"), tr("Cross-Axis"))
 private val DensityScaleKeyPoints = listOf(80f, 90f, 100f, 110f)
@@ -122,11 +110,10 @@ fun ThemeSettingsPage(
     val topAppBarScrollBehavior = MiuixScrollBehavior()
     val lazyListState = rememberLazyListState()
 
-    val isMonet = appState.colorMode in 3..5
-    val isSystem = appState.colorMode == 0 || appState.colorMode == 3
+    val isSystem = appState.colorMode == 0
     val isDark = when (appState.colorMode) {
-        2, 5 -> true
-        1, 4 -> false
+        2 -> true
+        1 -> false
         else -> isInDarkTheme()
     }
 
@@ -158,16 +145,9 @@ fun ThemeSettingsPage(
                 contentPadding = pageContentPadding(innerPadding, padding),
             ) {
                 item(key = "themePreview") {
-                    val lightPreviewColors = if (isMonet) {
-                        rememberMonetPreviewColors(appState.seedIndex, appState.colorSpec, appState.paletteStyle, dark = false)
-                    } else {
-                        null
-                    }
-                    val darkPreviewColors = if (isMonet) {
-                        rememberMonetPreviewColors(appState.seedIndex, appState.colorSpec, appState.paletteStyle, dark = true)
-                    } else {
-                        null
-                    }
+                    val previewKeyColor = keyColorFor(appState.seedIndex)
+                    val lightPreviewColors = rememberFixedKeyColorPreviewColors(previewKeyColor, dark = false)
+                    val darkPreviewColors = rememberFixedKeyColorPreviewColors(previewKeyColor, dark = true)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -179,11 +159,11 @@ fun ThemeSettingsPage(
                             title = tr("Light Mode"),
                             dark = false,
                             wide = isWideScreen,
-                            monetColors = lightPreviewColors,
+                            previewColors = lightPreviewColors,
                             isSelected = !isDark,
                             onClick = {
                                 updateAppState { state ->
-                                    state.copy(colorMode = if (isMonet) 4 else 1)
+                                    state.copy(colorMode = 1)
                                 }
                             },
                             modifier = Modifier.weight(1f),
@@ -192,11 +172,11 @@ fun ThemeSettingsPage(
                             title = tr("Dark Mode"),
                             dark = true,
                             wide = isWideScreen,
-                            monetColors = darkPreviewColors,
+                            previewColors = darkPreviewColors,
                             isSelected = isDark,
                             onClick = {
                                 updateAppState { state ->
-                                    state.copy(colorMode = if (isMonet) 5 else 2)
+                                    state.copy(colorMode = 2)
                                 }
                             },
                             modifier = Modifier.weight(1f),
@@ -216,15 +196,7 @@ fun ThemeSettingsPage(
                             checked = isSystem,
                             onCheckedChange = { followSystem ->
                                 updateAppState { state ->
-                                    val newMode = if (followSystem) {
-                                        if (isMonet) 3 else 0
-                                    } else {
-                                        if (isMonet) {
-                                            if (isDark) 5 else 4
-                                        } else {
-                                            if (isDark) 2 else 1
-                                        }
-                                    }
+                                    val newMode = if (followSystem) 0 else if (isDark) 2 else 1
                                     state.copy(colorMode = newMode)
                                 }
                             },
@@ -232,75 +204,23 @@ fun ThemeSettingsPage(
                     }
                 }
 
-                item(key = "monetTitle") {
-                    SmallTitle(text = tr("Dynamic Color"))
+                item(key = "themeColorTitle") {
+                    SmallTitle(text = tr("Theme"))
                 }
 
                 groupedCardItems(
-                    keyPrefix = "themeMonet",
+                    keyPrefix = "themeColor",
                     outerTopPadding = 0.dp,
                     outerBottomPadding = 12.dp,
                     items = buildList {
                         add(
-                            CardItem("monetSwitch") {
-                                SwitchPreference(
-                                    title = tr("Monet Dynamic Color"),
-                                    checked = isMonet,
-                                    onCheckedChange = { enableMonet ->
-                                        updateAppState { state ->
-                                            val newMode = when {
-                                                enableMonet && isSystem -> 3
-                                                enableMonet && isDark -> 5
-                                                enableMonet -> 4
-                                                isSystem -> 0
-                                                isDark -> 2
-                                                else -> 1
-                                            }
-                                            state.copy(colorMode = newMode)
-                                        }
-                                    },
-                                )
-                            },
-                        )
-                        add(
-                            CardItem("keyColor", visible = isMonet) {
+                            CardItem("themeColor") {
                                 GlassDropdownPreference(
                                     backdrop = backdrop,
-                                    title = tr("Key Color"),
+                                    title = tr("Theme Color", "主题色"),
                                     items = KeyColorOptions,
                                     selectedIndex = appState.seedIndex,
                                     onSelectedIndexChange = { updateAppState { state -> state.copy(seedIndex = it) } },
-                                )
-                            },
-                        )
-                        add(
-                            CardItem("paletteStyle", visible = isMonet && appState.seedIndex > 0) {
-                                GlassDropdownPreference(
-                                    backdrop = backdrop,
-                                    title = tr("Palette Style"),
-                                    items = PaletteStyleOptions,
-                                    selectedIndex = appState.paletteStyle,
-                                    onSelectedIndexChange = { updateAppState { state -> state.copy(paletteStyle = it) } },
-                                )
-                            },
-                        )
-                        add(
-                            CardItem("colorSpec", visible = isMonet && appState.seedIndex > 0) {
-                                val currentStyle = themePaletteStyleFor(appState.paletteStyle)
-                                val isCmf = currentStyle == ThemePaletteStyle.Cmf
-                                val isSpec2025Supported = currentStyle in Spec2025SupportedPaletteStyles
-                                val (colorSpecItems, colorSpecIndex, colorSpecEnabled) = when {
-                                    isCmf -> Triple(listOf(tr("Spec2026")), 0, false)
-                                    !isSpec2025Supported -> Triple(listOf(tr("Spec2021")), 0, false)
-                                    else -> Triple(ColorSpecOptions, appState.colorSpec, true)
-                                }
-                                GlassDropdownPreference(
-                                    backdrop = backdrop,
-                                    title = tr("Color Spec"),
-                                    enabled = colorSpecEnabled,
-                                    items = colorSpecItems,
-                                    selectedIndex = colorSpecIndex,
-                                    onSelectedIndexChange = { updateAppState { state -> state.copy(colorSpec = it) } },
                                 )
                             },
                         )
@@ -472,7 +392,7 @@ private fun ThemeModePreview(
     title: String,
     dark: Boolean,
     wide: Boolean,
-    monetColors: Colors?,
+    previewColors: Colors?,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -497,7 +417,7 @@ private fun ThemeModePreview(
                 )
                 .padding(6.dp),
         ) {
-            ThemeModeIllustration(dark = dark, wide = wide, monetColors = monetColors)
+            ThemeModeIllustration(dark = dark, wide = wide, previewColors = previewColors)
         }
         Text(
             text = title,
@@ -514,7 +434,7 @@ private fun ThemeModePreview(
 private fun ThemeModeIllustration(
     dark: Boolean,
     wide: Boolean,
-    monetColors: Colors?,
+    previewColors: Colors?,
     modifier: Modifier = Modifier,
 ) {
     Spacer(
@@ -523,15 +443,15 @@ private fun ThemeModeIllustration(
             .aspectRatio(if (wide) 2f else 1f)
             .squircleClip(20.dp)
             .drawWithCache {
-                val bgBrush = if (monetColors == null) Brush.verticalGradient(ThemeIllustrationGradientColors) else null
-                val bgColor = monetColors?.background ?: Color.Unspecified
+                val bgBrush = if (previewColors == null) Brush.verticalGradient(ThemeIllustrationGradientColors) else null
+                val bgColor = previewColors?.background ?: Color.Unspecified
                 val defaultPanelColor = if (dark) ThemeIllustrationDarkPanelColor else ThemeIllustrationLightPanelColor
                 val defaultLineColor = if (dark) ThemeIllustrationDarkLineColor else ThemeIllustrationLightLineColor
-                // Monet: first row uses the accent container, the rest use the neutral surface container.
-                val accentPanelColor = monetColors?.secondaryContainerVariant ?: defaultPanelColor
-                val accentLineColor = monetColors?.onSecondaryContainerVariant ?: defaultLineColor
-                val panelColor = monetColors?.surfaceContainer ?: defaultPanelColor
-                val lineColor = monetColors?.onSurfaceContainer ?: defaultLineColor
+                // 主题色：首行用强调容器色，其余用中性表面容器色。
+                val accentPanelColor = previewColors?.secondaryContainerVariant ?: defaultPanelColor
+                val accentLineColor = previewColors?.onSecondaryContainerVariant ?: defaultLineColor
+                val panelColor = previewColors?.surfaceContainer ?: defaultPanelColor
+                val lineColor = previewColors?.onSurfaceContainer ?: defaultLineColor
                 onDrawBehind {
                     if (bgBrush != null) drawRect(brush = bgBrush) else drawRect(color = bgColor)
                     val illustrationWidth = size.width * if (wide) 0.7f else 1f
@@ -568,17 +488,12 @@ private fun ThemeModeIllustration(
 }
 
 /**
- * The colors used by the light/dark preview illustrations when Monet dynamic color is enabled.
- * Mirrors [ThemeController] resolution so the previews match the real theme, including the
- * `keyColor == null` (system wallpaper palette) path.
+ * 固定主题色下的亮 / 暗预览配色：与 [ThemeController] 解析保持一致，不读取系统壁纸动态色。
  */
 @Composable
-private fun rememberMonetPreviewColors(seedIndex: Int, colorSpec: Int, paletteStyle: Int, dark: Boolean): Colors {
-    val keyColor = keyColorFor(seedIndex)
-    val spec = themeColorSpecFor(colorSpec)
-    val style = themePaletteStyleFor(paletteStyle)
-    val controller = remember(keyColor, spec, style, dark) {
-        monetThemeController(if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight, keyColor, spec, style)
+private fun rememberFixedKeyColorPreviewColors(keyColor: Color, dark: Boolean): Colors {
+    val controller = remember(keyColor, dark) {
+        fixedKeyColorController(if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight, keyColor)
     }
     return controller.currentColors()
 }

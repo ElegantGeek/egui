@@ -62,7 +62,6 @@ fun LazyListScope.switchSection() {
             }
         }
     }
-    eguiRowsDemo()
 }
 
 fun LazyListScope.switchPreferenceSection() {

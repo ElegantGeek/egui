@@ -77,5 +77,4 @@ fun LazyListScope.buttonSection() {
             )
         }
     }
-    eguiPillButtonDemo()
 }

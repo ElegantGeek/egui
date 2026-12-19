@@ -36,7 +36,6 @@ import component.breadcrumbBarSection
 import component.buttonSection
 import component.cardSection
 import component.checkboxSection
-import component.eguiPopupCardSection
 import component.groupedCardItems
 import component.otherPageSection
 import component.progressIndicatorSection
@@ -156,7 +155,6 @@ fun MainPage(
                                 }
                             }
                             if (group == ComponentDemoGroup.Ui) {
-                                eguiPopupCardSection()
                                 searchBarSection()
                                 basicComponentSection()
                                 switchSection()

@@ -9,4 +9,4 @@
 ## Elegant Geek UI (egui-native)
 - Source: user-provided EGUI project (Elegant Geek UI), package `com.elegantgeek.egui`
 - Copyright ElegantGeek
-- Full View-layer source, unit tests and docs retained in `egui-native/`; see `egui-native/NOTICE.md`.
+- Full View-layer source, unit tests and docs retained in `egui-native/`; see `egui-native/NOTICE.md`. The module is kept for source and its own unit tests only; it is not a dependency of `egui-app` and is not packaged into the APK.

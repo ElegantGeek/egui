@@ -11,8 +11,6 @@ data class AppState(
     // Theme
     val colorMode: Int = 0,
     val seedIndex: Int = 0,
-    val paletteStyle: Int = 0,
-    val colorSpec: Int = 0,
     // UI
     val showFPSMonitor: Boolean = false,
     val showTopAppBar: Boolean = true,

@@ -25,25 +25,18 @@ val LocalIsDarkTheme = compositionLocalOf<Boolean?> { null }
 @Composable
 fun AppTheme(
     colorMode: Int = 0,
-    keyColor: Color? = null,
-    paletteStyle: Int = 0,
-    colorSpec: Int = 0,
+    keyColor: Color,
     isDark: Boolean? = null,
     textStyles: TextStyles = MiuixTheme.textStyles,
     content: @Composable () -> Unit,
 ) {
-    val spec = themeColorSpecFor(colorSpec)
-    val style = themePaletteStyleFor(paletteStyle)
     val parentIsDark = LocalIsDarkTheme.current
     val resolvedIsDark = isDark ?: parentIsDark
-    val controller = remember(colorMode, keyColor, spec, style, resolvedIsDark) {
+    val controller = remember(colorMode, keyColor, resolvedIsDark) {
         when (colorMode) {
-            1 -> ThemeController(ColorSchemeMode.Light)
-            2 -> ThemeController(ColorSchemeMode.Dark)
-            3 -> monetThemeController(ColorSchemeMode.MonetSystem, keyColor, spec, style, isDark = resolvedIsDark)
-            4 -> monetThemeController(ColorSchemeMode.MonetLight, keyColor, spec, style)
-            5 -> monetThemeController(ColorSchemeMode.MonetDark, keyColor, spec, style)
-            else -> ThemeController(ColorSchemeMode.System, isDark = resolvedIsDark)
+            1 -> fixedKeyColorController(ColorSchemeMode.MonetLight, keyColor)
+            2 -> fixedKeyColorController(ColorSchemeMode.MonetDark, keyColor)
+            else -> fixedKeyColorController(ColorSchemeMode.MonetSystem, keyColor, resolvedIsDark)
         }
     }
     CompositionLocalProvider(
@@ -77,14 +70,14 @@ fun TextStyles.withFontFamily(fontFamily: FontFamily): TextStyles = copy(
 
 @Composable
 fun isInDarkTheme(): Boolean = when (LocalColorMode.current) {
-    1, 4 -> false
-    2, 5, 6 -> true
+    1 -> false
+    2 -> true
     else -> LocalIsDarkTheme.current ?: isSystemInDarkTheme()
 }
 
 val KeyColors: List<Pair<String, Color>> = listOf(
-    tr("Blue") to Color(0xFF3482FF),
     tr("Green") to Color(0xFF36D167),
+    tr("Blue") to Color(0xFF3482FF),
     tr("Purple") to Color(0xFF7C4DFF),
     tr("Yellow") to Color(0xFFFFB21D),
     tr("Orange") to Color(0xFFFF5722),
@@ -92,23 +85,24 @@ val KeyColors: List<Pair<String, Color>> = listOf(
     tr("Teal") to Color(0xFF00BCD4),
 )
 
-fun keyColorFor(index: Int): Color? = if (index <= 0) null else KeyColors.getOrNull(index - 1)?.second
+/** 按下标取主题色；默认绿色（下标 0）。不再有 null / Default 系统壁纸取色。 */
+fun keyColorFor(index: Int): Color = KeyColors.getOrNull(index)?.second ?: KeyColors[0].second
 
-fun themeColorSpecFor(index: Int): ThemeColorSpec = ThemeColorSpec.entries.getOrNull(index) ?: ThemeColorSpec.Spec2021
-
-fun themePaletteStyleFor(index: Int): ThemePaletteStyle = ThemePaletteStyle.entries.getOrNull(index) ?: ThemePaletteStyle.TonalSpot
-
-/** Builds the [ThemeController] for a Monet [mode]; shared by [AppTheme] and the theme settings previews. */
-fun monetThemeController(
+/**
+ * 固定用户选择的 keyColor 生成配色：不读取系统动态色 / 壁纸。
+ *
+ * Miuix 的 keyColor 种子生成 API 挂在 [ColorSchemeMode.MonetSystem] /
+ * [ColorSchemeMode.MonetLight] / [ColorSchemeMode.MonetDark] 上；当 keyColor 非空时，
+ * [ThemeController] 直接按该种子派生配色，不会回退到平台壁纸动态取色。
+ */
+fun fixedKeyColorController(
     mode: ColorSchemeMode,
-    keyColor: Color?,
-    colorSpec: ThemeColorSpec,
-    paletteStyle: ThemePaletteStyle,
+    keyColor: Color,
     isDark: Boolean? = null,
 ): ThemeController = ThemeController(
     colorSchemeMode = mode,
     keyColor = keyColor,
-    colorSpec = colorSpec,
-    paletteStyle = paletteStyle,
+    colorSpec = ThemeColorSpec.Spec2021,
+    paletteStyle = ThemePaletteStyle.TonalSpot,
     isDark = isDark,
 )

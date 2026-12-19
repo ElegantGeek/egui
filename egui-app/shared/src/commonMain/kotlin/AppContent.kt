@@ -122,6 +122,7 @@ import top.yukonga.miuix.kmp.icon.symbol.DecorationMaintenance
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.Layers
 import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Photos
@@ -151,8 +152,6 @@ import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import com.elegantgeek.egui.ext.EgPopupDeckHost
 import com.elegantgeek.egui.ext.EgPopupDeckStrings
-import com.elegantgeek.egui.ext.EgTokens
-import com.elegantgeek.egui.ext.LocalEgPalette
 import com.elegantgeek.egui.ext.LocalEgPopupDeck
 import com.elegantgeek.egui.ext.rememberEgPopupDeckState
 import com.elegantgeek.egui.i18n.tr
@@ -178,10 +177,19 @@ private object UIConstants {
     const val ICON_PAGE_INDEX = 1
     const val COLOR_PAGE_INDEX = 2
     const val TEXT_STYLE_PAGE_INDEX = 3
-    const val PAGE_COUNT = 5
+    const val EGUI_PAGE_INDEX = 4
+    const val SETTINGS_PAGE_INDEX = 5
+    const val PAGE_COUNT = 6
     const val GITHUB_URL = "https://github.com/elegantgeek/egui"
 
-    val PAGE_TITLES: List<String> get() = listOf(tr("Home"), tr("Icon"), tr("Color"), tr("TextStyle"), tr("Settings"))
+    val PAGE_TITLES: List<String> get() = listOf(
+        tr("Home"),
+        tr("Icon"),
+        tr("Color"),
+        tr("TextStyle"),
+        tr("EGUI"),
+        tr("Settings"),
+    )
 }
 
 enum class FloatingNavigationBarAlignment(val value: Int) {
@@ -224,7 +232,8 @@ fun AppContent(
             NavigationItem(UIConstants.PAGE_TITLES[1], MiuixIcons.Symbol.Photos.toImageVector()),
             NavigationItem(UIConstants.PAGE_TITLES[2], MiuixIcons.Symbol.DecorationMaintenance.toImageVector()),
             NavigationItem(UIConstants.PAGE_TITLES[3], MiuixIcons.Symbol.Book.toImageVector()),
-            NavigationItem(UIConstants.PAGE_TITLES[4], MiuixIcons.Symbol.AppSettings.toImageVector()),
+            NavigationItem(UIConstants.PAGE_TITLES[4], MiuixIcons.Symbol.Layers.toImageVector()),
+            NavigationItem(UIConstants.PAGE_TITLES[5], MiuixIcons.Symbol.AppSettings.toImageVector()),
         )
     }
 
@@ -287,7 +296,6 @@ fun AppContent(
 
     CompositionLocalProvider(
         LocalEgPopupDeck provides egPopupDeck,
-        LocalEgPalette provides EgTokens.palette(isDarkTheme),
         LocalNavigator provides navigator,
         LocalMainPagerState provides mainPagerState,
         LocalIsWideScreen provides isWideScreen,
@@ -1124,6 +1132,7 @@ private fun AppPage(
             UIConstants.ICON_PAGE_INDEX -> IconsPage(padding = padding)
             UIConstants.COLOR_PAGE_INDEX -> ColorPage(padding = padding)
             UIConstants.TEXT_STYLE_PAGE_INDEX -> TextStylePage(padding = padding)
+            UIConstants.EGUI_PAGE_INDEX -> EguiPage(padding = padding)
             else -> SettingsPage(padding = padding)
         }
     }

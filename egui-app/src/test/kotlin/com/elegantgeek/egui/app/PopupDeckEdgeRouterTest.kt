@@ -9,7 +9,6 @@ import com.elegantgeek.egui.ext.EgDeckRect
 import com.elegantgeek.egui.ext.EgDeckTouchConfig
 import com.elegantgeek.egui.ext.EgDeckTouchRouter
 import com.elegantgeek.egui.ext.EgDeckTouchZone
-import com.elegantgeek.egui.ext.EgEdgeSide
 import com.elegantgeek.egui.ext.EgPopupDeckDebug
 import com.elegantgeek.egui.ext.EgPopupDeckState
 import org.junit.Assert.assertEquals
@@ -78,7 +77,7 @@ class PopupDeckEdgeRouterTest {
         }
         router.onBlankTap = { state.toggleHidden() }
         router.edgeCanNavigate = { dir -> if (dir < 0) state.canGoNext else state.canGoPrevious }
-        router.onEdgeRelease = { _, _, dir, committed ->
+        router.onEdgeRelease = { _, dir, committed ->
             if (committed) {
                 if (dir < 0) state.goNext() else state.goPrevious()
             }
@@ -109,7 +108,6 @@ class PopupDeckEdgeRouterTest {
         val release = router.up(1L, 0f, geometry, config)
 
         assertNotNull(release.edge)
-        assertEquals(EgEdgeSide.RIGHT, release.edge!!.side)
         assertEquals(-1, release.edge!!.direction)
         assertTrue(release.edge!!.canNavigate)
         assertTrue(release.edge!!.committed)
@@ -136,7 +134,6 @@ class PopupDeckEdgeRouterTest {
         val release = router.up(1L, 0f, geometry, config)
 
         assertNotNull(release.edge)
-        assertEquals(EgEdgeSide.LEFT, release.edge!!.side)
         assertEquals(1, release.edge!!.direction)
         assertTrue(release.edge!!.canNavigate)
         assertTrue(release.edge!!.committed)
@@ -377,7 +374,7 @@ class PopupDeckEdgeRouterTest {
         router.up(1L, 0f, geometry, config)
 
         assertTrue(events.any { it.startsWith("down") && it.contains("BODY") })
-        assertTrue(events.any { it.startsWith("claim-swipe") && it.contains("s=RIGHT") })
+        assertTrue(events.any { it.startsWith("claim-swipe") && it.contains("d=-1") })
         assertTrue(events.any { it.startsWith("release") && it.contains("c=") })
         assertTrue(EgPopupDeckDebug.lastEvent.startsWith("release"))
 

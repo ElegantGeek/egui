@@ -16,7 +16,6 @@ plugins {
 dependencies {
     implementation(projects.eguiApp.shared)
     implementation(projects.eguiExt)
-    implementation(projects.eguiNative)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.hiddenapibypass)
@@ -37,7 +36,7 @@ android {
         minSdk = BuildConfig.MIN_SDK
         targetSdk = BuildConfig.TARGET_SDK
         versionName = BuildConfig.APPLICATION_VERSION_NAME
-        versionCode = 10
+        versionCode = 11
     }
     namespace = BuildConfig.APPLICATION_ID
     val properties = Properties()

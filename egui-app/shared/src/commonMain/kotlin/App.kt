@@ -66,8 +66,6 @@ fun App(
     AppTheme(
         colorMode = appState.colorMode,
         keyColor = keyColorFor(appState.seedIndex),
-        paletteStyle = appState.paletteStyle,
-        colorSpec = appState.colorSpec,
         textStyles = textStyles,
     ) {
         App(

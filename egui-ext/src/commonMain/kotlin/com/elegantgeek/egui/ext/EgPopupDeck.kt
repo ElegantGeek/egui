@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -53,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,13 +73,13 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -507,8 +507,8 @@ fun rememberEgPopupDeckState(): EgPopupDeckState = remember { EgPopupDeckState()
  * - 展开态：正文正常滚动，返回键或「收起」按钮收起；调度器 PASSIVE；
  * - 点空白：收起整副牌堆 / 再次点击把同一批卡片按原顺序恢复（不销毁数据）；
  * - 除横条外的卡片区域上滑：关闭当前顶卡（位移 + 淡出 + 下一张浮回）；
- * - 屏幕左右边缘起手横滑：左缘右滑看上一张 / 恢复已关闭卡片，右缘左滑看下一张；
- *   两端无目标时阻尼 overscroll 回弹；边缘带内卡身上滑交回卡身关闭，空白 tap 仍 toggle。
+ * - 卡身横滑：右滑看上一张 / 恢复已关闭卡片，左滑看下一张；
+ *   两端无目标时阻尼 overscroll 回弹；卡身上滑交回卡身关闭，空白 tap 仍 toggle。
  */
 @Composable
 fun EgPopupDeckHost(
@@ -517,7 +517,6 @@ fun EgPopupDeckHost(
     backdrop: LayerBackdrop? = null,
     strings: EgPopupDeckStrings = EgPopupDeckStrings(),
 ) {
-    val palette = LocalEgPalette.current
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -537,7 +536,7 @@ fun EgPopupDeckHost(
         EgDeckRect(it.x - hostOrigin.x, it.y - hostOrigin.y, it.w, it.h)
     }
 
-    // 横滑切卡不依赖屏幕边缘带：带宽保持 0，触发完全由卡身 move 主轴仲裁。
+    // 横滑切卡由卡身 move 主轴仲裁，不设边缘热区：带宽保持 0。
     val edgeStripPx = 0f
     val edgeBandPx = 0f
 
@@ -696,7 +695,7 @@ fun EgPopupDeckHost(
     router.onBlankTap = { state.toggleHidden() }
 
     router.edgeCanNavigate = { dir -> if (dir < 0) state.canGoNext else state.canGoPrevious }
-    router.onEdgeClaim = { _, dir ->
+    router.onEdgeClaim = { dir ->
         cancelEdgeGesture()
         // 摘下候选目标的退场旁路并复位视觉标记，避免预览层与退场副本同卡叠绘。
         state.releaseEdgeTarget(dir)
@@ -704,8 +703,8 @@ fun EgPopupDeckHost(
         edgeHolder.dragPx = 0f
         edgeHolder.active = true
     }
-    router.onEdgeDrag = { traveled, _, _ -> edgeHolder.dragPx = traveled.coerceAtLeast(0f) }
-    router.onEdgeRelease = { traveled, _, dir, committed ->
+    router.onEdgeDrag = { traveled, _ -> edgeHolder.dragPx = traveled.coerceAtLeast(0f) }
+    router.onEdgeRelease = { traveled, dir, committed ->
         edgeHolder.active = false
         edgeJob?.cancel()
         edgeJob = null
@@ -826,7 +825,7 @@ fun EgPopupDeckHost(
                             colors = BlurDefaults.blurColors(
                                 blendColors = listOf(
                                     BlendColorEntry(
-                                        color = Color.Black.copy(alpha = if (palette.night) 0.52f else 0.30f),
+                                        color = colors.windowDimming,
                                     ),
                                 ),
                             ),
@@ -839,8 +838,8 @@ fun EgPopupDeckHost(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.Black.copy(alpha = if (palette.night) 0.66f else 0.44f),
-                                    Color.Black.copy(alpha = if (palette.night) 0.78f else 0.56f),
+                                    colors.windowDimming,
+                                    colors.windowDimming.copy(alpha = 0.8f),
                                 ),
                             ),
                         ),
@@ -857,7 +856,7 @@ fun EgPopupDeckHost(
                         .background(colors.surfaceContainer.copy(alpha = 0.94f), RoundedCornerShape(18.dp))
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     color = colors.onSurface,
-                    fontSize = EgTokens.Label,
+                    style = MiuixTheme.textStyles.footnote2,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -1018,7 +1017,7 @@ private fun DeckToolbar(
                 .background(colors.surfaceContainer.copy(alpha = 0.94f), RoundedCornerShape(18.dp))
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             color = colors.onSurface,
-            fontSize = EgTokens.Label,
+            style = MiuixTheme.textStyles.footnote2,
             fontWeight = FontWeight.Bold,
         )
         Row(
@@ -1059,7 +1058,7 @@ private fun DeckToolbarButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
-    val palette = LocalEgPalette.current
+    val colors = MiuixTheme.colorScheme
     TextButton(
         text = text,
         onClick = onClick,
@@ -1072,8 +1071,8 @@ private fun DeckToolbarButton(
             ButtonDefaults.textButtonColorsPrimary()
         } else {
             ButtonDefaults.textButtonColors(
-                color = palette.ghostButtonFill,
-                textColor = palette.accent,
+                color = colors.secondaryContainer,
+                textColor = colors.onSecondaryContainer,
             )
         },
         insideMargin = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
@@ -1092,7 +1091,6 @@ private fun EgPopupCardItem(
     onCardGeometry: (EgDeckRect) -> Unit,
     onHandleGeometry: (EgDeckRect) -> Unit,
 ) {
-    val palette = LocalEgPalette.current
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
 
@@ -1203,8 +1201,8 @@ private fun EgPopupCardItem(
                 elevation = depthShadow,
                 shape = shape,
                 clip = false,
-                ambientColor = Color.Black.copy(alpha = if (palette.night) 0.55f else 0.22f),
-                spotColor = Color.Black.copy(alpha = if (palette.night) 0.70f else 0.30f),
+                ambientColor = colors.windowDimming.copy(alpha = 0.22f),
+                spotColor = colors.windowDimming.copy(alpha = 0.30f),
             )
             .graphicsLayer {
                 translationX = with(density) { depthOffsetX.toPx() } + enterTranslationX + sideExitX
@@ -1218,7 +1216,7 @@ private fun EgPopupCardItem(
         cornerRadius = EgTokens.PopupCorner,
         insideMargin = PaddingValues(0.dp),
         colors = CardDefaults.defaultColors(
-            color = lerp(colors.surfaceContainer, Color.Black, (1f - depthDim) * 0.35f),
+            color = lerp(colors.surfaceContainer, colors.surface, (1f - depthDim) * 0.35f),
         ),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1233,7 +1231,7 @@ private fun EgPopupCardItem(
                 Box(
                     modifier = Modifier
                         .size(width = EgExpandGesture.HandleVisualWidth, height = EgExpandGesture.HandleVisualHeight)
-                        .background(palette.faint.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+                        .background(colors.onBackgroundVariant.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
                 )
             }
             EgPopupCardContent(
@@ -1256,6 +1254,43 @@ private fun EgPopupCardItem(
 }
 
 /**
+ * 牌堆卡片内的一行：状态点 + 标题（可带副标题）+ 右侧状态文字。
+ * 基于 Miuix 原生 [BasicComponent]，颜色与字号层级全部取自 Miuix 主题。
+ */
+@Composable
+private fun EgPopupRow(row: EgCardRow) {
+    val colors = MiuixTheme.colorScheme
+    BasicComponent(
+        modifier = Modifier.heightIn(min = 52.dp),
+        title = row.title,
+        summary = row.subtitle,
+        startAction = {
+            Box(
+                modifier = Modifier
+                    .padding(end = 10.dp)
+                    .size(8.dp)
+                    .background(row.dotColor ?: colors.primary, CircleShape),
+            )
+        },
+        endActions = if (row.status != null) {
+            {
+                Text(
+                    text = row.status,
+                    modifier = Modifier.padding(end = 12.dp),
+                    color = row.statusColor ?: colors.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.footnote2,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        } else {
+            null
+        },
+        insideMargin = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+        onClick = null,
+    )
+}
+
+/**
  * 卡片正文主体（标题 / 副标题 / 行列表 / Cancel & Confirm），供普通卡片、展开窗口和边缘预览复用。
  * 顶部不再有任何右上角圆形清除/关闭按钮。
  */
@@ -1268,7 +1303,6 @@ private fun EgPopupCardContent(
     onConfirm: () -> Unit,
     interactive: Boolean = true,
 ) {
-    val palette = LocalEgPalette.current
     val colors = MiuixTheme.colorScheme
     Column(modifier = modifier) {
         // 抬头：标题 / 徽标 / 副标题（无关闭按钮）。
@@ -1284,17 +1318,17 @@ private fun EgPopupCardContent(
                         Text(
                             text = card.badge,
                             modifier = Modifier
-                                .background(palette.accent.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                                .background(colors.primary.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
-                            color = palette.accent,
-                            fontSize = EgTokens.Caption,
+                            color = colors.primary,
+                            style = MiuixTheme.textStyles.footnote1,
                             fontWeight = FontWeight.Bold,
                         )
                     }
                     Text(
                         text = card.title,
                         color = colors.onSurface,
-                        fontSize = EgTokens.CardTitle,
+                        style = MiuixTheme.textStyles.headline1,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -1302,8 +1336,8 @@ private fun EgPopupCardContent(
                     Text(
                         text = card.subtitle,
                         modifier = Modifier.padding(top = 4.dp),
-                        color = palette.soft,
-                        fontSize = EgTokens.Caption,
+                        color = colors.onBackgroundVariant,
+                        style = MiuixTheme.textStyles.body2,
                     )
                 }
             }
@@ -1313,7 +1347,7 @@ private fun EgPopupCardContent(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .height(1.dp)
-                .background(palette.hair),
+                .background(colors.dividerLine),
         )
         // 可滚动正文行：普通卡片关闭滚动以把上滑留给关闭手势；展开窗口正常滚动。
         Column(
@@ -1330,17 +1364,10 @@ private fun EgPopupCardContent(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                             .height(1.dp)
-                            .background(palette.hair.copy(alpha = 0.6f)),
+                            .background(colors.dividerLine.copy(alpha = 0.6f)),
                     )
                 }
-                EgSettingRow(
-                    title = row.title,
-                    subtitle = row.subtitle,
-                    status = row.status,
-                    dotColor = row.dotColor ?: palette.accent,
-                    statusColor = row.statusColor,
-                    onClick = null,
-                )
+                EgPopupRow(row)
             }
         }
         // 底部悬浮药丸按钮条 Cancel / Confirm。
@@ -1348,8 +1375,8 @@ private fun EgPopupCardContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp)
-                .shadow(14.dp, RoundedCornerShape(28.dp), ambientColor = palette.accent.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.28f))
-                .background(palette.ghostButtonFill, RoundedCornerShape(28.dp))
+                .shadow(14.dp, RoundedCornerShape(28.dp), ambientColor = colors.primary.copy(alpha = 0.18f), spotColor = colors.windowDimming.copy(alpha = 0.28f))
+                .background(colors.secondaryContainer, RoundedCornerShape(28.dp))
                 .padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -1360,8 +1387,8 @@ private fun EgPopupCardContent(
                 modifier = Modifier.weight(1f).height(EgTokens.PopupButtonHeight),
                 cornerRadius = 24.dp,
                 colors = ButtonDefaults.textButtonColors(
-                    color = palette.ghostButtonFill,
-                    textColor = palette.soft,
+                    color = colors.secondaryContainer,
+                    textColor = colors.onBackgroundVariant,
                 ),
             )
             TextButton(
@@ -1379,7 +1406,6 @@ private fun EgPopupCardContent(
 @Composable
 private fun EgPopupCardPreview(card: EgPopupCard) {
     val colors = MiuixTheme.colorScheme
-    val palette = LocalEgPalette.current
     Card(
         modifier = Modifier
             .fillMaxWidth(0.94f)
@@ -1397,7 +1423,7 @@ private fun EgPopupCardPreview(card: EgPopupCard) {
                 Box(
                     modifier = Modifier
                         .size(width = 36.dp, height = 4.dp)
-                        .background(palette.faint.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+                        .background(colors.onBackgroundVariant.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
                 )
             }
             EgPopupCardContent(
@@ -1418,7 +1444,7 @@ private fun EgPopupCardPreview(card: EgPopupCard) {
  * [EgPopupExpandScale.FadeStart, EgPopupExpandScale.ScaledFadeEnd] 淡出，正常字号的全屏
  * 自适应布局在 [EgPopupExpandScale.FadeStart, EgPopupExpandScale.AdaptiveFadeEnd] 淡入。
  * 两态叠在同一外框 / 同一背景上融合，不出现两个独立窗口的硬跳；自适应层不乘 `pose.scale`，
- * 字号恒为正常 token 字号。
+ * 字号恒为 Miuix 主题正常字号。
  */
 @Composable
 private fun EgPopupExpandLayer(
@@ -1433,7 +1459,6 @@ private fun EgPopupExpandLayer(
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val palette = LocalEgPalette.current
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
 
@@ -1498,7 +1523,7 @@ private fun EgPopupExpandLayer(
                                     width = EgExpandGesture.HandleVisualWidth,
                                     height = EgExpandGesture.HandleVisualHeight,
                                 )
-                                .background(palette.faint.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+                                .background(colors.onBackgroundVariant.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
                         )
                     }
                     EgPopupCardContent(
@@ -1542,7 +1567,7 @@ private fun EgPopupExpandLayer(
                                 width = EgExpandGesture.HandleVisualWidth,
                                 height = EgExpandGesture.HandleVisualHeight,
                             )
-                            .background(palette.faint.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+                            .background(colors.onBackgroundVariant.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
                     )
                 }
                 // 顶部行：左「收起」按钮（触控 ≥44dp），右侧留白；不重新加右上清除卡片按钮。
@@ -1561,8 +1586,8 @@ private fun EgPopupExpandLayer(
                         minWidth = 44.dp,
                         cornerRadius = 18.dp,
                         colors = ButtonDefaults.textButtonColors(
-                            color = palette.ghostButtonFill,
-                            textColor = palette.accent,
+                            color = colors.secondaryContainer,
+                            textColor = colors.onSecondaryContainer,
                         ),
                         insideMargin = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                     )
