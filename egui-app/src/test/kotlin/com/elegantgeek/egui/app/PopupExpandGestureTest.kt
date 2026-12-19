@@ -104,11 +104,19 @@ class PopupExpandGestureTest {
 
     @Test
     fun shouldExpand_commitsOnFastUpwardFlingEvenWithLowProgress() {
-        // 快速向上甩（速度低于负向 fling 阈值）：进度不足也展开。
-        assertTrue(
+        // 快速向上甩（超过 fling 阈值，严格 >900dp/s）：进度不足也展开。
+        assertFalse(
             EgExpandGesture.shouldExpand(
                 progress = 0.10f,
                 velocityYPx = -FLING_VELOCITY_PX,
+                commitFraction = COMMIT_FRACTION,
+                flingVelocityPx = FLING_VELOCITY_PX,
+            ),
+        )
+        assertTrue(
+            EgExpandGesture.shouldExpand(
+                progress = 0.10f,
+                velocityYPx = -(FLING_VELOCITY_PX + 1f),
                 commitFraction = COMMIT_FRACTION,
                 flingVelocityPx = FLING_VELOCITY_PX,
             ),
