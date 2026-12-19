@@ -38,6 +38,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -560,14 +561,16 @@ fun EgPopupDeckHost(
     val expandThresholdPx = with(density) { EgExpandGesture.FullDrag.toPx() }
     val expandCommitFraction = EgExpandGesture.CommitFraction
     val expandFlingVelocity = with(density) { EgExpandGesture.FlingVelocity.toPx() }
-    // 拖动中由手指进度驱动；拖动外一律走展开动画值，避免提交瞬间把进度强制显示为 1 而跳变。
-    val displayExpandProgress = when {
-        expandHolder.active -> expandHolder.handProgress
-        else -> expandAnim.value
-    }
+    // 进度只在 draw lambda / 动画协程中读取（pointer move 不重组 Host）；
+    // 这里只暴露一个延迟读取函数，并只在「是否展开可见 / 是否可交互」翻牌点触发重组。
+    val expandProgress = { if (expandHolder.active) expandHolder.handProgress else expandAnim.value }
     // 仅已提交且接近全屏时，自适应层正文滚动 / 按钮才可交互；拖动未提交期间不误触。
-    val interactive = state.expanded &&
-        displayExpandProgress >= EgPopupExpandScale.AdaptiveInteractiveThreshold
+    val interactive by remember {
+        derivedStateOf {
+            state.expanded && expandProgress() >= EgPopupExpandScale.AdaptiveInteractiveThreshold
+        }
+    }
+    val expansionVisible = state.expanded || expandHolder.active || expandAnim.value > 0.001f
 
     LaunchedEffect(state.expanded) {
         if (state.expanded) {
@@ -966,20 +969,13 @@ fun EgPopupDeckHost(
                 w = fallbackW,
                 h = fallbackH,
             )
-            val expandPose = EgPopupExpandScale.pose(
-                progress = displayExpandProgress,
-                cardX = expandCardRect.x,
-                cardY = expandCardRect.y,
-                cardW = expandCardRect.w,
-                cardH = expandCardRect.h,
-                hostW = hostWidthPx,
-                hostH = hostHeightPx,
-                cornerPx = with(density) { EgTokens.PopupCorner.toPx() },
-            )
-            if (expandedCard != null && (state.expanded || displayExpandProgress > 0.001f)) {
+            if (expandedCard != null && expansionVisible) {
                 EgPopupExpandLayer(
                     card = expandedCard,
-                    pose = expandPose,
+                    cardRect = expandCardRect,
+                    hostWidthPx = hostWidthPx,
+                    hostHeightPx = hostHeightPx,
+                    progress = expandProgress,
                     strings = strings,
                     interactive = interactive,
                     onCollapse = { state.collapseExpanded() },
@@ -1427,7 +1423,10 @@ private fun EgPopupCardPreview(card: EgPopupCard) {
 @Composable
 private fun EgPopupExpandLayer(
     card: EgPopupCard,
-    pose: EgExpandPose,
+    cardRect: EgDeckRect,
+    hostWidthPx: Float,
+    hostHeightPx: Float,
+    progress: () -> Float,
     strings: EgPopupDeckStrings,
     interactive: Boolean,
     onCollapse: () -> Unit,
@@ -1438,40 +1437,53 @@ private fun EgPopupExpandLayer(
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
 
-    // 两态 alpha 在 draw lambda 内按进度求值，pointer move 不触发内容层重组。
-
-    // 图层局部（未缩放）尺寸 = 原卡尺寸；圆角除以缩放系数，避免缩放后圆角被放大。
-    val localW = pose.scaledWidth / pose.scale.coerceAtLeast(1f)
-    val localH = pose.scaledHeight / pose.scale.coerceAtLeast(1f)
-    val cornerDp = with(density) {
-        (pose.cornerPx / pose.scale.coerceAtLeast(1f)).coerceAtLeast(0f).toDp()
+    // 进度与两态 alpha 全部在 draw lambda 内按需读取，pointer move 只失效图层绘制，不重组内容。
+    val localW = cardRect.w.coerceAtLeast(1f)
+    val localH = cardRect.h.coerceAtLeast(1f)
+    val cornerBasePx = with(density) { EgTokens.PopupCorner.toPx() }
+    val poseAt: () -> EgExpandPose = {
+        EgPopupExpandScale.pose(
+            progress = progress(),
+            cardX = cardRect.x,
+            cardY = cardRect.y,
+            cardW = localW,
+            cardH = localH,
+            hostW = hostWidthPx,
+            hostH = hostHeightPx,
+            cornerPx = cornerBasePx,
+        )
     }
-    // 自适应层铺满宿主，圆角直接用视觉圆角（不再除缩放系数），随进度收到 0。
-    val adaptiveCornerDp = with(density) { pose.cornerPx.coerceAtLeast(0f).toDp() }
 
     Box(modifier = Modifier.fillMaxSize().zIndex(400f)) {
-        // 外层等比放大框架：不透明背景 + 缩放态旧内容；框架本身严格等比放大。
+        // 外层等比放大框架：固定布局尺寸为原卡，offset 静态定位到原卡左上角；
+        // 缩放、中心平移、圆角收 0 全在 graphicsLayer draw lambda 中按进度求值。
         Box(
             modifier = Modifier
                 .offset {
-                    IntOffset(
-                        (pose.scaledCenterX - localW / 2f).roundToInt(),
-                        (pose.scaledCenterY - localH / 2f).roundToInt(),
-                    )
+                    IntOffset(cardRect.x.roundToInt(), cardRect.y.roundToInt())
                 }
                 .size(with(density) { localW.toDp() }, with(density) { localH.toDp() })
                 .graphicsLayer {
+                    val pose = poseAt()
+                    val baseCenterX = cardRect.x + localW / 2f
+                    val baseCenterY = cardRect.y + localH / 2f
+                    translationX = pose.scaledCenterX - baseCenterX
+                    translationY = pose.scaledCenterY - baseCenterY
                     scaleX = pose.scale
                     scaleY = pose.scale
+                    val localCorner = with(density) {
+                        (pose.cornerPx / pose.scale.coerceAtLeast(1f)).coerceAtLeast(0f).toDp()
+                    }
+                    shape = RoundedCornerShape(localCorner)
+                    clip = true
                 }
-                .clip(RoundedCornerShape(cornerDp))
                 .background(colors.surfaceContainer),
         ) {
             // 缩放态内容：与栈层顶卡同构（44dp 横条 + 卡内容），随框架等比放大，淡变区间内淡出。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = EgPopupExpandScale.scaledContentAlpha(pose.progress) },
+                    .graphicsLayer { alpha = EgPopupExpandScale.scaledContentAlpha(progress()) },
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Box(
@@ -1505,8 +1517,14 @@ private fun EgPopupExpandLayer(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = EgPopupExpandScale.adaptiveContentAlpha(pose.progress) }
-                .clip(RoundedCornerShape(adaptiveCornerDp))
+                .graphicsLayer {
+                    val p = progress().coerceIn(0f, 1f)
+                    alpha = EgPopupExpandScale.adaptiveContentAlpha(p)
+                    val cornerVisualPx = cornerBasePx * (1f - p)
+                    val cornerVisualDp = with(density) { cornerVisualPx.coerceAtLeast(0f).toDp() }
+                    shape = RoundedCornerShape(cornerVisualDp)
+                    clip = true
+                }
                 .background(colors.surfaceContainer)
                 .statusBarsPadding()
                 .navigationBarsPadding()
