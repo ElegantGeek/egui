@@ -15,8 +15,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,7 +59,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
@@ -412,9 +413,10 @@ fun EgPopupDeckHost(
     var edgeDragPx by remember { mutableFloatStateOf(0f) } // 正数=手指移动距离
     val edgeSettle = remember { Animatable(0f) }
     var edgeJob by remember { mutableStateOf<Job?>(null) }
-    val edgeThresholdPx = maxOf(with(density) { 88.dp.toPx() }, hostWidthPx * 0.18f)
-    val edgeZoneWidth = 26.dp
-    val edgeMaxOverscrollPx = with(density) { 34.dp.toPx() }
+    val edgeThresholdPx = EgEdgeGesture.thresholdPx(with(density) { 88.dp.toPx() }, hostWidthPx, 0.18f)
+    val edgeStripPx = with(density) { EgEdgeGesture.SystemGestureStripDp.dp.toPx() }
+    val edgeBandPx = with(density) { EgEdgeGesture.BandDp.dp.toPx() }
+    val edgeMaxOverscrollPx = with(density) { EgEdgeGesture.OverscrollDp.dp.toPx() }
 
     val startEdgeGesture: (Int) -> Unit = { dir ->
         edgeJob?.cancel()
@@ -429,7 +431,7 @@ fun EgPopupDeckHost(
         val dir = edgeDragDirection
         val traveled = edgeDragPx
         val canNavigate = if (dir < 0) state.canGoNext else state.canGoPrevious
-        val commit = canNavigate && traveled >= edgeThresholdPx
+        val commit = EgEdgeGesture.commit(canNavigate, traveled, edgeThresholdPx)
         edgeDragging = false
         edgeJob = scope.launch {
             edgeSettle.snapTo(traveled)
@@ -452,14 +454,13 @@ fun EgPopupDeckHost(
         if (edgeDragging) {
             edgeDragging = false
             val traveled = edgeDragPx
-            val dir = edgeDragDirection
             edgeJob?.cancel()
             edgeJob = scope.launch {
                 edgeSettle.snapTo(traveled)
                 edgeSettle.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 300f))
-                edgeDragPx = 0f
-                edgeDragDirection = if (dir == edgeDragDirection) 0 else edgeDragDirection
             }
+            edgeDragPx = 0f
+            edgeDragDirection = 0
         }
     }
 
@@ -530,6 +531,52 @@ fun EgPopupDeckHost(
     val handleGesturesEnabled = !state.expanded && !state.hidden && !edgeDragging
     val edgeGesturesEnabled = state.isShowing && !state.hidden && !state.expanded && displayExpandProgress < 0.02f
 
+    // 宿主级边缘横滑：在 Main pass 抢先认领两侧热区内的语义方向横滑，避免被下方导航返回手势抢走；
+    // 热区内不命中语义方向（反向 / 跨轴）时不消费，交还卡片正文上滑、横条上拉与点击。
+    val edgeHostGestureModifier = if (edgeGesturesEnabled) {
+        Modifier.pointerInput(edgeGesturesEnabled) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val hit = EgEdgeGesture.classify(down.position.x, hostWidthPx, edgeStripPx, edgeBandPx)
+                if (hit.side == EgEdgeSide.NONE) return@awaitEachGesture
+                val slop = viewConfiguration.touchSlop
+                val startX = down.position.x
+                var claimed = false
+                var traveled = 0f
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                    val multiPointer = event.changes.any { it.id != down.id && it.pressed }
+                    if (multiPointer) {
+                        if (claimed) cancelEdgeGesture()
+                        return@awaitEachGesture
+                    }
+                    if (!change.pressed) {
+                        if (claimed) finishEdgeGesture()
+                        return@awaitEachGesture
+                    }
+                    if (!claimed && change.isConsumed) return@awaitEachGesture
+                    val dx = change.positionChange().x
+                    if (!claimed) {
+                        val totalDx = change.position.x - startX
+                        if (!EgEdgeGesture.matchesDirection(hit.side, totalDx)) {
+                            if (abs(totalDx) > slop) return@awaitEachGesture
+                            continue
+                        }
+                        if (abs(totalDx) <= slop) continue
+                        claimed = true
+                        startEdgeGesture(hit.direction)
+                    }
+                    change.consume()
+                    traveled += if (hit.direction > 0) dx else -dx
+                    edgeDragPx = traveled.coerceAtLeast(0f)
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+
     AnimatedVisibility(
         visible = state.isShowing,
         enter = fadeIn(tween(200)),
@@ -539,6 +586,7 @@ fun EgPopupDeckHost(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(edgeHostGestureModifier)
                 .onSizeChanged {
                     hostWidthPx = it.width.toFloat().coerceAtLeast(1f)
                     hostHeightPx = it.height.toFloat().coerceAtLeast(1f)
@@ -682,50 +730,6 @@ fun EgPopupDeckHost(
                         modifier = Modifier.align(Alignment.TopCenter).zIndex(110f),
                     )
                 }
-            }
-
-            // 左右边缘热区：只捕获从屏幕左右边缘起手的横滑。
-            if (edgeGesturesEnabled) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .fillMaxHeight()
-                        .width(edgeZoneWidth)
-                        .zIndex(300f)
-                        .pointerInput(Unit) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { startEdgeGesture(1) },
-                                onDragEnd = { finishEdgeGesture() },
-                                onDragCancel = { cancelEdgeGesture() },
-                                onHorizontalDrag = { change, dragAmount ->
-                                    if (dragAmount > 0f || edgeDragPx > 0f) {
-                                        change.consume()
-                                        edgeDragPx = (edgeDragPx + dragAmount).coerceAtLeast(0f)
-                                    }
-                                },
-                            )
-                        },
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .width(edgeZoneWidth)
-                        .zIndex(300f)
-                        .pointerInput(Unit) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { startEdgeGesture(-1) },
-                                onDragEnd = { finishEdgeGesture() },
-                                onDragCancel = { cancelEdgeGesture() },
-                                onHorizontalDrag = { change, dragAmount ->
-                                    if (dragAmount < 0f || edgeDragPx > 0f) {
-                                        change.consume()
-                                        edgeDragPx = (edgeDragPx - dragAmount).coerceAtLeast(0f)
-                                    }
-                                },
-                            )
-                        },
-                )
             }
 
             // 完整窗口层：跟随横条上拉进度升起；展开后可滚动正文、可收起/返回。
