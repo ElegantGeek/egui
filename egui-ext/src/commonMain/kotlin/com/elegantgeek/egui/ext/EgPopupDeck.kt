@@ -73,7 +73,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -142,6 +141,42 @@ enum class EgPopupNavResult {
 
 /** 一条退场动画旁路记录：卡片 + 单调递增代次 token。旧 token 的计时器晚到不得改动新状态。 */
 internal data class LeaveRecord(val card: EgPopupCard, val token: Long)
+
+/**
+ * 横滑跟手值的 draw-phase 容器。
+ *
+ * 字段为快照状态，但只在 pointer 回调 / 协程中写入，只在 `graphicsLayer {}` 等 draw lambda 中读取；
+ * composition 不读取这些字段，因此每个 pointer move 只失效对应图层的绘制，
+ * 不会触发 Host / 卡片列表 / 预览 / 工具条 / 遮罩重组。
+ */
+internal class EdgeDragHolder {
+    /** 当前是否处于横滑会话（认领后至松手回弹 / 过渡动画结束前）。 */
+    var active by mutableStateOf(false)
+        internal set
+
+    /** 语义方向：+1 上一张（右滑），-1 下一张（左滑），0 无。 */
+    var direction by mutableIntStateOf(0)
+        internal set
+
+    /** 沿语义方向投影的行程（非负 px），拖动期由手指驱动。 */
+    var dragPx by mutableFloatStateOf(0f)
+        internal set
+
+    /** 松手回弹 / 滑出过渡动画值；拖动期由手指行程接管。 */
+    val settle = Animatable(0f)
+
+    /** 带符号行程：拖动读手指行程，回弹 / 过渡读 settle 动画值。 */
+    fun signedPx(): Float =
+        (if (active) dragPx else settle.value) * direction
+}
+
+/**
+ * 普通可变持有器：composition 写入最新几何 / 配置，手势协程读取；
+ * 不经快照状态，避免在 composition 中写 snapshot state 触发 invalidate / 额外重组循环。
+ */
+internal class PlainHolder<T>(initial: T) {
+    var current: T = initial
+}
 
 /**
  * 弹出卡片牌堆状态。
@@ -493,9 +528,9 @@ fun EgPopupDeckHost(
         edgeStripPx = edgeStripPx,
         edgeBandPx = edgeBandPx,
     )
-    // 派生值在手势协程内通过快照读取，避免 key=Unit 的 pointerInput 闭包捕获陈旧值。
-    val geometryState = remember { mutableStateOf(geometry) }
-    geometryState.value = geometry
+    // 几何快照写入普通持有器：不在 composition 写 snapshot state，手势协程读取最新值。
+    val geometryHolder = remember { PlainHolder(geometry) }
+    geometryHolder.current = geometry
 
     // ---- 顶部横条上拉展开 ----
     val expandAnim = remember { Animatable(0f) }
@@ -534,11 +569,10 @@ fun EgPopupDeckHost(
         (topCardRect?.h ?: 1f) * 0.12f,
     )
 
-    // ---- 左右边缘横滑切卡（拖动位移 / 回弹 / overscroll 由宿主维护）----
-    var edgeDragging by remember { mutableStateOf(false) }
-    var edgeDragDirection by remember { mutableIntStateOf(0) } // +1 上一张（右滑），-1 下一张（左滑）
-    var edgeDragPx by remember { mutableFloatStateOf(0f) } // 沿语义方向投影的行程（非负）
-    val edgeSettle = remember { Animatable(0f) }
+    // ---- 左右边缘横滑切卡（拖动位移 / 回弹 / overscroll 由 draw-phase 容器维护）----
+    // 跟手值只在 pointer 回调 / 协程写入，只在 graphicsLayer draw lambda 读取；
+    // composition 不读取，pointer move 不重组 Host / 卡片列表 / 预览 / 工具条 / 遮罩。
+    val edgeHolder = remember { EdgeDragHolder() }
     var edgeJob by remember { mutableStateOf<Job?>(null) }
     // 横滑会话代次：每次认领 +1，旧回弹/提交协程凭代次校验，不能在新手势后再次 commit 切卡。
     var edgeGeneration by remember { mutableIntStateOf(0) }
@@ -557,17 +591,17 @@ fun EgPopupDeckHost(
         bodyThresholdPx = bodyThresholdPx,
         edgeThresholdPx = edgeThresholdPx,
     )
-    val configState = remember { mutableStateOf(config) }
-    configState.value = config
+    val configHolder = remember { PlainHolder(config) }
+    configHolder.current = config
 
     /** 取消旧横滑协程并失效旧代次，清掉残留的拖动方向 / 行程，避免新旧状态混合。 */
     fun cancelEdgeGesture() {
         edgeJob?.cancel()
         edgeJob = null
         edgeGeneration++
-        edgeDragging = false
-        edgeDragDirection = 0
-        edgeDragPx = 0f
+        edgeHolder.active = false
+        edgeHolder.direction = 0
+        edgeHolder.dragPx = 0f
     }
 
     // 调度器回调 → 状态 / 动画接线。
@@ -639,53 +673,42 @@ fun EgPopupDeckHost(
         cancelEdgeGesture()
         // 摘下候选目标的退场旁路并复位视觉标记，避免预览层与退场副本同卡叠绘。
         state.releaseEdgeTarget(dir)
-        edgeDragDirection = dir
-        edgeDragPx = 0f
-        edgeDragging = true
+        edgeHolder.direction = dir
+        edgeHolder.dragPx = 0f
+        edgeHolder.active = true
     }
-    router.onEdgeDrag = { traveled, _, _ -> edgeDragPx = traveled.coerceAtLeast(0f) }
+    router.onEdgeDrag = { traveled, _, _ -> edgeHolder.dragPx = traveled.coerceAtLeast(0f) }
     router.onEdgeRelease = { traveled, _, dir, committed ->
-        edgeDragging = false
+        edgeHolder.active = false
         edgeJob?.cancel()
         edgeJob = null
         val generation = edgeGeneration
         edgeJob = scope.launch {
-            edgeSettle.snapTo(traveled)
+            edgeHolder.settle.snapTo(traveled)
             if (committed) {
                 // 先滑出过渡，再提交切卡，最后 snap 回零位；代次不符则旧协程不得提交。
-                edgeSettle.animateTo(hostWidthPx * 0.35f, tween(110))
+                edgeHolder.settle.animateTo(hostWidthPx * 0.35f, tween(110))
                 if (generation == edgeGeneration) {
                     if (dir < 0) state.goNext() else state.goPrevious()
                 }
-                edgeSettle.snapTo(0f)
+                edgeHolder.settle.snapTo(0f)
             } else {
                 val canNav = if (dir < 0) state.canGoNext else state.canGoPrevious
-                edgeSettle.animateTo(
+                edgeHolder.settle.animateTo(
                     0f,
                     spring(dampingRatio = if (canNav) 0.62f else 0.38f, stiffness = 280f),
                 )
             }
             if (generation == edgeGeneration) {
-                edgeDragPx = 0f
-                edgeDragDirection = 0
+                edgeHolder.dragPx = 0f
+                edgeHolder.direction = 0
             }
         }
     }
 
-    // 边缘拖动 / 回弹的派生位移：有目标轻跟手，边界按阻尼 overscroll 并轻微拉伸。
-    val edgeSignedPx = (if (edgeDragging) edgeDragPx else edgeSettle.value) * edgeDragDirection
-    val edgeHasTarget = edgeDragDirection != 0 &&
-        if (edgeDragDirection < 0) state.canGoNext else state.canGoPrevious
-    val stackEdgeOffsetX = if (edgeHasTarget) {
-        edgeSignedPx * 0.34f
-    } else {
-        (edgeSignedPx * 0.16f).coerceIn(-edgeMaxOverscrollPx, edgeMaxOverscrollPx)
-    }
-    val edgeStretchScaleX = if (edgeDragDirection != 0 && !edgeHasTarget) {
-        1f + (abs(stackEdgeOffsetX) / edgeMaxOverscrollPx.coerceAtLeast(1f)) * 0.055f
-    } else {
-        1f
-    }
+    // 预览 / 遮罩冻结只在会话认领 / 抬手两个翻牌点读取；每帧跟手值在下方 graphicsLayer lambda 内读取。
+    val edgeHasTarget = edgeHolder.direction != 0 &&
+        if (edgeHolder.direction < 0) state.canGoNext else state.canGoPrevious
 
     val toHostRect: (LayoutCoordinates) -> EgDeckRect = { coords ->
         val p = coords.positionInRoot()
@@ -696,8 +719,8 @@ fun EgPopupDeckHost(
     val deckGestureModifier = Modifier.pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            val geom = geometryState.value
-            val cfg = configState.value
+            val geom = geometryHolder.current
+            val cfg = configHolder.current
             val mode = when {
                 state.expanded -> EgDeckMode.EXPANDED
                 !state.isShowing -> EgDeckMode.EMPTY
@@ -745,9 +768,11 @@ fun EgPopupDeckHost(
                 .fillMaxSize()
                 .then(deckGestureModifier)
                 .onGloballyPositioned { coords ->
-                    hostCoords = coords
-                    hostWidthPx = coords.size.width.toFloat().coerceAtLeast(1f)
-                    hostHeightPx = coords.size.height.toFloat().coerceAtLeast(1f)
+                    if (hostCoords !== coords) hostCoords = coords
+                    val w = coords.size.width.toFloat().coerceAtLeast(1f)
+                    val h = coords.size.height.toFloat().coerceAtLeast(1f)
+                    if (hostWidthPx != w) hostWidthPx = w
+                    if (hostHeightPx != h) hostHeightPx = h
                 },
         ) {
             // 退场计时：记录带代次 token；token 进 key / effect，旧代次计时器晚到被 finishLeaving 拒绝。
@@ -761,7 +786,9 @@ fun EgPopupDeckHost(
             }
 
             // 遮罩 + 背景模糊：空白点击 toggle 由宿主调度器统一仲裁，遮罩本身不再挂 tap 检测器。
-            if (backdrop != null) {
+            // 横滑会话期间临时冻结 textureBlur（降级为静态遮罩，避免每帧重新采样模糊背景）；
+            // 松手 / 静止后恢复，静态观感不变。
+            if (backdrop != null && !edgeHolder.active) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
@@ -823,9 +850,16 @@ fun EgPopupDeckHost(
                             .fillMaxSize()
                             .zIndex(1f)
                             .graphicsLayer {
-                                translationX = stackEdgeOffsetX
+                                // 跟手位移 / 拉伸全部在 draw phase 读取：pointer move 只失效本图层，
+                                // 不重组卡片列表 / 预览 / 工具条 / 遮罩。
+                                val dir = edgeHolder.direction
+                                val hasTarget = dir != 0 &&
+                                    (if (dir < 0) state.canGoNext else state.canGoPrevious)
+                                val signed = edgeHolder.signedPx()
+                                val offsetX = EgEdgeDrawPose.stackOffsetX(signed, hasTarget, edgeMaxOverscrollPx)
+                                translationX = offsetX
                                 translationY = 0f
-                                scaleX = edgeStretchScaleX
+                                scaleX = EgEdgeDrawPose.stretchScaleX(offsetX, hasTarget, edgeMaxOverscrollPx)
                                 scaleY = 1f
                                 alpha = 1f
                             }
@@ -833,9 +867,10 @@ fun EgPopupDeckHost(
                         contentAlignment = Alignment.Center,
                     ) {
                         // 渲染集合 = cards + leaving；按 id 去重兜底（不变量下二者不重叠），杜绝重复 key / 重复绘制。
-                        val leavingIds = state.leavingCards.map { it.id }.toSet()
+                        val leavingIds = state.leavingRecords.map { it.card.id }.toSet()
                         val renderById = LinkedHashMap<Long, EgPopupCard>()
-                        (state.cards + state.leavingCards).forEach { renderById[it.id] = it }
+                        state.leavingRecords.forEach { renderById[it.card.id] = it.card }
+                        state.cards.forEach { renderById[it.id] = it }
                         val renderCards = renderById.values.toList()
                         renderCards.forEach { card ->
                             key(card.id) {
@@ -859,21 +894,22 @@ fun EgPopupDeckHost(
                     }
 
                     // 边缘拖动时跟随手指滑入的目标卡片预览（zIndex 90，低于工具条 110）。
-                    if (edgeDragging && edgeHasTarget) {
-                        val preview = if (edgeDragDirection < 0) state.nextPreviewCard else state.previousPreviewCard
+                    // 子树只在会话认领 / 抬手两个翻牌点组合；每帧平移 / 透明度 / 缩放由下方 layer lambda 驱动。
+                    if (edgeHolder.active && edgeHasTarget) {
+                        val preview = if (edgeHolder.direction < 0) state.nextPreviewCard else state.previousPreviewCard
                         // 仍在退场旁路的卡已在栈层绘制，预览层跳过，避免同卡双绘叠影。
                         if (preview != null && !state.isLeaving(preview.id)) {
-                            val fraction = (edgeDragPx / (edgeThresholdPx * 1.4f)).coerceIn(0f, 1f)
-                            val enterSign = -edgeDragDirection.toFloat()
+                            val enterSign = -edgeHolder.direction.toFloat()
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .zIndex(90f)
                                     .graphicsLayer {
-                                        translationX = enterSign * (1f - fraction) * hostWidthPx * 0.55f
-                                        alpha = 0.25f + 0.75f * fraction
-                                        scaleX = 0.94f + 0.06f * fraction
-                                        scaleY = 0.94f + 0.06f * fraction
+                                        val fraction = (edgeHolder.dragPx / (edgeThresholdPx * 1.4f)).coerceIn(0f, 1f)
+                                        translationX = EgEdgeDrawPose.previewTranslationX(fraction, enterSign, hostWidthPx)
+                                        alpha = EgEdgeDrawPose.previewAlpha(fraction)
+                                        scaleX = EgEdgeDrawPose.previewScale(fraction)
+                                        scaleY = EgEdgeDrawPose.previewScale(fraction)
                                     }
                                     .padding(start = 14.dp, end = 14.dp, top = 112.dp, bottom = 72.dp),
                                 contentAlignment = Alignment.Center,
