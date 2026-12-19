@@ -12,7 +12,7 @@ import android.widget.TextView
 /**
  * 卡片抬头：状态点 + 标题（可带副标题）+ 右上角关闭键。
  *
- * 标题区右侧固定留 40dp 给关闭键，否则长标题会顶到那颗球上。
+ * 标题区右侧固定留 40dp 给关闭键，否则长标题会顶到关闭键上。
  */
 class EgCardHeader @JvmOverloads constructor(
     context: Context,

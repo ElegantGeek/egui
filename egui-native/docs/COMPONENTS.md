@@ -196,16 +196,8 @@ object EgDimens {
     const val CARD_ELEVATION_DP: Float       // 6f
     const val ROW_ELEVATION_DP: Float        // 2f
     const val DOCK_BAR_HEIGHT_DP: Float      // 62f
-    const val DOCK_BALL_DP: Float            // 62f
-    const val DOCK_GAP_DP: Float             // 12f
     const val DOCK_SIDE_DP: Float            // 22f
     const val DOCK_BOTTOM_DP: Float          // 24f
-    const val STAR_BUTTON_DP: Float          // 144f
-    const val STAR_GLYPH_RATIO: Float        // 0.615f
-    const val STAR_BALL_RATIO: Float         // 0.477f
-    const val STAR_RIM_RATIO: Float          // 0.010f
-    const val STAR_RIM_MIN_DP: Float         // 1.1f
-    const val STAR_BEZIER_K: Float           // 0.275f
     const val CARD_PADDING_DP: Float         // 22f
     const val CARD_HEADER_PADDING_DP: Float  // 18f
     const val SECTION_LABEL_TOP_DP: Float    // 13f
@@ -234,16 +226,8 @@ object EgDimens {
 | 玻璃卡 | `CARD_ELEVATION_DP` | 6 | 大卡片默认阴影高度 |
 | 玻璃卡 | `ROW_ELEVATION_DP` | 2 | 组条 / 子条默认阴影高度 |
 | Dock | `DOCK_BAR_HEIGHT_DP` | 62 | 底部胶囊条高度 |
-| Dock | `DOCK_BALL_DP` | 62 | 星芒球直径 |
-| Dock | `DOCK_GAP_DP` | 12 | 胶囊与球之间横向间隙 |
 | Dock | `DOCK_SIDE_DP` | 22 | Dock 左右安全边距 |
 | Dock | `DOCK_BOTTOM_DP` | 24 | Dock 距屏幕底部留白 |
-| 星芒玻璃球 | `STAR_BUTTON_DP` | 144 | `EgStarGlassButton` 默认边长 |
-| 星芒玻璃球 | `STAR_GLYPH_RATIO` | 0.615 | 星芒外接直径 / 控件边长（参考 runtime 0.615） |
-| 星芒玻璃球 | `STAR_BALL_RATIO` | 0.477 | 球体半径 / 控件边长（四周留落影） |
-| 星芒玻璃球 | `STAR_RIM_RATIO` | 0.010 | 外缘描边宽度 / 控件边长 |
-| 星芒玻璃球 | `STAR_RIM_MIN_DP` | 1.1 | 外缘描边最小宽度（dp 下限） |
-| 星芒玻璃球 | `STAR_BEZIER_K` | 0.275 | 四芒星三次贝塞尔控制系数 K |
 | 卡片内部 | `CARD_PADDING_DP` | 22 | 卡片正文内边距 |
 | 卡片内部 | `CARD_HEADER_PADDING_DP` | 18 | 卡片顶部标题区内边距 |
 | 卡片内部 | `SECTION_LABEL_TOP_DP` | 13 | 卡片内小标题上边距 |
@@ -266,7 +250,7 @@ val bottomGap = context.egDp(EgDimens.PAGE_BOTTOM_DP)
 - 组件构造函数默认值都从这里取；业务层要改风格只改这里（或用自己的常量显式覆盖），不要在组件里塞魔法数字。
 - 单位：`*_DP` 为 dp，绘制时用 `egDp`、布局参数用 `egDpi`。
 
-**来源标注**：抽取自 AppReplacer 的 `HomeActivity.kt`（散落的 `dp(52f)` / `dp(70f)` / `dp(72f)` / `dp(22f)` / `dp(150f)` 等行高与边距）；`STAR_*` 六个比例常量照参考前端「星芒玻璃按钮 runtime」的 `glyphRatio 0.615 / bezierK 0.275 / ball 0.477 / rim 0.010` 录制。
+**来源标注**：抽取自 AppReplacer 的 `HomeActivity.kt`（散落的 `dp(52f)` / `dp(70f)` / `dp(72f)` / `dp(22f)` / `dp(150f)` 等行高与边距）。
 
 ---
 
@@ -337,19 +321,6 @@ object EgDurations {
     const val TOGGLE_MS: Long             // 180
     const val PRESS_DOWN_MS: Long         // 90
     const val PRESS_UP_MS: Long           // 120
-
-    // ---- 星芒玻璃球按压（弹簧物理参数，不是时长，但同属交互节奏） ----
-    const val STAR_PRESS_SCALE: Float        // 0.93f
-    const val STAR_PRESS_GLYPH_SCALE: Float  // 1.08f
-    const val STAR_PRESS_DIM: Float          // 0.16f
-    const val STAR_DISABLED_ALPHA: Float     // 0.45f
-    const val STAR_PRESS_STIFFNESS: Float    // 300f
-    const val STAR_PRESS_DAMPING: Float      // 17.5f
-    const val STAR_GLYPH_STIFFNESS: Float    // 460f
-    const val STAR_GLYPH_DAMPING: Float      // 43f
-    const val STAR_DIM_TAU_MS: Float         // 55f
-    const val STAR_PULSE_DECAY_PER_S: Float  // 3.8f
-    const val STAR_PULSE_SCALE: Float        // 0.025f
 }
 ```
 
@@ -359,14 +330,13 @@ object EgDurations {
 | --- | --- | --- |
 | `PAGE_SWITCH_MS` | 240 | 切页位移 |
 | `DECK_SETTLE_MS` | 300 | 牌堆回位落定 |
-| `CARD_EXPAND_MS` | 420 | 卡片从球长成 |
+| `CARD_EXPAND_MS` | 420 | 卡片从中心长成 |
 | `CARD_COLLAPSE_MS` | 300 | 卡片关闭收拢 |
-| `MORPH_MS` | 460 | 球 ↔ 卡过场层 |
+| `MORPH_MS` | 460 | 矩形 ↔ 卡过场层 |
 | `DOCK_LENS_MS` | 260 | Dock 镜片滑动 |
-| `DOCK_SUCK_IN_MS` | 440 | 胶囊被吸进球里 |
-| `DOCK_SUCK_OUT_MS` | 620 | 胶囊从球里吐出 |
+| `DOCK_SUCK_IN_MS` | 440 | 胶囊收起 |
+| `DOCK_SUCK_OUT_MS` | 620 | 胶囊内容吐出 |
 | `DOCK_ABORT_MS` | 260 | 吸入中途反悔放回 |
-| `DOCK_BALL_FADE_MS` | 220 | 星芒球隐现 |
 | `GROUP_SPLIT_OPEN_MS` | 260 | 组条分裂展开 |
 | `GROUP_SPLIT_CLOSE_MS` | 240 | 组合并收回 |
 | `SWIPE_RESET_MS` | 150 | 滑动编辑回弹 |
@@ -374,31 +344,15 @@ object EgDurations {
 | `PRESS_DOWN_MS` | 90 | 按下缩放 |
 | `PRESS_UP_MS` | 120 | 抬起回弹 |
 
-星芒玻璃球按压（`EgStarGlassButton` 与 `EgDock` 球共用，见 `EgStarPressState`）：
-
-| 常量 | 值 | 含义 |
-| --- | --- | --- |
-| `STAR_PRESS_SCALE` | 0.93 | 球体按压缩放倍率（松手弹回 1） |
-| `STAR_PRESS_GLYPH_SCALE` | 1.08 | 星芒按压缩放倍率（球缩星胀） |
-| `STAR_PRESS_DIM` | 0.16 | 按压暗层最大不透明度 |
-| `STAR_DISABLED_ALPHA` | 0.45 | 禁用时整体透明度 |
-| `STAR_PRESS_STIFFNESS` / `STAR_PRESS_DAMPING` | 300 / 17.5 | 球体缩放弹簧（阻尼比 ≈ 0.505，欠阻尼 → 松手回弹） |
-| `STAR_GLYPH_STIFFNESS` / `STAR_GLYPH_DAMPING` | 460 / 43 | 星芒缩放弹簧（阻尼比 ≈ 1.003，临界阻尼 → 跟手不晃） |
-| `STAR_DIM_TAU_MS` | 55 | 暗层一阶平滑时间常数（指数逼近，不走弹簧） |
-| `STAR_PULSE_DECAY_PER_S` | 3.8 | 松手脉冲衰减速率（每秒） |
-| `STAR_PULSE_SCALE` | 0.025 | 脉冲对星芒尺寸的最大放大比例（`1 + pulse² × 0.025`） |
-
 **回调**：无。
 
 **最小可运行示例**
 
 ```kotlin
 animator.duration = EgDurations.DECK_SETTLE_MS
-val press = EgStarPressState()
-press.setPressed(true)                       // 目标：0.93 / 1.08 / 0.16
 ```
 
-**注意事项**：`EgDock.moveBarTo` 的 380ms 是其内部默认参数，未收进 token，改胶囊居中时长请直接改该方法入参。`STAR_*` 这组不是毫秒时长而是倍率 / 弹簧参数，放这里只是因为它们同属"动画与交互节奏"，**不要再在组件里写第二份**。
+**注意事项**：`EgDock.setManageAnimated` 的 440/620ms 取自 token；不要在组件里写第二份时长。
 
 **来源标注**：抽取自 AppReplacer 的 `HomeActivity.kt` / `DockView.kt`（`setDuration(240/300/420/460/260/440/620)` 等散落时长）。
 
@@ -465,7 +419,6 @@ titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, EgType.CARD_TITLE_SP)
 ```kotlin
 object EgGestures {
     const val LONG_PRESS_MS: Long       // 460
-    const val DOCK_LONG_PRESS_MS: Long // 520
     const val DECK_LEAVE_RATIO: Float   // 1.06f
 }
 ```
@@ -475,7 +428,6 @@ object EgGestures {
 | 常量 | 值 | 含义 |
 | --- | --- | --- |
 | `LONG_PRESS_MS` | 460ms | 普通长按判定时间（`EgSwipeRow` 用） |
-| `DOCK_LONG_PRESS_MS` | 520ms | Dock 球长按判定，比普通长按更宽松，避免误触 |
 | `DECK_LEAVE_RATIO` | 1.06 | 卡片拖离页面时，位移相对自身宽度的倍数 |
 
 **回调**：无。
@@ -581,23 +533,6 @@ class EgSpring(initial: Float, val stiffness: Float, val damping: Float) {
     fun isSettled(): Boolean
     fun snap()
 }
-
-/** 星芒玻璃球的按压物理：球体缩放 / 星芒缩放 / 暗层 / 松手脉冲。纯 Kotlin。 */
-class EgStarPressState {
-    val orb: EgSpring
-    val glyph: EgSpring
-    val dim: Float
-    val pulse: Float
-    val pressed: Boolean
-    val orbScale: Float
-    val glyphScale: Float
-    val pulseScale: Float
-    val isSettled: Boolean
-    fun setPressed(value: Boolean)
-    fun firePulse()
-    fun reset()
-    fun tick(dtSeconds: Float): Boolean  // 返回是否还在动
-}
 ```
 
 **属性与方法表**
@@ -614,13 +549,9 @@ class EgStarPressState {
 | `entrance()` | `() -> Interpolator` | 进出场：`PathInterpolator(0.18,0.9,0.1,1)`；页面切换、卡片成长 |
 | `split()` | `() -> Interpolator` | 组条分裂 / 合并：`PathInterpolator(0.2,0.9,0.1,1)` |
 | `decelerate()` | `() -> Interpolator` | 常规减速 `DecelerateInterpolator()`；镜片跟手、位移动画 |
-| `overshoot(tension)` | `(Float) -> Interpolator` | 轻微回弹 `OvershootInterpolator(tension)`，默认 1.1；“从球里吐出来” |
+| `overshoot(tension)` | `(Float) -> Interpolator` | 轻微回弹 `OvershootInterpolator(tension)`，默认 1.1；吐出胶囊这类有物理感的动作 |
 | `EgSpring.step(dt)` | `(Float) -> Unit` | 推进一帧：`v += (-k·(x-target) - d·v)·dt; x += v·dt`；`dt` 夹在 `EgSpring.MIN_DT`(0.001) .. `MAX_DT`(0.032) 秒；`|v|<4e-4 且 |x-target|<4e-4` 时吸附到目标 |
 | `EgSpring.isSettled()` / `snap()` | `() -> Boolean` / `() -> Unit` | 是否已静止 / 立刻停在目标值 |
-| `EgStarPressState.setPressed(on)` | `(Boolean) -> Unit` | 按下 → 球弹簧目标 0.93、星弹簧目标 1.08；抬起 → 都回 1（暗层目标 0.16 ↔ 0） |
-| `EgStarPressState.tick(dt)` | `(Float) -> Boolean` | 推进一帧：暗层按 `1 - exp(-dt / 55ms)` 指数逼近，两根弹簧 `step`，`pulse` 按 3.8/s 衰减；**返回是否还在动**，false 时调用方可以停帧循环 |
-| `EgStarPressState.firePulse()` / `reset()` | `() -> Unit` / `() -> Unit` | 松手成功点击：`pulse = 1`（`pulseScale = 1 + pulse² × 0.025`）；禁用 / 取消：弹簧直接 `snap`、暗层与脉冲清零 |
-| `orbScale` / `glyphScale` / `dim` / `pulseScale` | `Float`（get） | 当前弹簧值：1 ↔ 0.93、1 ↔ 1.08、0 ↔ 0.16、1 ↔ 1.025 |
 
 **回调**：无。
 
@@ -722,7 +653,7 @@ object EgLiquidGlass {
 
 | 成员 | 类型 | 含义 |
 | --- | --- | --- |
-| `DEFAULT_REFRACTION_DP` | `Float` 常量 | 推荐的折射强度（**dp**）：大卡 5.5，胶囊条 10，圆球 8。而 `build` 收 px，用前先换算 |
+| `DEFAULT_REFRACTION_DP` | `Float` 常量 | 推荐的折射强度（**dp**）：大卡 5.5，胶囊条 10，圆形钮 8。而 `build` 收 px，用前先换算 |
 | `DEFAULT_DISPERSION_DP` | `Float` 常量 | 推荐的色散强度（**dp**），一般是折射的 6% 左右，再大边缘出彩条 |
 | `isSupported` | `Boolean`（get） | API 33+（TIRAMISU）才可能编出 AGSL |
 | `build(backdrop,width,height,radiusPx,tint,refractionPx,dispersionPx)` | `(Bitmap,Float,Float,Float,Int,Float,Float) -> Shader?` | 编一块玻璃着色器；编不出来（ROM 裁了 AGSL、语法被拒、尺寸非法）返回 null，不抛异常 |
@@ -804,7 +735,7 @@ object EgBackdrop {
 ```kotlin
 val full = EgBackdrop.capture(pageView)
 val piece = EgBackdrop.crop(full, left, top, w, h, pageView.width, pageView.height)
-val ballPiece = EgBackdrop.cropAtScreen(full, dock, ballRect, screenW, screenH)
+val dockPiece = EgBackdrop.cropAtScreen(full, dock, dockRect, screenW, screenH)
 ```
 
 **注意事项**
@@ -1013,7 +944,7 @@ EgGhostButton(context).apply {
 ### 3.4 EgCloseButton
 
 **一句话定位**
-右上角关闭键：中性透明玻璃球；故意不带红黄绿，不跟主题抢颜色，只表达“关掉这张卡”。
+右上角关闭键：中性透明玻璃圆钮；故意不带红黄绿，不跟主题抢颜色，只表达“关掉这张卡”。
 
 **完整构造签名**
 
@@ -1031,7 +962,7 @@ class EgCloseButton @JvmOverloads constructor(
 
 | 属性 | 类型 | 默认值 | 含义 | 改了会怎样 |
 | --- | --- | --- | --- | --- |
-| `skin` | `EgSkin` | 构造参数 `EgSkin.of(true)` | 皮肤；赋值 invalidate | 换球体质感 |
+| `skin` | `EgSkin` | 构造参数 `EgSkin.of(true)` | 皮肤；赋值 invalidate | 换玻璃质感 |
 | `onTap` | `() -> Unit`（构造参数，`private val`） | `{}` | 点击回调 | 构造时传入，运行期不可替换 |
 
 **回调**：`onTap()` 在 `performClick()` 内触发；按下 90ms 缩放到 0.92 / alpha 0.72，抬起 120ms 回弹；ACTION_CANCEL 只回弹不回调。
@@ -1098,211 +1029,6 @@ val toggle = EgToggle(context).apply {
 
 ---
 
-### 3.6 EgSparkle
-
-**一句话定位**
-四芒星绘制工具。新外观和 `EgStarGlassButton` / `EgDock` 球里的星芒同源（都走 `EgStarGlass.drawStar`）：四段三次贝塞尔（K = 0.275）、暖白中心 → 银灰翼尖的径向渐变、暖白柔光晕、中心亮核。纯 Path + 渐变，不带任何 PNG / 位图；旧版「两段二次曲线 + 线性渐变」的 `path()` 仍保留，老调用方不用改。
-
-**完整构造签名**
-
-```kotlin
-object EgSparkle {
-    fun draw(
-        context: Context,
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        radius: Float,
-        skin: EgSkin,
-        tint: Int? = null
-    )
-
-    @JvmOverloads
-    fun starPath(cx: Float, cy: Float, half: Float, k: Float = EgDimens.STAR_BEZIER_K): Path
-
-    fun path(cx: Float, cy: Float, r: Float, waist: Float = 0.18f): Path
-}
-```
-
-**属性与方法表**
-
-| 方法 | 类型 | 含义 |
-| --- | --- | --- |
-| `draw(context,canvas,cx,cy,radius,skin,tint)` | `(Context,Canvas,Float,Float,Float,EgSkin,Int?) -> Unit` | 画一颗星芒（柔光晕 + 星体 + 亮核，不含球）。`radius` 是外接半径（px）= 翼尖到中心；独占控件时传 `min(width, height) / 2 × EgDimens.STAR_GLYPH_RATIO`（0.615）。`tint` 非空时整颗星走「中心提亮 45% → 本色 → 翼尖压暗 14%」三段渐变（Dock 管理态传 `skin.accent`） |
-| `starPath(cx,cy,half,k)` | `(Float,Float,Float,Float) -> Path` | **新**四芒星路径：四段三次贝塞尔，`k` 默认 `EgDimens.STAR_BEZIER_K`（0.275），`half` = 外接半径。等价于 `EgStarGlass.starPath` |
-| `path(cx,cy,r,waist)` | `(Float,Float,Float,Float) -> Path` | **旧**四尖路径（四段二次曲线），保留只为兼容。`waist` 越小尖越细，默认 0.18，夹在 0.02..0.6 |
-
-**回调**：无。
-
-**最小可运行示例**
-
-```kotlin
-// 独占控件：外接半径 = 控件边长一半 × 0.615
-val radius = minOf(width, height) / 2f * EgDimens.STAR_GLYPH_RATIO
-EgSparkle.draw(context, canvas, cx, cy, radius, skin, tint = null)
-
-// 只要路径
-val p: Path = EgSparkle.starPath(cx, cy, radius)
-```
-
-**注意事项**
-- 日夜配色由 `EgStarGlass` 内部处理：夜间暖白星 + 银灰翼尖；白天翼尖压到冷银灰，并在星下垫一层错位冷灰影，业务不用自己判断 `skin.night`。
-- `radius <= 0` 直接返回，不绘制。
-- 这是「裸星」：柔光晕在浅色底上会偏淡，属预期；要完整的玻璃球观感直接用 `EgStarGlassButton`。
-
-**来源标注**：重写抽象。旧版来自 `Ui.kt` 的 `object Sparkle`（PNG 贴图）；新版照参考前端「星芒玻璃按钮 runtime」的 `starburstPath(K=0.275)` 与星体径向渐变移植。
-
----
-
-### 3.7 EgStarGlass
-
-**一句话定位**
-星芒玻璃球渲染器：「冷灰透明玻璃球 + 暖白中心 → 银灰翼尖的四芒星」的整套代码绘制都在这。`EgStarGlassButton`、`EgDock` 的球、`EgSparkle` 三处共用它，所以三处外观是同一个东西。零位图：全部是径向 / 线性 / 扫描渐变 + `Path`。
-
-**完整构造签名**
-
-```kotlin
-object EgStarGlass {
-    @JvmOverloads
-    fun starCubics(cx: Float, cy: Float, half: Float, k: Float = EgDimens.STAR_BEZIER_K): FloatArray
-
-    @JvmOverloads
-    fun starPath(cx: Float, cy: Float, half: Float, k: Float = EgDimens.STAR_BEZIER_K): Path
-
-    @JvmOverloads
-    fun draw(
-        context: Context,
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        size: Float,
-        skin: EgSkin,
-        orbScale: Float = 1f,
-        glyphScale: Float = 1f,
-        pressAlpha: Float = 0f,
-        glyphTint: Int? = null,
-        dropShadow: Boolean = true
-    )
-
-    @JvmOverloads
-    fun drawStar(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        half: Float,
-        skin: EgSkin,
-        activePress: Boolean = false,
-        tint: Int? = null
-    )
-}
-```
-
-**属性与方法表**
-
-| 成员 | 类型 | 含义 |
-| --- | --- | --- |
-| `starCubics(cx,cy,half,k)` | `(Float,Float,Float,Float) -> FloatArray` | 四芒星四段三次贝塞尔的纯数据：每段 8 个数 `x0,y0,c1x,c1y,c2x,c2y,x1,y1`，共 32 个，顺序「上尖 → 右尖 → 下尖 → 左尖 → 上尖」。控制点沿出发翼尖的轴线收 `k × half`（顶段为 `(cx, cy-c)` 与 `(cx+c, cy)`，`c = half × k`）；`k` 默认 `STAR_BEZIER_K = 0.275`。**纯函数，单测直接覆盖** |
-| `starPath(cx,cy,half,k)` | `-> Path` | 把 `starCubics` 拼成闭合 `Path` |
-| `draw(context,canvas,cx,cy,size,skin,orbScale,glyphScale,pressAlpha,glyphTint,dropShadow)` | `-> Unit` | 画整颗球。顺序：落影 → 剪圆 → 冷灰底 → 四团反光（左上云雾 / 左侧纵向反光带 / 右侧弧面 / 底部雾光）→ 玻璃弧带 / 沉降阴影 / 内缘暗角 / 折射脊 / 两段亮弧 / 两条复线 → 按压暗层 → 外缘渐变描边 + 顶部高光弧 → 星芒。`size` 是控件边长：球半径 `size × 0.477`，星芒外接直径 `size × 0.615`，描边宽 `max(1.1dp, size × 0.010)`。`orbScale` 球整体缩放（按压缩到 0.93）；`glyphScale` 星芒缩放（按压 1.08，可再叠脉冲）；`pressAlpha` 0..0.16 暗层（> 0.02 时星芒光晕按按压态提亮）；`glyphTint` 非空时星芒改走染色渐变；`dropShadow=false` 不画落影（Dock 球贴视图顶边时用） |
-| `drawStar(canvas,cx,cy,half,skin,activePress,tint)` | `-> Unit` | 只画星芒：柔光晕 → 浅色主题的错位冷灰影 → 底晕 → 星体（暖白中心 → 银灰翼尖；染色时提亮 → 本色 → 压暗）→ 中心暖白亮核。`half` 是外接半径；`activePress` 提亮柔光晕与光晕色 |
-
-**回调**：无。
-
-**最小可运行示例**
-
-```kotlin
-// 在一个自定义 View 的 onDraw 里画一颗 96dp 的星芒玻璃球（不需要 EgStarGlassButton 的手势）
-override fun onDraw(canvas: Canvas) {
-    val size = minOf(width, height).toFloat()
-    EgStarGlass.draw(context, canvas, width / 2f, height / 2f, size, skin)
-}
-```
-
-**注意事项**
-- 日夜两套调色板（内部 `NIGHT` / `DAY`）：夜间数值逐条照参考 runtime 的 rgba；白天把玻璃底与描边加深、翼尖压深、星下垫冷灰影 —— 否则暖白星在浅底上会糊成一片。
-- Android 硬件加速不能给 `Path` 做 `shadowBlur`，参考 runtime 里的柔光全部用「同一形状更宽更淡的描边 / 径向光晕」近似；`RadialGradient` 只有正圆，参考里偏心内圈的外径按同圆心等比放大近似。观感一致，实现不是逐指令照抄。
-- 每次 `draw` 约 20 个 Shader，复用 2 个 `Paint`（`fill` / `stroke`，每次使用前重置）。全部绘制都在 UI 线程；demo 读数条的 `draw x.xx ms` 就是 `EgStarGlassButton.lastDrawNanos` 的滚动平均。
-- 球体缩放是 `canvas.scale(orbScale)` 绕球心缩，**星与描边一起缩**；`glyphScale` 只改星芒外接半径。
-
-**来源标注**：重写抽象。照参考前端「星芒玻璃按钮 runtime」的 `StarGlassButton.draw()` 逐层翻译（玻璃 9 层 + 星芒 5 层），日夜两套色值由 framework 重新配色。
-
----
-
-### 3.8 EgStarGlassButton
-
-**一句话定位**
-可点击的星芒玻璃球按钮：默认边长 144dp，按下球缩 0.93 / 星涨 1.08 / 暗层 16% / 弹簧回弹，抬起点一下脉冲，禁用 45% 透明度。触摸、键盘（Space / Enter / DPAD_CENTER）、`setOnClickListener` / 无障碍全部走标准 `View` 通道。
-
-**完整构造签名**
-
-```kotlin
-class EgStarGlassButton @JvmOverloads constructor(
-    context: Context,
-    skin: EgSkin = EgSkin.of(false)
-) : View(context) {
-
-    var skin: EgSkin
-    var diameterDp: Float = EgDimens.STAR_BUTTON_DP      // 144f
-    var glyphTint: Int? = null
-    var forcedPressed: Boolean? = null
-    var onPressChanged: ((Boolean) -> Unit)? = null
-
-    val orbScaleNow: Float
-    val glyphScaleNow: Float
-    val dimNow: Float
-    var lastDrawNanos: Long
-        private set
-
-    // 继承自 View：isEnabled / setOnClickListener / performClick / contentDescription
-}
-```
-
-**属性与方法表**
-
-| 成员 | 类型 | 默认值 | 含义 | 改了会怎样 |
-| --- | --- | --- | --- | --- |
-| `skin` | `EgSkin` | 构造传入（默认浅色） | 皮肤（决定日夜调色板） | 只重绘，不重置弹簧 |
-| `diameterDp` | `Float` | `EgDimens.STAR_BUTTON_DP`（144） | 按钮边长（dp） | `requestLayout` + 重绘；父容器给 EXACTLY 时以父为准 |
-| `glyphTint` | `Int?` | `null` | 星芒染色；null = 暖白 → 银灰；非空 = 该色三段渐变 | 重绘 |
-| `forcedPressed` | `Boolean?` | `null` | 静态按压预览：null 正常交互；true 永远画按压态（0.93 / 1.08 / 0.16）；false 永远画默认态。不接手势、不起帧循环 | 切静态对照 |
-| `onPressChanged` | `((Boolean) -> Unit)?` | `null` | 按压态变化（按下 true / 抬起或滑出 false）。**点击用 `setOnClickListener`** | — |
-| `orbScaleNow` / `glyphScaleNow` / `dimNow` | `Float`（get） | — | 当前弹簧值，给读数 / 调试用 | 只读 |
-| `lastDrawNanos` | `Long`（get） | — | 最近一次 `onDraw` 耗时（ns） | 只读 |
-| `isEnabled` | `Boolean` | `true` | 禁用：外观锁死静止态、整体 45% 透明度、不响应触摸与键盘 | 禁用时立刻 `reset()` 弹簧并停帧循环 |
-
-**回调**：`onPressChanged(Boolean)` 报告按压态；点击走 `setOnClickListener`（`ACTION_UP` 且手指仍在按钮内 → `press.firePulse()` → `performClick()`）。手指滑出按钮（含 touchSlop 容差）撤销按压态，滑回来恢复，抬起不触点击；`ACTION_CANCEL` / 失焦同样撤销。
-
-**最小可运行示例**
-
-```kotlin
-val star = EgStarGlassButton(context, skin).apply {
-    diameterDp = EgDimens.STAR_BUTTON_DP
-    setOnClickListener { openSomething() }
-    onPressChanged = { pressed -> hint.text = if (pressed) "按压中" else "按住预览" }
-}
-parent.addView(star)
-
-// 静态对照（不接手势）
-val pressedPreview = EgStarGlassButton(context, skin).apply {
-    diameterDp = 64f
-    forcedPressed = true
-}
-val disabledPreview = EgStarGlassButton(context, skin).apply {
-    diameterDp = 64f
-    isEnabled = false
-}
-```
-
-**注意事项**
-- 帧循环用 `Choreographer.postFrameCallback`：一次只排一帧，`EgStarPressState.tick` 返回 false 就停；`onDetachedFromWindow` 会移除回调，`onAttachedToWindow` 若弹簧未静止会续上。
-- `setEnabled(false)` 会把弹簧 `snap` 回 1、暗层清零、停帧并重绘；不要绕过 `isEnabled` 自己改 `alpha`。
-- 键盘：获得焦点后 Space / Enter / DPAD_CENTER 按下即进入按压态，抬起触发 `performClick()`；`forcedPressed != null` 的静态预览不参与键盘与触摸。
-- 尺寸不要用 `setScaleX/Y` 做"小号按钮"：会连 `lastDrawNanos` 的测量范围一起缩；改 `diameterDp` 或直接给 LayoutParams。
-- 一个页面放很多颗时，静止状态不重绘（只在 invalidate 时 draw），只有按压中的那一颗跑帧循环。
-
-**来源标注**：重写抽象。照参考前端「星芒玻璃按钮 runtime」的 `StarGlassButton`（pointer / keydown / spring tick / forcedPressed / disabled 逻辑）移植到 Android `View`，用 `EgSpring` + `EgStarPressState` 复刻两根弹簧与暗层。
-
----
 
 ### 3.9 小工具函数
 
@@ -1749,7 +1475,7 @@ val swipe = EgSwipeRow(context).apply {
 ### 5.1 EgDock
 
 **一句话定位**
-底部悬浮导航：一条三格玻璃胶囊 + 右侧一颗星芒球。点格子切页；按住横向拖镜片跟手鼓起，松手吸附最近一格；点球触发主卡；长按球 520ms 胶囊被吸进球里，再吐出管理条；球可隐藏，胶囊随之右移居中。
+底部悬浮导航：一条三格玻璃胶囊。点格子切页；按住横向拖镜片跟手鼓起，松手吸附最近一格；外部可切管理条（胶囊收起再吐出动作项）。
 
 **完整构造签名**
 
@@ -1761,22 +1487,17 @@ class EgDock(context: Context) : View(context) {
     var manageLabels: List<String> = listOf("全选", "取消选择", "删除")
     var index: Int = 0
     var manage: Boolean = false
-    var ballHidden: Boolean = false
     var backdrop: Bitmap? = null
 
     var onSelect: ((Int) -> Unit)? = null
-    var onBallTap: (() -> Unit)? = null
     var onManageToggle: ((Boolean) -> Unit)? = null
     var onManageAction: ((Int) -> Unit)? = null
 
-    @JvmOverloads
-    fun moveBarTo(centered: Boolean, duration: Long = 380L)
     @JvmOverloads
     fun revealBar(duration: Long = EgDurations.DOCK_SUCK_OUT_MS)
     fun resetBar()
     @JvmOverloads
     fun setManageAnimated(on: Boolean, notify: Boolean = true)
-    fun ballCenterOnScreen(): PointF
 }
 ```
 
@@ -1786,22 +1507,18 @@ class EgDock(context: Context) : View(context) {
 | --- | --- | --- | --- | --- |
 | `skin` | `EgSkin` | `EgSkin.of(true)` | 皮肤；赋值清透镜缓存并 invalidate | 换肤 |
 | `labels` | `List<String>` | `["规则","标记","设置"]` | 普通导航格子文字 | 换导航项 |
-| `manageLabels` | `List<String>` | `["全选","取消选择","删除"]` | 长按球后管理条格子文字 | 换管理动作 |
+| `manageLabels` | `List<String>` | `["全选","取消选择","删除"]` | 管理条格子文字 | 换管理动作 |
 | `index` | `Int` | `0` | 当前选中格；赋值带 260ms 镜片滑动 | 切选中格 |
 | `manage` | `Boolean` | `false` | 是否处于管理条状态；true 时不画跟手镜片 | 切管理态 |
-| `ballHidden` | `Boolean` | `false` | 隐藏星芒球（打开卡片时）；胶囊右移居中，球 220ms 淡出 | 藏球 / 露球 |
 | `backdrop` | `Bitmap?` | `null` | 整屏模糊快照；Dock 自己裁块，**不要传已经裁好的** | 换背景 |
 | `onSelect` | `((Int) -> Unit)?` | `null` | 普通态点格 / 松手吸附后回调格号 | — |
-| `onBallTap` | `(() -> Unit)?` | `null` | 短按星芒球回调 | — |
 | `onManageToggle` | `((Boolean) -> Unit)?` | `null` | 管理态切换回调，**传当前真实状态**；调用方只同步，不要自己取反（动画回调会把状态翻回去） | — |
 | `onManageAction` | `((Int) -> Unit)?` | `null` | 管理条某一格被点，回调格号 | — |
-| `moveBarTo(centered, duration)` | `(Boolean,Long) -> Unit` | `380L` | 只移动胶囊不动球；点开卡片、球隐藏时胶囊滑到正中 | 居中 / 归位 |
-| `revealBar(duration)` | `(Long) -> Unit` | `620ms` | 从球里把胶囊吐出来；管理条靠这个换内容 | 吐出胶囊 |
+| `revealBar(duration)` | `(Long) -> Unit` | `620ms` | 把胶囊内容吐出来；管理条靠这个换内容 | 吐出胶囊 |
 | `resetBar()` | `() -> Unit` | — | 卡片被中途关掉时，把吃到一半的胶囊放回来（260ms） | 反悔放回 |
-| `setManageAnimated(on, notify)` | `(Boolean,Boolean) -> Unit` | `notify=true` | 吞进去 → 换内容 → 吐出来；球始终原大小；`notify=false` 不发 `onManageToggle` | 切管理条 |
-| `ballCenterOnScreen()` | `() -> PointF` | — | 星芒球的屏幕坐标中心，用来让卡片“从球里长出来” | 取锚点 |
+| `setManageAnimated(on, notify)` | `(Boolean,Boolean) -> Unit` | `notify=true` | 收起 → 换内容 → 吐出；`notify=false` 不发 `onManageToggle` | 切管理条 |
 
-**回调**：`onSelect(i)` / `onManageAction(i)` 回调格号；`onBallTap()` 无参；`onManageToggle(on)` 回调真实管理态。吸入中途松手会反悔，胶囊放回，不触发最终态回调。
+**回调**：`onSelect(i)` / `onManageAction(i)` 回调格号；`onManageToggle(on)` 回调真实管理态。吸入中途松手会反悔，胶囊放回，不触发最终态回调。
 
 **最小可运行示例**
 
@@ -1810,7 +1527,6 @@ val dock = EgDock(context).apply {
     skin = EgTheme.skin(context)
     labels = listOf("规则", "标记", "设置")
     onSelect = { i -> showPage(i) }
-    onBallTap = { openTopCard() }
 }
 ```
 
@@ -1818,12 +1534,9 @@ val dock = EgDock(context).apply {
 - 命中测试必须横向在胶囊内、纵向在条高内；点两侧空白或底部留白返回 -1，不该切页（几何见 `EgDockGeometry`）。
 - 拖动 / 吸入过程中主动退回渐变绘制，避免每帧重编着色器；静止时才用 AGSL 透镜（**只用于胶囊条**）。
 - 管理栏是三个动作按钮，不出现跟手滑动的选择框。
-- 长按判定 520ms，比普通长按宽松；`suck` 进行中不接第二次手势。
-- **星芒球外观与 `EgStarGlassButton` 同源**：`drawBall` 直接调 `EgStarGlass.draw(..., size = DOCK_BALL_DP, dropShadow = false)`（冷灰透明玻璃球 + 暖白 → 银灰四芒星），不再给球单独裁 AGSL 背景透镜。
-- **星芒球按压**与按钮共用 `EgStarPressState`：按住球 → 球 0.93 / 星 1.08 / 暗层 16%（弹簧，松手回弹）；点球成立 → `firePulse()` 星芒弹一下再回调 `onBallTap`；滑出球 / 长按进管理态 / 取消 → 松开按压不回弹脉冲。帧循环同样走 `Choreographer`，`onDetachedFromWindow` 移除回调。
-- **管理态 tint 不变**：`manage = true` 时星芒 `glyphTint = skin.accent`（中心提亮 → 强调色 → 压暗）；胶囊镜片的强调 / 选中逻辑也原样保留。
+- `suck` 进行中不接第二次手势。
 
-**来源标注**：抽取自 AppReplacer 的 `DockView.kt`；星芒球绘制已替换为 `EgStarGlass`（与 `EgStarGlassButton` 同一套），按压弹簧与 `EgStarGlassButton` 共用 `EgStarPressState`。
+**来源标注**：抽取自 AppReplacer 的 `DockView.kt`；导航胶囊与镜片沿用原结构，原先右侧悬浮按钮的绘制部分已移除。
 
 ---
 
@@ -1838,21 +1551,15 @@ Dock 的纯几何计算：胶囊多宽、每格多宽、手指落在哪格、镜
 class EgDockGeometry(
     val stageWidth: Float,
     val sideMargin: Float = 22f,
-    val ballDiameter: Float = 62f,
-    val gap: Float = 12f,
-    val itemCount: Int = 3,
-    val centered: Boolean = false
+    val itemCount: Int = 3
 ) {
     val barWidth: Float
-    val centerShiftPx: Float
     val barLeft: Float
     val barRight: Float
     val itemWidth: Float
-    val ballLeft: Float
 
     fun cellAt(x: Float, y: Float, barHeight: Float): Int
     fun lensFractionAt(x: Float): Float
-    fun hitBall(x: Float, y: Float, ballHeight: Float, slop: Float = 4f): Boolean
 }
 ```
 
@@ -1860,14 +1567,11 @@ class EgDockGeometry(
 
 | 成员 | 类型 | 含义 |
 | --- | --- | --- |
-| `barWidth` | `Float`（get） | 胶囊宽度：总宽减两侧边距、球、间隙，下限 0 |
-| `centerShiftPx` | `Float`（get） | 居中位移量；`centered=false` 时为 0 |
-| `barLeft` / `barRight` | `Float`（get） | 胶囊左 / 右边界（随居中位移走） |
+| `barWidth` | `Float`（get） | 胶囊宽度：总宽减两侧边距，下限 0 |
+| `barLeft` / `barRight` | `Float`（get） | 胶囊左 / 右边界 |
 | `itemWidth` | `Float`（get） | 每格宽度；`itemCount<=0` 为 0 |
-| `ballLeft` | `Float`（get） | 球的左边界 |
 | `cellAt(x,y,barHeight)` | `(Float,Float,Float) -> Int` | 命中测试：纵向超条高、横向出胶囊返回 -1；否则走 `EgMath.cellAt`（floor） |
 | `lensFractionAt(x)` | `(Float) -> Float` | 手指坐标 → 镜片位置 0..itemCount-1 |
-| `hitBall(x,y,ballHeight,slop)` | `(Float,Float,Float,Float) -> Boolean` | 手指是否落在星芒球上，`slop` 给一点容错（默认 4px） |
 
 **回调**：无。
 
@@ -1880,7 +1584,6 @@ val cell = g.cellAt(e.x, e.y, barH)          // -1 表示不该切页
 
 **注意事项**
 - 格子中心在边界坐标的 `i+0.5`，按下取格必须 floor 不能 round。
-- 胶囊右移居中后，命中判定必须跟着位移走，否则点的位置和看到的格子错开。
 - 胶囊两侧空白、底部留白都不该被 `coerceIn` 归到首格 / 末格。
 
 **来源标注**：重写抽象（原私有几何在 `DockView.kt` 第 191–235 行）。
@@ -1890,7 +1593,7 @@ val cell = g.cellAt(e.x, e.y, barH)          // -1 表示不该切页
 ### 5.3 EgMorphView
 
 **一句话定位**
-球 → 卡片 / 卡片 → 球的全屏过场层。单独铺一层是因为画在 Dock 里会被底栏 86dp 高度裁掉，看起来像“先消失、再蹦出一张卡”；这一层铺最上面，才能真正从球本身膨胀出来。
+矩形 → 卡片 / 卡片 → 矩形的全屏过场层。单独铺一层是因为画在 Dock 里会被底栏 86dp 高度裁掉，看起来像“先消失、再蹦出一张卡”；这一层铺最上面，才能真正从起点矩形膨胀出来。
 
 **完整构造签名**
 
@@ -1917,7 +1620,7 @@ class EgMorphView(context: Context) : View(context) {
 | 成员 | 类型 | 默认值 | 含义 | 改了会怎样 |
 | --- | --- | --- | --- | --- |
 | `skin` | `EgSkin` | `EgSkin.of(true)` | 皮肤；赋值 invalidate | 换过场配色 |
-| `expand(fromRect,toRect,fromRadiusPx,toRadiusPx,backdropBitmap,onDone)` | 见签名 | — | 开始一次过场；`fromRect` 起点矩形（一般球外接方框，屏幕坐标），`toRect` 终点矩形（卡片最终位置） | 播 460ms 过场 |
+| `expand(fromRect,toRect,fromRadiusPx,toRadiusPx,backdropBitmap,onDone)` | 见签名 | — | 开始一次过场；`fromRect` 起点矩形（屏幕坐标），`toRect` 终点矩形（卡片最终位置） | 播 460ms 过场 |
 | `cancel()` | `() -> Unit` | — | 打断当前过场，**不回调 onDone**；调用方可安全连着开下一张 | 中止 |
 
 **回调**：`onDone()` 只在动画完整播完后回调；被 `cancel()` 打断不回调。
@@ -1925,7 +1628,7 @@ class EgMorphView(context: Context) : View(context) {
 **最小可运行示例**
 
 ```kotlin
-morph.expand(ballRect, cardRect, ballR, cardR, backdrop) {
+morph.expand(fromRect, cardRect, fromR, cardR, backdrop) {
     card.visibility = VISIBLE
 }
 // 切页 / 关闭时：
@@ -1934,7 +1637,7 @@ morph.cancel()
 
 **注意事项**
 - 只在 `0 < progress < 1` 时绘制，结束即 GONE，不吃触摸、不参与合成（`isClickable=false`，无障碍标记 NO）。
-- 影子在后段才出现（t > 0.25），前段像个圆球。
+- 影子在后段才出现（t > 0.25），前段接近圆形。
 - 框架牌堆默认走真实卡片的属性动画；这一层留给自定义过场用。
 
 **来源标注**：抽取自 AppReplacer 的 `MorphView.kt`。
@@ -1946,7 +1649,7 @@ morph.cancel()
 ### 6.1 EgCardDeck
 
 **一句话定位**
-牌堆：全屏容器，铺在页面之上、Dock 之下。往里 `push` 卡片：第一张从星芒球位置长出来；之后的卡从后层升上来；前卡可横着拖走（左 = 下一张，右 = 翻回上一张），松手按速度 + 位移吸附；点空白把整副牌收回球里，再点球 `restore()`。
+牌堆：全屏容器，铺在页面之上、Dock 之下。往里 `push` 卡片：第一张从舞台中心长出来；之后的卡从后层升上来；前卡可横着拖走（左 = 下一张，右 = 翻回上一张），松手按速度 + 位移吸附；点空白把整副牌收起，卡片留着可 `restore()`。
 
 **完整构造签名**
 
@@ -1955,7 +1658,6 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
 
     var skin: EgSkin = EgSkin.of(true)
     var backdrop: Bitmap? = null
-    var anchorProvider: (() -> PointF?)? = null
     var onEmpty: (() -> Unit)? = null
     var onCountChanged: ((Int) -> Unit)? = null
     var maxCardWidthDp: Float = 420f
@@ -1977,7 +1679,6 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
     fun restore()
     fun lockDeckWhileTouching(vararg targets: View)
     fun restack(animate: Boolean)
-    fun anchorRect(radiusPx: Float): RectF
     fun topCardRect(): RectF?
 }
 ```
@@ -1988,26 +1689,24 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
 | --- | --- | --- | --- | --- |
 | `skin` | `EgSkin` | `EgSkin.of(true)` | 皮肤；赋值同步舞台压暗色与各卡皮肤 | 换肤 |
 | `backdrop` | `Bitmap?` | `null` | 当前页面整页模糊快照；设置后 `push` 时给每张卡裁块 | 换背景 |
-| `anchorProvider` | `(() -> PointF?)?` | `null` | 卡片从哪儿长出来 / 收回到哪儿；一般返回 `dock.ballCenterOnScreen()` | 改成长锚点 |
-| `onEmpty` | `(() -> Unit)?` | `null` | 牌堆被关闭干净时回调（球该重新露出来） | — |
+| `onEmpty` | `(() -> Unit)?` | `null` | 牌堆被关闭干净时回调 | — |
 | `onCountChanged` | `((Int) -> Unit)?` | `null` | 卡片数量变化，回调新数量 | — |
 | `maxCardWidthDp` | `Float` | `420f` | 卡片最大宽度（dp） | 限宽 |
 | `cardHeightReserveDp` | `Float` | `190f` | 留给上下的余量（dp） | 改高度推算 |
 | `cardAspect` | `Float` | `1285f/1660f` | 卡片宽高比；所有卡同尺寸，牌堆才不会一张高一张矮 | 改卡形 |
 | `swipeLocked` | `Boolean` | `false` | 横向滚动控件按下时临时锁住牌堆，避免拖类型条把整张卡拖走 | 锁 / 解 |
 | `cards` | `List<View>`（get） | — | 当前牌堆里的卡（从底到顶） | 只读 |
-| `isShowing` | `Boolean`（get） | — | 牌堆可见（未收进球里） | 只读 |
-| `isCollapsed` | `Boolean`（get） | — | 牌堆已收进球里 | 只读 |
+| `isShowing` | `Boolean`（get） | — | 牌堆可见（未收起） | 只读 |
+| `isCollapsed` | `Boolean`（get） | — | 牌堆已收起 | 只读 |
 | `cardSize()` | `() -> Pair<Int,Int>` | — | 卡片尺寸：`width = min(89vw, maxCardWidth, (可用高度-reserve) * aspect)`，高度按 `cardAspect` 反推 | — |
 | `refreshBackdrops(full)` | `(Bitmap?) -> Unit` | `backdrop` | 换页后把舞台背景与所有卡玻璃底刷新到新页面，否则卡里透出上一页内容 | 换背景 |
 | `push(body, footer, scrollBody)` | `(View,View?,Boolean) -> EgGlassPanel` | `footer=null, scrollBody=true` | 推一张卡；`body` 正文（内部自己包 ScrollView），`footer` 底部悬浮按钮条，`scrollBody=false` 让头部固定、只有列表滚；返回刚推进的玻璃卡 | 入牌堆 |
 | `closeTop()` | `() -> Unit` | — | 关闭最上面一张；只剩一张时走 `closeAll()` | 顶卡出堆 |
-| `closeAll()` | `() -> Unit` | — | 整副牌关掉（真销毁，不是收进球）；清舞台并回调 `onEmpty` | 清空 |
-| `collapseAll()` | `() -> Unit` | — | 点空白：所有卡缩回星芒球，球重新露出；卡片留着，可 `restore()` | 收起 |
-| `restore()` | `() -> Unit` | — | 从球里把牌堆展开，卡片原样回来 | 展开 |
+| `closeAll()` | `() -> Unit` | — | 整副牌关掉（真销毁）；清舞台并回调 `onEmpty` | 清空 |
+| `collapseAll()` | `() -> Unit` | — | 点空白：所有卡缩回中心；卡片留着，可 `restore()` | 收起 |
+| `restore()` | `() -> Unit` | — | 把牌堆展开，卡片原样回来 | 展开 |
 | `lockDeckWhileTouching(vararg targets)` | `(Array<out View>) -> Unit` | — | 让某个横向滚动控件按下时锁牌堆；返回 false，控件本身滚动 / 点击照常 | 绑锁 |
 | `restack(animate)` | `(Boolean) -> Unit` | — | 重排：统一卡片尺寸，再按槽位重新落位 | 齐尺寸 / 复位 |
-| `anchorRect(radiusPx)` | `(Float) -> RectF` | — | 把球外接方框转成 `EgMorphView.expand` 需要的起点矩形 | 供过场用 |
 | `topCardRect()` | `() -> RectF?` | — | 顶卡的屏幕矩形；自定义过场用；空堆返回 null | 供过场用 |
 
 **回调**：`onEmpty()` 无参；`onCountChanged(count)` 回调当前卡数。手势侧：左滑超过 0.24 位移（或甩速 > 900dp/s）翻下一张；右滑只在真有“上一张”可回时接管；松手不足阈值回位。
@@ -2016,8 +1715,7 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
 
 ```kotlin
 val deck = EgCardDeck(context).apply {
-    anchorProvider = { dock.ballCenterOnScreen() }
-    onEmpty = { dock.ballHidden = false }
+    onEmpty = { dock.resetBar() }
 }
 val card = deck.push(body, footer = floatingBar)
 deck.lockDeckWhileTouching(typeStrip)
@@ -2028,7 +1726,7 @@ deck.lockDeckWhileTouching(typeStrip)
 - 性能红线 2：拖动帧里不 cancel 卡片属性动画、不重建 Paint / Shader。
 - 性能红线 3：玻璃背景一页只拍一次，所有卡共用；每张卡只裁自己那一块。
 - 右滑只能翻回“刚刚被划走的卡”；框架内部只维护一级返回栈，多层导航栈需自行扩展（见 MIGRATION.md 第 4 节）。
-- `push` 每次会清空返回栈；连续推入多张时第二张起从后层升起，不再从球长一遍。
+- `push` 每次会清空返回栈；连续推入多张时第二张起从后层升起，不再从中心长一遍。
 - 舞台是一层压暗、模糊过的背景，避免卡片后面透出列表文字把牌堆边缘弄脏。
 
 **来源标注**：重写抽象（原逻辑在 `HomeActivity.kt`：`ensureDeckStage()` 第 3985–4009 行、`pushCard()` 第 4011–4139 行、`DeckGesture` 第 4213–4336 行、`attachDeckLock()` 第 4349–4357 行、`renderDeck()` 第 4455–4543 行、`restackCards()` 第 4545–4567 行、`commitDeck()` 第 4569–4597 行、`settleDeck()` 第 4599–4657 行、`collapseAll()` 第 4660–4703 行、`restoreCards()` 第 4706–4735 行、`closeTop()` 第 4737 行起、`closeAll()` 第 4776 行起、`smartCardSize()` 第 3961–3978 行）。
@@ -2038,7 +1736,7 @@ deck.lockDeckWhileTouching(typeStrip)
 ### 6.2 EgCardHeader
 
 **一句话定位**
-卡片抬头：状态点 + 标题（可带副标题）+ 右上角关闭键。标题区右侧固定留 40dp 给关闭键，否则长标题会顶到那颗球。
+卡片抬头：状态点 + 标题（可带副标题）+ 右上角关闭键。标题区右侧固定留 40dp 给关闭键，否则长标题会顶到关闭键上。
 
 **完整构造签名**
 
@@ -2279,7 +1977,7 @@ page.addSection("快捷方式")
 ### 7.2 EgShell
 
 **一句话定位**
-整套骨架：页面 + 牌堆 + Dock 的一次性装配。层次自下而上：`content`（页面）→ `deck`（牌堆 / 舞台）→ `dock`（胶囊 + 星芒球）→ `morph`（过场层）。它负责三件容易写错的事：页只拍一次背景；切页不出现空白帧；球的隐现。
+整套骨架：页面 + 牌堆 + Dock 的一次性装配。层次自下而上：`content`（页面）→ `deck`（牌堆 / 舞台）→ `dock`（胶囊）→ `morph`（过场层）。它负责三件容易写错的事：页只拍一次背景；切页不出现空白帧；牌堆隐现。
 
 **完整构造签名**
 
@@ -2295,7 +1993,6 @@ class EgShell @JvmOverloads constructor(
     val dock: EgDock
     val morph: EgMorphView
 
-    var onBallTap: (() -> Unit)? = null
     var onPageChanged: ((Int) -> Unit)? = null
     var onDeckCountChanged: ((Int) -> Unit)? = null
     var topInsetPx: Int = 0
@@ -2324,8 +2021,7 @@ class EgShell @JvmOverloads constructor(
 | `content` | `FrameLayout` | 内部创建 | 页面容器；切页动画只在这里发生 | — |
 | `deck` | `EgCardDeck` | 内部创建 | 牌堆 | — |
 | `dock` | `EgDock` | 内部创建 | 底部导航 | — |
-| `morph` | `EgMorphView` | 内部创建 | 可选的球 → 卡过场层；牌堆自己已会做“从球长出来”的属性动画，这层留给自定义过场 | — |
-| `onBallTap` | `(() -> Unit)?` | `null` | 点星芒球、且牌堆为空时回调——在这里 push 本页主卡 | — |
+| `morph` | `EgMorphView` | 内部创建 | 可选的矩形 → 卡过场层；牌堆自己已会做“从中心长出来”的属性动画，这层留给自定义过场 | — |
 | `onPageChanged` | `((Int) -> Unit)?` | `null` | 切页完成回调 | — |
 | `onDeckCountChanged` | `((Int) -> Unit)?` | `null` | 牌堆张数变化的**对外**通道（做角标、联动文案用） | — |
 | `topInsetPx` | `Int` | `0` | 状态栏高度，页面抬头据此下移 | 全局下移 |
@@ -2335,15 +2031,15 @@ class EgShell @JvmOverloads constructor(
 | `showPage(i, animate)` | `(Int,Boolean) -> Unit` | `animate=true` | 切页；`animate=false` 用于首次进入或同页刷新 | 切页 |
 | `refreshCurrentPage(recreateOnSamePage)` | `(Boolean) -> Unit` | `false` | 页面内容变了（开关、主题、数据刷新）但仍是同一页：直接刷新文字与背景；`true` 时整页重建 | 刷新 |
 | `refreshBackdrops()` | `() -> Unit` | — | 立刻重拍一次背景（窗口尺寸变化后调） | 重拍背景 |
-| `openCard(body, footer, scrollBody)` | `(View,View?,Boolean) -> EgGlassPanel` | `footer=null, scrollBody=true` | 打开一张卡：推进牌堆，同时把星芒球藏起来、胶囊居中；返回玻璃卡 | 开卡 |
+| `openCard(body, footer, scrollBody)` | `(View,View?,Boolean) -> EgGlassPanel` | `footer=null, scrollBody=true` | 打开一张卡：推进牌堆；返回玻璃卡 | 开卡 |
 | `collapseDeck()` | `() -> Unit` | — | 收起整副牌（卡片留着，可以再展开） | 收起 |
-| `expandDeck()` | `() -> Unit` | — | 从球里重新展开牌堆 | 展开 |
+| `expandDeck()` | `() -> Unit` | — | 重新展开牌堆 | 展开 |
 | `captureBackdrop()` | `() -> Bitmap?` | — | 当前页面快照，给外部做自定义过场用 | 取快照 |
 | `dispose()` | `() -> Unit` | — | 页面 / 浮层销毁前调，清掉排队的一次性任务、取消过场 | 释放 |
 
-**回调**：`onBallTap()` 无参（牌堆空时）；`onPageChanged(i)` 回调页序号；`onDeckCountChanged(count)` 回调牌数。Dock 选中、牌堆空、数量变化在内部已接线：`deck.onEmpty` 露球复位，`deck.onCountChanged` 在归零时露球并顺带转发给 `onDeckCountChanged`，`dock.onSelect` 接 `showPage`。
+**回调**：`onPageChanged(i)` 回调页序号；`onDeckCountChanged(count)` 回调牌数。Dock 选中、牌堆空、数量变化在内部已接线：`deck.onEmpty` 复位 Dock，`deck.onCountChanged` 顺带转发给 `onDeckCountChanged`，`dock.onSelect` 接 `showPage`。
 
-> `EgShell` 内部占用了 `deck.onCountChanged`（球的显隐靠它）。**不要直接覆盖 `shell.deck.onCountChanged`**，否则球不会再消失；要拿牌数请用 `shell.onDeckCountChanged`。
+> `EgShell` 内部占用了 `deck.onCountChanged`。**不要直接覆盖 `shell.deck.onCountChanged`**；要拿牌数请用 `shell.onDeckCountChanged`。
 
 **最小可运行示例**
 
@@ -2351,17 +2047,16 @@ class EgShell @JvmOverloads constructor(
 val shell = EgShell(context)
 shell.setPages(listOf(rulesPage, marksPage, settingsPage))
 shell.dock.labels = listOf("规则", "标记", "设置")
-shell.onBallTap = { shell.openCard(editorBody, footer = bar) }
+shell.openCard(editorBody, footer = bar)
 setContentView(shell)
 ```
 
 **注意事项**
 - 切页后 280ms 拍一张页面快照，同时喂给 Dock 和所有玻璃卡，一屏十块玻璃也只有一次模糊成本。
 - 切页动画：新页从侧边压进来、旧页只位移退出，不参与 alpha 动画，避免整页离屏图层掉帧。
-- 球在卡片 `CARD_EXPAND_MS` 之后才淡出完，卡片就是从那个点长出来的；牌堆收起后球再出现。
 - 业务页面销毁时务必调 `dispose()`，清 `EgAfterLayout` 排队任务。
 
-**来源标注**：重写抽象（原逻辑在 `HomeActivity.kt`：`go()` 第 287–313 行、`renderPageUnsafe()` 第 337–397 行、`ballTapped()` 第 5658–5676 行、`ensurePageCard()` 第 5682–5702 行；舞台与牌堆细节见 `EgCardDeck` 来源标注）。
+**来源标注**：重写抽象（原逻辑在 `HomeActivity.kt`：`go()` 第 287–313 行、`renderPageUnsafe()` 第 337–397 行、`ensurePageCard()` 第 5682–5702 行；舞台与牌堆细节见 `EgCardDeck` 来源标注）。
 
 ---
 
@@ -2448,10 +2143,10 @@ val settingsPage = EgPage(context, skin, "设置", "")
 shell.setPages(listOf(rulesPage, marksPage, settingsPage))
 shell.dock.labels = listOf("规则", "标记", "设置")
 shell.onPageChanged = { i -> /* 刷新本页主卡 */ }
-shell.onBallTap = { shell.openCard(buildEditorBody(), footer = buildBar()) }
+shell.openCard(buildEditorBody(), footer = buildBar())
 
 shell.topInsetPx = statusBarHeight()
 setContentView(shell)
 ```
 
-要点：页面在 `setPages` 前组装好；Dock 标签、球点击、牌堆空回调由 `EgShell` 内部接线；换肤只需 `shell.skin = newSkin`；销毁前调 `shell.dispose()`。
+要点：页面在 `setPages` 前组装好；Dock 标签、牌堆空回调由 `EgShell` 内部接线；换肤只需 `shell.skin = newSkin`；销毁前调 `shell.dispose()`。

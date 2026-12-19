@@ -10,33 +10,24 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PointF
 import android.graphics.RadialGradient
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
-import android.view.Choreographer
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import kotlin.math.abs
-import kotlin.math.floor
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * 底部悬浮导航：一条三格玻璃胶囊 + 右侧一颗星芒球。
+ * 底部悬浮导航：一条三格玻璃胶囊。
  *
- * 交互（与来源 App 的 3.0 版本完全一致）：
+ * 交互（与来源 App 的 3.0 版本一致）：
  * - 点格子 → 切页；按住横向拖 → 镜片跟手鼓起，松手吸附到最近一格；
- * - 点星芒球 → [onBallTap]；
- * - 长按球 520ms → 胶囊被"吸"进球里，再从球里吐出管理条（[manageLabels]），
- *   管理条只响应点格，不跟手、不画选中镜片；
- * - 球可以隐藏（[ballHidden]），胶囊随之右移居中——打开卡片时用。
+ * - 管理条（[manageLabels]）只响应点格，不跟手、不画选中镜片。
  *
- * 玻璃：胶囊和球各自从 [backdrop]（整屏模糊快照）里裁自己那一块做 AGSL 透镜；
+ * 玻璃：胶囊从 [backdrop]（整屏模糊快照）里裁自己那一块做 AGSL 透镜；
  * 拖动 / 吸入过程中主动退回渐变，避免每帧重编着色器。
  *
  * ```kotlin
@@ -44,7 +35,6 @@ import kotlin.math.roundToInt
  *     skin = EgTheme.skin(context)
  *     labels = listOf("规则", "标记", "设置")
  *     onSelect = { i -> showPage(i) }
- *     onBallTap = { openTopCard() }
  * }
  * frameLayout.addView(dock, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
  * ```
@@ -52,8 +42,6 @@ import kotlin.math.roundToInt
 class EgDock(context: Context) : View(context) {
 
     private val barH = context.egDp(EgDimens.DOCK_BAR_HEIGHT_DP)
-    private val ballD = context.egDp(EgDimens.DOCK_BALL_DP)
-    private val gap = context.egDp(EgDimens.DOCK_GAP_DP)
     private val side = context.egDp(EgDimens.DOCK_SIDE_DP)
     private val bottom = context.egDp(EgDimens.DOCK_BOTTOM_DP)
 
@@ -71,7 +59,7 @@ class EgDock(context: Context) : View(context) {
             invalidate()
         }
 
-    /** 长按球后管理条的格子文字（通常是"全选 / 取消选择 / 删除"这类动作）。 */
+    /** 管理条的格子文字（通常是"全选 / 取消选择 / 删除"这类动作）。 */
     var manageLabels: List<String> = listOf("全选", "取消选择", "删除")
         set(v) {
             field = v
@@ -92,22 +80,6 @@ class EgDock(context: Context) : View(context) {
             invalidate()
         }
 
-    /** 隐藏星芒球（打开卡片时），胶囊会右移居中。 */
-    var ballHidden: Boolean = false
-        set(v) {
-            field = v
-            moveBarTo(v)
-            ballAlphaAnimator?.cancel()
-            ballAlphaAnimator = ValueAnimator.ofFloat(ballAlpha, if (v) 0f else 1f).apply {
-                duration = EgDurations.DOCK_BALL_FADE_MS
-                addUpdateListener {
-                    ballAlpha = it.animatedValue as Float
-                    invalidate()
-                }
-                start()
-            }
-        }
-
     /** 整屏模糊快照。Dock 自己裁块，不要传"已经裁好的"。 */
     var backdrop: Bitmap? = null
         set(v) {
@@ -117,8 +89,6 @@ class EgDock(context: Context) : View(context) {
         }
 
     var onSelect: ((Int) -> Unit)? = null
-
-    var onBallTap: (() -> Unit)? = null
 
     /** 传当前真实状态，调用方只同步，不要自己取反——动画回调会把状态翻回去。 */
     var onManageToggle: ((Boolean) -> Unit)? = null
@@ -136,8 +106,6 @@ class EgDock(context: Context) : View(context) {
     private var downX = 0f
     private var downAt = 0L
     private var moved = false
-    private var longFired = false
-    private var inBall = false
 
     /** 和系统触控阈值一致，避免手指轻微抖动就把轻点误判成拖动。 */
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -147,32 +115,13 @@ class EgDock(context: Context) : View(context) {
     private var aborted = false
     private var inSuckIn = false
 
-    private var centerShift = 0f
-    private var shiftAnimator: ValueAnimator? = null
-    private var ballAlpha = 1f
-    private var ballAlphaAnimator: ValueAnimator? = null
-
     private var liquid: Shader? = null
     private var liquidSrc: Bitmap? = null
     private var liquidKey = ""
     private val liquidPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    // 星芒球：外观走 EgStarGlass（和 EgStarGlassButton 同一套画法），按压走共享的弹簧状态
-    private val ballPress = EgStarPressState()
-    private var ballPressPosted = false
-    private var ballPressLastNs = 0L
-    private val ballPressFrame = Choreographer.FrameCallback { frameTimeNanos ->
-        ballPressPosted = false
-        val dt = if (ballPressLastNs == 0L) 0.016f else (frameTimeNanos - ballPressLastNs) / 1_000_000_000f
-        ballPressLastNs = frameTimeNanos
-        val moving = ballPress.tick(dt)
-        invalidate()
-        if (moving && isAttachedToWindow) postBallPressFrame() else ballPressLastNs = 0L
-    }
-
     private val barRect = RectF()
     private val lensRect = RectF()
-    private val ballRect = RectF()
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hi = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -180,16 +129,6 @@ class EgDock(context: Context) : View(context) {
     private val barRim = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadowRect = RectF()
-
-    private val longPress = Runnable {
-        if (!moved && inBall && !ballHidden) {
-            longFired = true
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            // 长按把球按进管理态：按压态随即松开（不回弹脉冲，不是"点击"）
-            releaseBallPress()
-            setManageAnimated(!manage)
-        }
-    }
 
     init {
         isClickable = true
@@ -201,44 +140,18 @@ class EgDock(context: Context) : View(context) {
     private fun geometry(): EgDockGeometry = EgDockGeometry(
         stageWidth = width.toFloat(),
         sideMargin = side,
-        ballDiameter = ballD,
-        gap = gap,
-        itemCount = itemCount(),
-        centered = centerShift > 0.001f
+        itemCount = itemCount()
     )
 
     private fun itemCount(): Int = (if (manage) manageLabels.size else labels.size).coerceAtLeast(1)
 
     private fun itemWidth(): Float = geometry().itemWidth
 
-    private fun barLeft(): Float = geometry().barLeft
-
-    private fun barRight(): Float = geometry().barRight
-
-    private fun ballLeft(): Float = geometry().ballLeft
-
     private fun dp1(): Float = context.egDp(1f)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         setMeasuredDimension(w, (barH + bottom).toInt())
-    }
-
-    /**
-     * 只移动胶囊，不动球：点开卡片、球隐藏时胶囊往右滑到正中。
-     */
-    @JvmOverloads
-    fun moveBarTo(centered: Boolean, duration: Long = 380L) {
-        shiftAnimator?.cancel()
-        shiftAnimator = ValueAnimator.ofFloat(centerShift, if (centered) 1f else 0f).apply {
-            this.duration = duration
-            interpolator = EgEase.decelerate()
-            addUpdateListener {
-                centerShift = it.animatedValue as Float
-                invalidate()
-            }
-            start()
-        }
     }
 
     // ---------- 绘制 ----------
@@ -263,21 +176,13 @@ class EgDock(context: Context) : View(context) {
         if (width == 0) return
         val g = geometry()
         barRect.set(g.barLeft, 0f, g.barRight, barH)
-        ballRect.set(g.ballLeft, 0f, g.ballLeft + ballD, ballD)
-
         drawBar(canvas)
-        if (ballAlpha > 0.01f) {
-            canvas.saveLayerAlpha(null, (ballAlpha * 255).toInt())
-            drawBall(canvas)
-            canvas.restore()
-        }
     }
 
     /** 胶囊静止时用 AGSL 透镜；拖动 / 吸入过程中退回渐变，避免每帧重编着色器。 */
     private fun ensureLiquid(): Shader? {
         if (!EgLiquidGlass.isSupported) return null
         if (drag || suck > 0.01f) return null
-        if (centerShift < 0.999f && centerShift > 0.001f) return null
         val bmp = backdrop ?: return null
         if (barWidth() <= 0f) return null
         val key = bmp.hashCode().toString() + "|" + barRect.left.toInt() + "|" + barWidth().toInt() +
@@ -305,7 +210,7 @@ class EgDock(context: Context) : View(context) {
         return sh
     }
 
-    private fun barWidth(): Float = (width - side * 2 - ballD - gap).coerceAtLeast(0f)
+    private fun barWidth(): Float = (width - side * 2).coerceAtLeast(0f)
 
     private fun clearLiquid() {
         liquid = null
@@ -505,19 +410,6 @@ class EgDock(context: Context) : View(context) {
         }
     }
 
-    private fun drawBall(canvas: Canvas) {
-        // 球与星芒统一走 EgStarGlass：冷灰玻璃球 + 暖白→银灰四芒星，和 EgStarGlassButton 逐层同源。
-        // 管理态沿用旧约定：星芒染成强调色（tint），球的玻璃底不变。
-        EgStarGlass.draw(
-            context, canvas, ballRect.centerX(), ballRect.centerY(), ballD, skin,
-            orbScale = ballPress.orbScale,
-            glyphScale = ballPress.glyphScale,
-            pressAlpha = ballPress.dim,
-            glyphTint = if (manage) skin.accent else null,
-            dropShadow = false
-        )
-    }
-
     // ---------- 交互 ----------
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -530,16 +422,9 @@ class EgDock(context: Context) : View(context) {
                 downX = e.x
                 downAt = SystemClock.uptimeMillis()
                 moved = false
-                longFired = false
                 navDragging = false
-                inBall = !ballHidden && g.hitBall(e.x, e.y, ballD, context.egDp(4f))
                 manageTap = false
-                if (inBall) {
-                    ballPress.setPressed(true)
-                    postBallPressFrame()
-                    invalidate()
-                    postDelayed(longPress, EgGestures.DOCK_LONG_PRESS_MS)
-                } else if (manage) {
+                if (manage) {
                     val cell = g.cellAt(e.x, e.y, barH)
                     manageTap = cell >= 0
                     if (cell >= 0) dragFraction = cell.toFloat()
@@ -558,7 +443,6 @@ class EgDock(context: Context) : View(context) {
             MotionEvent.ACTION_MOVE -> {
                 if (abs(e.x - downX) > touchSlop) {
                     moved = true
-                    removeCallbacks(longPress)
                     if (manageTap) manageTap = false
                     if (drag) navDragging = true
                 }
@@ -566,54 +450,13 @@ class EgDock(context: Context) : View(context) {
                     dragFraction = geometry().lensFractionAt(e.x)
                     invalidate()
                 }
-                // 手指滑出球：按压态撤销；滑回来再恢复
-                if (inBall && moved) {
-                    val onBall = geometry().hitBall(e.x, e.y, ballD, context.egDp(4f))
-                    if (ballPress.pressed != onBall) {
-                        ballPress.setPressed(onBall)
-                        postBallPressFrame()
-                        invalidate()
-                    }
-                }
                 return true
             }
 
             MotionEvent.ACTION_UP -> {
-                removeCallbacks(longPress)
                 val dt = SystemClock.uptimeMillis() - downAt
                 val wasDragging = navDragging
                 navDragging = false
-                if (inBall) {
-                    val opening = inSuckIn && suckAnimator?.isRunning == true && suck < 0.98f
-                    if (opening) {
-                        // 中途反悔：把吃到一半的胶囊放回来
-                        aborted = true
-                        suckAnimator?.cancel()
-                        ValueAnimator.ofFloat(suck, 0f).apply {
-                            duration = EgDurations.DOCK_ABORT_MS
-                            addUpdateListener {
-                                suck = it.animatedValue as Float
-                                invalidate()
-                            }
-                            start()
-                        }
-                        releaseBallPress()
-                        inBall = false
-                        return true
-                    }
-                    if (!longFired && dt < EgGestures.DOCK_LONG_PRESS_MS && !moved && !ballHidden && suck < 0.05f) {
-                        // 点击成立：松手脉冲（星芒弹一下）+ 回调
-                        ballPress.setPressed(false)
-                        ballPress.firePulse()
-                        postBallPressFrame()
-                        invalidate()
-                        onBallTap?.invoke()
-                    } else {
-                        releaseBallPress()
-                    }
-                    inBall = false
-                    return true
-                }
 
                 if (manageTap) {
                     manageTap = false
@@ -639,14 +482,9 @@ class EgDock(context: Context) : View(context) {
             }
 
             MotionEvent.ACTION_CANCEL -> {
-                removeCallbacks(longPress)
                 drag = false
                 navDragging = false
                 manageTap = false
-                if (inBall || ballPress.pressed) {
-                    inBall = false
-                    releaseBallPress()
-                }
                 invalidate()
                 return true
             }
@@ -667,7 +505,7 @@ class EgDock(context: Context) : View(context) {
         }
     }
 
-    /** 从球里把胶囊吐出来；管理条靠这个换内容。 */
+    /** 从胶囊里把内容吐出来；管理条靠这个换内容。 */
     @JvmOverloads
     fun revealBar(duration: Long = EgDurations.DOCK_SUCK_OUT_MS) {
         suckAnimator?.cancel()
@@ -688,7 +526,7 @@ class EgDock(context: Context) : View(context) {
         revealBar(EgDurations.DOCK_ABORT_MS)
     }
 
-    /** 吞进去 → 换内容 → 吐出来。球始终原大小。 */
+    /** 吞进去 → 换内容 → 吐出来。 */
     @JvmOverloads
     fun setManageAnimated(on: Boolean, notify: Boolean = true) {
         if (on == manage) return
@@ -722,38 +560,5 @@ class EgDock(context: Context) : View(context) {
             })
             start()
         }
-    }
-
-    // ---------- 星芒球按压弹簧 ----------
-
-    /** 球体按压态的帧循环：一次只排一帧，弹簧静止就停。 */
-    private fun postBallPressFrame() {
-        if (ballPressPosted) return
-        ballPressPosted = true
-        Choreographer.getInstance().postFrameCallback(ballPressFrame)
-    }
-
-    /** 松开按压（不回弹脉冲）：长按进管理态 / 滑出球 / 手势取消走这里。 */
-    private fun releaseBallPress() {
-        if (!ballPress.pressed && ballPress.isSettled) return
-        ballPress.setPressed(false)
-        postBallPressFrame()
-        invalidate()
-    }
-
-    override fun onDetachedFromWindow() {
-        super.onDetachedFromWindow()
-        if (ballPressPosted) {
-            Choreographer.getInstance().removeFrameCallback(ballPressFrame)
-            ballPressPosted = false
-            ballPressLastNs = 0L
-        }
-    }
-
-    /** 星芒球的屏幕坐标中心，用来让卡片"从球里长出来"。 */
-    fun ballCenterOnScreen(): PointF {
-        val loc = IntArray(2)
-        getLocationOnScreen(loc)
-        return PointF(loc[0] + ballRect.centerX(), loc[1] + ballRect.centerY())
     }
 }
