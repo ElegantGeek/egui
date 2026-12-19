@@ -1374,7 +1374,7 @@ private fun EgPopupExpandLayer(
 
     // 放大后接近全屏才启用正文滚动与按钮；此前保持与牌堆态一致的不可交互。
     val interactive = pose.progress >= EgPopupExpandScale.InteractiveThreshold
-    // 「收起」按钮随进度接近满屏再淡入，避免放大初期抢卡身头部。
+    // 「收起」按钮在接近满屏时淡入，屏幕空间叠放，不占用卡片内部布局（保证 p≈0 与栈卡完全同构）。
     val collapseAlpha = ((pose.progress - 0.85f) / 0.15f).coerceIn(0f, 1f)
 
     // 图层局部（未缩放）尺寸 = 原卡尺寸；圆角除以缩放系数，避免缩放后圆角被放大。
@@ -1384,69 +1384,71 @@ private fun EgPopupExpandLayer(
         (pose.cornerPx / pose.scale.coerceAtLeast(1f)).coerceAtLeast(0f).toDp()
     }
 
-    Box(
-        modifier = Modifier
-            .zIndex(400f)
-            .offset {
-                IntOffset(
-                    (pose.scaledCenterX - localW / 2f).roundToInt(),
-                    (pose.scaledCenterY - localH / 2f).roundToInt(),
-                )
-            }
-            .size(with(density) { localW.toDp() }, with(density) { localH.toDp() })
-            .graphicsLayer {
-                scaleX = pose.scale
-                scaleY = pose.scale
-            }
-            .clip(RoundedCornerShape(cornerDp))
-            .background(colors.surfaceContainer),
-    ) {
-        Column(
+    Box(modifier = Modifier.fillMaxSize().zIndex(400f)) {
+        // 同一张卡的内容容器：局部结构与栈层顶卡完全一致（44dp 横条 + 卡内容），
+        // 由 graphicsLayer 以卡片中心为锚点做等比 scale，并平移到宿主中心；背景不透明、alpha 恒为 1。
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 2.dp)
-                    .graphicsLayer { alpha = collapseAlpha },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(
-                    text = strings.collapse,
-                    onClick = onCollapse,
-                    modifier = Modifier.height(36.dp),
-                    minHeight = 36.dp,
-                    minWidth = 0.dp,
-                    cornerRadius = 18.dp,
-                    colors = ButtonDefaults.textButtonColors(
-                        color = palette.ghostButtonFill,
-                        textColor = palette.accent,
-                    ),
-                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                if (!card.badge.isNullOrBlank()) {
-                    Text(
-                        text = card.badge,
-                        modifier = Modifier
-                            .background(palette.accent.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                        color = palette.accent,
-                        fontSize = EgTokens.Caption,
-                        fontWeight = FontWeight.Bold,
+                .offset {
+                    IntOffset(
+                        (pose.scaledCenterX - localW / 2f).roundToInt(),
+                        (pose.scaledCenterY - localH / 2f).roundToInt(),
                     )
                 }
+                .size(with(density) { localW.toDp() }, with(density) { localH.toDp() })
+                .graphicsLayer {
+                    scaleX = pose.scale
+                    scaleY = pose.scale
+                }
+                .clip(RoundedCornerShape(cornerDp))
+                .background(colors.surfaceContainer),
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // 与 EgPopupCardItem 顶卡相同的横条头部，避免展开初期头部错位。
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(EgExpandGesture.HandleTouchHeight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(
+                                width = EgExpandGesture.HandleVisualWidth,
+                                height = EgExpandGesture.HandleVisualHeight,
+                            )
+                            .background(palette.faint.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+                    )
+                }
+                EgPopupCardContent(
+                    card = card,
+                    expanded = interactive,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    onCancel = onCancel,
+                    onConfirm = onConfirm,
+                    interactive = interactive,
+                )
             }
-            EgPopupCardContent(
-                card = card,
-                expanded = true,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                onCancel = onCancel,
-                onConfirm = onConfirm,
-                interactive = interactive,
+        }
+
+        if (collapseAlpha > 0.01f) {
+            TextButton(
+                text = strings.collapse,
+                onClick = onCollapse,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 10.dp, top = 6.dp)
+                    .graphicsLayer { alpha = collapseAlpha }
+                    .height(36.dp),
+                minHeight = 36.dp,
+                minWidth = 0.dp,
+                cornerRadius = 18.dp,
+                colors = ButtonDefaults.textButtonColors(
+                    color = palette.ghostButtonFill,
+                    textColor = palette.accent,
+                ),
+                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             )
         }
     }

@@ -75,7 +75,7 @@ val generateVersionInfo =
     tasks.register<GenerateVersionInfoTask>("generateVersionInfo") {
         description = "GenerateVersionInfoTask"
         versionName.set(BuildConfig.APPLICATION_VERSION_NAME)
-        versionCode.set(8)
+        versionCode.set(9)
         outputFile.set(generatedSrcDir.map { it.file("kotlin/misc/VersionInfo.kt") })
     }
 
