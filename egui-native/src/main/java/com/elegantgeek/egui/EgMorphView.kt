@@ -16,10 +16,10 @@ import android.graphics.Shader
 import android.view.View
 
 /**
- * 球 → 卡片 / 卡片 → 球的过场层。
+ * 矩形 → 卡片 / 卡片 → 矩形的过场层。
  *
  * 为什么单独一层全屏 View：如果画在 Dock 里，会被底栏那 86dp 的高度裁掉，
- * 看起来就像"先消失、再蹦出一张卡"。这一层铺在最上面，才能真正从球本身膨胀出来。
+ * 看起来就像"先消失、再蹦出一张卡"。这一层铺在最上面，才能真正从起点矩形膨胀出来。
  *
  * 三个约束：
  * - 只在 0 < progress < 1 时绘制，结束就 GONE，不吃触摸也不参与合成；
@@ -27,7 +27,7 @@ import android.view.View
  * - 被 [cancel] 打断时不回调 onDone，调用方可以安全地连着开下一张。
  *
  * ```kotlin
- * morph.expand(ballRect, cardRect, ballR, cardR, backdrop) { card.visibility = VISIBLE }
+ * morph.expand(fromRect, cardRect, fromR, cardR, backdrop) { card.visibility = VISIBLE }
  * ```
  */
 class EgMorphView(context: Context) : View(context) {
@@ -63,7 +63,7 @@ class EgMorphView(context: Context) : View(context) {
     /**
      * 开始一次过场。
      *
-     * @param fromRect 起点矩形（一般是星芒球的外接方框，屏幕坐标）。
+     * @param fromRect 起点矩形（屏幕坐标）。
      * @param toRect 终点矩形（卡片最终位置，屏幕坐标）。
      * @param onDone 动画完整播完才回调；被打断不回调。
      */

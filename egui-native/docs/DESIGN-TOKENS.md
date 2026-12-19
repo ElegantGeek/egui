@@ -45,7 +45,6 @@
 | 实体底 alpha | `0xC4` (196) | `0xBC` (188) | 76% / 74% 不透明，剩下交给背景与透镜 |
 | 背景片 alpha | 白 `0x40` → 黑 `0x34` | — | `backdropPaint.alpha`，压住背景细节 |
 | Dock 胶囊 tint | 0.62 | 0.68 | 胶囊比卡片更透一点 |
-| Dock 圆球 tint | 0.66 | 0.64 | 球体更冷更透 |
 | 舞台 scrim | `0x99000000` | `0xE6000000` | 牌堆背后压暗 |
 | 舞台模糊图 alpha | 77 | 82 | — |
 
@@ -107,8 +106,6 @@
 | Token | 值 | 说明 |
 | --- | --- | --- |
 | `DOCK_BAR_HEIGHT_DP` | `62f` | 胶囊高度（也是圆角半径来源：取一半） |
-| `DOCK_BALL_DP` | `62f` | 星芒球直径 |
-| `DOCK_GAP_DP` | `12f` | 胶囊与球的间隙 |
 | `DOCK_SIDE_DP` | `22f` | Dock 左右边距（与页面同值，视觉对齐） |
 | `DOCK_BOTTOM_DP` | `24f` | 距屏幕底部 |
 
@@ -120,21 +117,6 @@
 | `SWIPE_COMMIT_DP` | `36f` | 松手判定为"要编辑"的阈值 |
 | `SWIPE_HINT_DP` | `56f` | 提示文字完全显形所需位移（必须 > COMMIT，否则用户滑到一半看不到反馈） |
 
-### 3.6 星芒玻璃球（`EgStarGlassButton` / `EgDock` 球 / `EgSparkle` 共用）
-
-比例照参考前端「星芒玻璃按钮 runtime」录成常量，改这几项就是整体缩放外观（球、星、描边一起变）：
-
-| Token | 值 | 说明 |
-| --- | --- | --- |
-| `STAR_BUTTON_DP` | `144f` | 星芒玻璃按钮默认边长（dp）。`EgStarGlassButton` 的默认尺寸 |
-| `STAR_GLYPH_RATIO` | `0.615f` | 星芒外接直径 / 控件边长（= 0.615 边长）。星不顶满球，四周留一圈玻璃 |
-| `STAR_BALL_RATIO` | `0.477f` | 球体半径 / 控件边长（= 0.477 边长 → 球直径 0.954 边长，剩 2.3% 每边给落影） |
-| `STAR_RIM_RATIO` | `0.010f` | 外缘描边宽度 / 控件边长 |
-| `STAR_RIM_MIN_DP` | `1.1f` | 描边最小宽度（dp 下限）。62dp 的 Dock 球按 0.62dp 算会细到看不见，走这个下限 |
-| `STAR_BEZIER_K` | `0.275f` | 四芒星三次贝塞尔的控制系数 K：每段两个控制点沿出发翼尖轴线收 `K × 外接半径`。越大腰越细、凹得越深 |
-
-约束（`EgTokensTest` 锁住）：`STAR_GLYPH_RATIO / 2 × STAR_PRESS_GLYPH_SCALE < STAR_BALL_RATIO`（星芒放大到 1.08 后也不能戳出球）；`STAR_BALL_RATIO × 2 < 1`（留落影）；`STAR_BUTTON_DP > DOCK_BALL_DP`。
-
 ---
 
 ## 4. 动画时长（`EgDurations`）
@@ -143,38 +125,19 @@
 | --- | --- | --- | --- |
 | `PAGE_SWITCH_MS` | `240` | 切页：新页从侧边压入 | `EgEase.entrance()` |
 | `DECK_SETTLE_MS` | `300` | 牌堆重排 / 吸附 | `EgEase.standard()` |
-| `CARD_EXPAND_MS` | `420` | 卡片从球长出来 | `EgEase.entrance()` |
+| `CARD_EXPAND_MS` | `420` | 卡片从中心长出来 | `EgEase.entrance()` |
 | `CARD_COLLAPSE_MS` | `300` | 卡片关闭 | 默认 |
 | `MORPH_MS` | `460` | `EgMorphView` 形变过场 | `EgEase.entrance()` |
 | `DOCK_LENS_MS` | `260` | Dock 镜片滑动 | `EgEase.decelerate()` |
-| `DOCK_SUCK_IN_MS` | `440` | 胶囊被吸进球 | `EgEase.decelerate()` |
-| `DOCK_SUCK_OUT_MS` | `620` | 胶囊从球里吐出来 | `EgEase.overshoot(1.1)` |
+| `DOCK_SUCK_IN_MS` | `440` | 胶囊收起 | `EgEase.decelerate()` |
+| `DOCK_SUCK_OUT_MS` | `620` | 胶囊内容吐出 | `EgEase.overshoot(1.1)` |
 | `DOCK_ABORT_MS` | `260` | 吸入中途反悔，胶囊退回 | 默认 |
-| `DOCK_BALL_FADE_MS` | `220` | 星芒球隐现 | 默认 |
 | `GROUP_SPLIT_OPEN_MS` | `260` | 组条裂开 | `EgEase.split()` |
 | `GROUP_SPLIT_CLOSE_MS` | `240` | 组条合上 | `EgEase.split()` |
 | `SWIPE_RESET_MS` | `150` | 左滑回弹 | 默认 |
 | `TOGGLE_MS` | `180` | 开关滑块 | 默认 |
 | `PRESS_DOWN_MS` | `90` | 关闭键按下 | 默认 |
 | `PRESS_UP_MS` | `120` | 关闭键回弹 | 默认 |
-
-### 4.1 星芒玻璃球按压（`EgDurations.STAR_*`，不是毫秒，是倍率 / 弹簧参数）
-
-这组和时长放在一起，因为同属"动画与交互节奏"；由 `EgStarPressState` 统一消费，**别在组件里写第二份**。
-
-| Token | 值 | 说明 |
-| --- | --- | --- |
-| `STAR_PRESS_SCALE` | `0.93f` | 按下时球体缩放倍率（整颗球连同星与描边一起缩） |
-| `STAR_PRESS_GLYPH_SCALE` | `1.08f` | 按下时星芒缩放倍率（球缩星胀，捏合感） |
-| `STAR_PRESS_DIM` | `0.16f` | 按下时球内暗层最大不透明度（0 → 16% 黑） |
-| `STAR_DISABLED_ALPHA` | `0.45f` | 禁用整体透明度（`saveLayerAlpha` 罩整颗按钮） |
-| `STAR_PRESS_STIFFNESS` | `300f` | 球体缩放弹簧刚度 |
-| `STAR_PRESS_DAMPING` | `17.5f` | 球体缩放弹簧阻尼（阻尼比 ≈ 0.505，欠阻尼 → 松手回弹过冲约 1.009） |
-| `STAR_GLYPH_STIFFNESS` | `460f` | 星芒缩放弹簧刚度（比球硬，跟手更快） |
-| `STAR_GLYPH_DAMPING` | `43f` | 星芒缩放弹簧阻尼（阻尼比 ≈ 1.003，接近临界阻尼 → 不过冲） |
-| `STAR_DIM_TAU_MS` | `55f` | 暗层一阶平滑时间常数（`1 - exp(-dt/tau)`，不走弹簧） |
-| `STAR_PULSE_DECAY_PER_S` | `3.8f` | 松手点击后星芒脉冲衰减速率（每秒） |
-| `STAR_PULSE_SCALE` | `0.025f` | 脉冲对星芒尺寸的最大放大（`1 + pulse² × 0.025`，即最多 +2.5%） |
 
 **节奏规则**：普通位移 240–300ms；"从某个物体里长出来"这类需要解释因果的动作用 400–460ms；
 跟手元素（镜片、滑块、回弹）一律 150–260ms。**没有一处超过 700ms** —— 超过就会被感知成"卡"。
@@ -208,7 +171,6 @@
 | Token | 值 | 说明 |
 | --- | --- | --- |
 | `LONG_PRESS_MS` | `460` | 子条 / 左滑壳的长按判定 |
-| `DOCK_LONG_PRESS_MS` | `520` | Dock 球的长按判定（比普通长按更宽松，避免误触切页） |
 | `DECK_LEAVE_RATIO` | `1.06` | 前卡拖出屏幕时，位移相对卡宽的倍数（1.06 保证圆角与阴影完全出画） |
 
 其他硬编码但必要的阈值（在组件里，且都有注释）：
@@ -244,10 +206,8 @@
 | --- | --- |
 | `ROW_HEIGHT_DP` | 所有设置卡高度、组内子条与组头的高度关系（单测会红） |
 | `PAGE_BOTTOM_DP` | 页面最后一条是否被 Dock 压住（单测会红） |
-| `DOCK_*` | 胶囊宽度 = 屏宽 − 2×side − ball − gap，改完三格文字可能挤在一起 |
-| `STAR_*` | 星芒玻璃按钮 / Dock 球 / EgSparkle 三处同时变；球与星的比例关系破了单测会红；`STAR_BEZIER_K` 改大星会变细腰 |
-| `Dock` 的 `STAR_PRESS_*` | 只影响按压手感（球缩 / 星胀 / 回弹幅度），不影响布局 |
-| `EgRadii.CARD_DP` | 玻璃 shader 的 SDF 半径、牌堆"从球长出来"的起止圆角 |
+| `DOCK_*` | 胶囊宽度 = 屏宽 − 2×side，改完三格文字可能挤在一起 |
+| `EgRadii.CARD_DP` | 玻璃 shader 的 SDF 半径、牌堆"从中心长出来"的起止圆角 |
 | 任意 `EgDurations` | 只影响手感，不影响布局 |
 | `EgType.*` | 32sp 标题在 1.3 倍系统字体下会换行，窄屏请自行 `maxLines` |
 | `accent` | 全面替换强调色，请同时检查深色档的对比度（`EgColor.inkOn` 可辅助判断） |

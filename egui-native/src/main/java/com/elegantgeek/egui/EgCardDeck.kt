@@ -5,7 +5,6 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.PointF
 import android.graphics.RectF
 import android.view.Gravity
 import android.view.MotionEvent
@@ -23,10 +22,10 @@ import kotlin.math.min
  * 牌堆。
  *
  * 一个全屏容器，铺在页面之上、Dock 之下。往里 [push] 卡片：
- * - 第一张从星芒球的位置长出来（[anchorProvider] 给球心）；
+ * - 第一张从舞台中心长出来；
  * - 之后的卡从后层升上来，不是再长一遍；
  * - 前卡可以横着拖走（左 = 下一张，右 = 翻回上一张），松手按速度 + 位移吸附；
- * - 点空白把整副牌收回球里，再点球 [restore]。
+ * - 点空白把整副牌收起，卡片留着，可以 [restore]。
  *
  * 三个性能红线：
  * 1. **拖动帧里不要 `bringChildToFront`**，那会触发 requestLayout，30fps 都会卡；
@@ -47,10 +46,7 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
     /** 当前页面的整页模糊快照。设置后会在 [push] 时给每张卡裁块。 */
     var backdrop: Bitmap? = null
 
-    /** 卡片从哪儿长出来 / 收回到哪儿。一般返回 `dock.ballCenterOnScreen()`。 */
-    var anchorProvider: (() -> PointF?)? = null
-
-    /** 牌堆被关闭干净时的回调（球该重新露出来了）。 */
+    /** 牌堆被关闭干净时的回调。 */
     var onEmpty: (() -> Unit)? = null
 
     /** 卡片数量变化。 */
@@ -69,10 +65,10 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
     /** 当前牌堆里的卡（从底到顶）。 */
     val cards: List<View> get() = entries.map { it.view }
 
-    /** 牌堆可见（没有收进球里）。 */
+    /** 牌堆可见（没有收起）。 */
     val isShowing: Boolean get() = visibility == VISIBLE && !collapsed
 
-    /** 牌堆已收进球里。 */
+    /** 牌堆已收起。 */
     val isCollapsed: Boolean get() = collapsed
 
     private class Entry(val view: View)
@@ -104,7 +100,7 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
 
     init {
         visibility = GONE
-        // 点卡片外面的空白 = 把整副牌收进球里
+        // 点卡片外面的空白 = 把整副牌收起
         isClickable = true
         setOnClickListener { collapseAll() }
     }
@@ -269,19 +265,12 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
         return card
     }
 
-    /** 球 → 卡：直接对真实卡片做同一条属性动画，内容和玻璃一起长大，没有"灰片换内容"的硬切。 */
+    /** 中心 → 卡：直接对真实卡片做同一条属性动画，内容和玻璃一起长大，没有"灰片换内容"的硬切。 */
     private fun growFromAnchor(card: EgGlassPanel, cardLeft: Int, cardTop: Int, w: Int, h: Int) {
-        val anchor = anchorProvider?.invoke()
-        val myLoc = IntArray(2)
-        getLocationOnScreen(myLoc)
-        val targetCenterX = myLoc[0] + cardLeft + w / 2f
-        val targetCenterY = myLoc[1] + cardTop + h / 2f
-        val ax = anchor?.x ?: targetCenterX
-        val ay = anchor?.y ?: (targetCenterY + h / 2f)
         card.pivotX = w / 2f
         card.pivotY = h / 2f
-        card.translationX = ax - targetCenterX
-        card.translationY = ay - targetCenterY
+        card.translationX = 0f
+        card.translationY = 0f
         card.scaleX = 0.14f
         card.scaleY = 0.14f
         card.alpha = 0f
@@ -321,7 +310,7 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
         onCountChanged?.invoke(entries.size)
     }
 
-    /** 整副牌关掉（不是收进球，是真的销毁）。 */
+    /** 整副牌关掉（真的销毁）。 */
     fun closeAll() {
         if (entries.isEmpty()) return
         animator?.cancel()
@@ -350,7 +339,7 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
         onEmpty?.invoke()
     }
 
-    /** 点空白：所有卡缩回星芒球，球重新露出来。卡片留着，可以 [restore]。 */
+    /** 点空白：所有卡缩回中心，卡片留着，可以 [restore]。 */
     fun collapseAll() {
         if (entries.isEmpty() || collapsed) return
         animator?.cancel()
@@ -358,17 +347,10 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
         progress = 0f
         backStack.clear()
         rightPrev = null
-        val anchor = anchorProvider?.invoke()
         for (entry in entries) {
             val v = entry.view
-            val loc = IntArray(2)
-            v.getLocationOnScreen(loc)
-            if (anchor != null && (loc[0] != 0 || loc[1] != 0)) {
-                v.pivotX = anchor.x - loc[0]
-                v.pivotY = anchor.y - loc[1]
-            }
             v.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-            // 所有卡同一时长、同一缓动收向球，不要错峰 delay，否则看起来是"散开"
+            // 所有卡同一时长、同一缓动收向中心，不要错峰 delay，否则看起来是"散开"
             v.animate().scaleX(0.10f).scaleY(0.10f).alpha(0f)
                 .setDuration(280)
                 .setInterpolator(EgEase.decelerate())
@@ -386,7 +368,7 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
         postDelayed(finish, 320)
     }
 
-    /** 从球里把牌堆展开（卡片原样回来）。 */
+    /** 把牌堆展开（卡片原样回来）。 */
     fun restore() {
         if (entries.isEmpty()) return
         collapseRunnable?.let { removeCallbacks(it) }
@@ -394,17 +376,10 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
         collapsed = false
         visibility = VISIBLE
         zOrderDirty = true
-        val anchor = anchorProvider?.invoke()
         for (entry in entries) {
             val v = entry.view
             v.animate().cancel()
             v.setLayerType(View.LAYER_TYPE_NONE, null)
-            val loc = IntArray(2)
-            v.getLocationOnScreen(loc)
-            if (anchor != null) {
-                v.pivotX = anchor.x - loc[0]
-                v.pivotY = anchor.y - loc[1]
-            }
             v.scaleX = 0.12f
             v.scaleY = 0.12f
             v.alpha = 0f
@@ -780,12 +755,6 @@ class EgCardDeck(context: Context) : FrameLayout(context) {
         })
         animator = anim
         anim.start()
-    }
-
-    /** 把星芒球的外接方框转成 [EgMorphView.expand] 需要的起点矩形。 */
-    fun anchorRect(radiusPx: Float): RectF {
-        val a = anchorProvider?.invoke() ?: PointF(width / 2f, height.toFloat())
-        return RectF(a.x - radiusPx, a.y - radiusPx, a.x + radiusPx, a.y + radiusPx)
     }
 
     /** 给自定义过场用：卡片的屏幕矩形。 */

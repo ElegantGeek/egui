@@ -72,7 +72,7 @@ object EgEase {
     /** 常规减速，镜片跟手、位移动画。 */
     fun decelerate(): Interpolator = DecelerateInterpolator()
 
-    /** 轻微回弹，用于"从球里吐出来"这类有物理感的动作。 */
+    /** 轻微回弹，用于"从胶囊里吐出来"这类有物理感的动作。 */
     fun overshoot(tension: Float = 1.1f): Interpolator = OvershootInterpolator(tension)
 }
 /**
@@ -130,100 +130,5 @@ class EgSpring(initial: Float, val stiffness: Float, val damping: Float) {
         const val SNAP_X = 0.0004f
         /** 速度收敛阈值。 */
         const val SNAP_V = 0.0004f
-    }
-}
-
-/**
- * 星芒玻璃球的按压物理：球体缩放 / 星芒缩放 / 按压暗层 / 松手脉冲。
- *
- * 按钮（[EgStarGlassButton]）和 Dock 球（[EgDock]）共用这一份状态，
- * 所以两处的手感是同一套数，不会"按钮好看、球发木"。
- *
- * 纯 Kotlin：不碰 Choreographer / View，调用方自己驱动 [tick]。
- */
-class EgStarPressState {
-
-    /** 球体缩放弹簧：1 ↔ 0.93，欠阻尼（松手回弹）。 */
-    val orb = EgSpring(1f, EgDurations.STAR_PRESS_STIFFNESS, EgDurations.STAR_PRESS_DAMPING)
-
-    /** 星芒缩放弹簧：1 ↔ 1.08，接近临界阻尼（跟手但不晃）。 */
-    val glyph = EgSpring(1f, EgDurations.STAR_GLYPH_STIFFNESS, EgDurations.STAR_GLYPH_DAMPING)
-
-    /** 按压暗层不透明度：0 .. 0.16，指数平滑。 */
-    var dim: Float = 0f
-        private set
-
-    /** 松手脉冲：1 → 0，驱动星芒"弹一下"（1 + pulse² × 0.025）。 */
-    var pulse: Float = 0f
-        private set
-
-    /** 当前是否处于按下态。 */
-    var pressed: Boolean = false
-        private set
-
-    /** 按下 / 抬起。抬起走弹簧回位；按下走向 0.93 / 1.08 / 0.16。 */
-    fun setPressed(value: Boolean) {
-        if (pressed == value) return
-        pressed = value
-        orb.setTarget(if (value) EgDurations.STAR_PRESS_SCALE else 1f)
-        glyph.setTarget(if (value) EgDurations.STAR_PRESS_GLYPH_SCALE else 1f)
-    }
-
-    /** 松手并成功触发点击：星芒脉冲一下。 */
-    fun firePulse() {
-        pulse = 1f
-    }
-
-    /** 立刻回到静止态（禁用 / 取消）：弹簧直接归位，不回弹。 */
-    fun reset() {
-        pressed = false
-        orb.setTarget(1f)
-        glyph.setTarget(1f)
-        orb.snap()
-        glyph.snap()
-        dim = 0f
-        pulse = 0f
-    }
-
-    /** 球体当前缩放（1 = 静止，0.93 = 按到底）。 */
-    val orbScale: Float get() = orb.value
-
-    /** 星芒当前缩放（1 = 静止，1.08 = 按到底）。 */
-    val glyphScale: Float get() = glyph.value
-
-    /** 脉冲对星芒尺寸的额外放大：1 + pulse² × [EgDurations.STAR_PULSE_SCALE]。 */
-    val pulseScale: Float get() = 1f + pulse * pulse * EgDurations.STAR_PULSE_SCALE
-
-    /** 是否已经静止（调用方可以停掉帧循环）。脉冲未衰减完、暗层没到位都算在动。 */
-    val isSettled: Boolean
-        get() {
-            val targetDim = if (pressed) EgDurations.STAR_PRESS_DIM else 0f
-            return orb.isSettled() && glyph.isSettled() && pulse == 0f &&
-                kotlin.math.abs(dim - targetDim) < DIM_EPS
-        }
-
-    /**
-     * 推进一帧。[dtSeconds] 为秒（内部夹到 1..32ms）。
-     * @return 是否还在动 —— false 时调用方可以停掉帧循环。
-     */
-    fun tick(dtSeconds: Float): Boolean {
-        val h = dtSeconds.coerceIn(EgSpring.MIN_DT, EgSpring.MAX_DT)
-        val targetDim = if (pressed) EgDurations.STAR_PRESS_DIM else 0f
-        val tau = (EgDurations.STAR_DIM_TAU_MS / 1000f).coerceAtLeast(0.001f)
-        val k = 1f - kotlin.math.exp(-h / tau).toFloat()
-        dim += (targetDim - dim) * k
-        orb.step(h)
-        glyph.step(h)
-        if (pulse > 0f) {
-            pulse = (pulse - h * EgDurations.STAR_PULSE_DECAY_PER_S).coerceAtLeast(0f)
-            if (pulse < 0.001f) pulse = 0f
-        }
-        if (pulse == 0f && kotlin.math.abs(dim - targetDim) < DIM_EPS) dim = targetDim
-        return !isSettled
-    }
-
-    private companion object {
-        /** 暗层收敛阈值：低于它直接把暗层钉到目标值。 */
-        const val DIM_EPS = 0.0006f
     }
 }

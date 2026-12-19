@@ -3,12 +3,9 @@ package com.elegantgeek.egui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Outline
-import android.graphics.Path
 import android.graphics.RadialGradient
-import android.graphics.RectF
 import android.graphics.Shader
 import android.view.Gravity
 import android.view.MotionEvent
@@ -99,7 +96,7 @@ class EgGhostButton(context: Context) : TextView(context) {
 }
 
 /**
- * 右上角关闭键：中性透明玻璃球。
+ * 右上角关闭键：中性透明玻璃圆钮。
  * 故意不带红黄绿，也不跟主题抢颜色——它只是"关掉这张卡"。
  *
  * 直径建议 30dp（[EgDimens.DOT_SIZE_DP] 不是它，卡片标题区用的是 30dp）。
@@ -299,58 +296,6 @@ class EgToggle(context: Context) : View(context) {
             }
         }
         return super.onTouchEvent(e)
-    }
-}
-
-/**
- * 星芒（四芒星）。
- *
- * 新外观与 [EgStarGlassButton] / [EgDock] 球里的星芒是同一份画法（委托给 [EgStarGlass.drawStar]）：
- * 四段三次贝塞尔（K = 0.275）、暖白中心 → 银灰翼尖的径向渐变、暖白柔光晕、中心亮核。
- * 以前那版「两段二次曲线 + 线性渐变」的 [path] 仍然保留，老调用方不用改。
- *
- * 框架本身不带任何位图 / PNG。
- */
-object EgSparkle {
-
-    /**
-     * 画一颗星芒。
-     *
-     * @param radius 外接半径（px）：翼尖到中心的距离。独占控件时星芒外接直径 = 控件边长 ×
-     *   [EgDimens.STAR_GLYPH_RATIO]，所以传 `min(width, height) / 2 * STAR_GLYPH_RATIO`。
-     * @param tint 非空时整颗星芒染成该色的三段渐变（Dock 管理态用强调色）。
-     */
-    fun draw(
-        context: Context,
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        radius: Float,
-        skin: EgSkin,
-        tint: Int? = null
-    ) {
-        EgStarGlass.drawStar(canvas, cx, cy, radius, skin, activePress = false, tint = tint)
-    }
-
-    /** 新的四芒星路径：四段三次贝塞尔，K = [EgDimens.STAR_BEZIER_K]（0.275）。 */
-    @JvmOverloads
-    fun starPath(cx: Float, cy: Float, half: Float, k: Float = EgDimens.STAR_BEZIER_K): Path =
-        EgStarGlass.starPath(cx, cy, half, k)
-
-    /**
-     * 旧的短厚型星芒路径（四段二次曲线）。[waist] 越小尖越细，0.18 接近旧参考图的短厚型。
-     * 新代码请用 [starPath]；这个保留只为不破坏老调用方。
-     */
-    fun path(cx: Float, cy: Float, r: Float, waist: Float = 0.18f): Path {
-        val k = waist.coerceIn(0.02f, 0.6f) * r
-        val p = Path()
-        p.moveTo(cx, cy - r)
-        p.quadTo(cx + k, cy - k, cx + r, cy)
-        p.quadTo(cx + k, cy + k, cx, cy + r)
-        p.quadTo(cx - k, cy + k, cx - r, cy)
-        p.quadTo(cx - k, cy - k, cx, cy - r)
-        p.close()
-        return p
     }
 }
 

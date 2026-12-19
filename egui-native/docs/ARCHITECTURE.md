@@ -17,14 +17,13 @@ EGUI 是一个 **View 层框架**，不是 App 框架。它提供：
 
 ```
         ┌──────────────────────────────────────────┐
-   4    │ 页面骨架  EgShell / EgPage / EgCardDeck   │  装配、切页、背景快照、球的隐现
+   4    │ 页面骨架  EgShell / EgPage / EgCardDeck   │  装配、切页、背景快照、牌堆隐现
         ├──────────────────────────────────────────┤
    3    │ 组件      EgDock / EgSplitGroup /         │  交互状态机 + 绘制
         │           EgSwipeRow / EgRow / 按钮 ...   │
         ├──────────────────────────────────────────┤
    2    │ 绘制原语  EgGlassPanel / EgLiquidGlass /  │  一次绘制 = 可预测的像素
-        │   EgBlur / EgBackdrop / EgSparkle /       │
-        │   EgStarGlass（星芒玻璃球渲染器）           │
+        │   EgBlur / EgBackdrop / EgButtons        │
         ├──────────────────────────────────────────┤
    1    │ Token     EgSkin / EgDimens / EgRadii /   │  纯数据，无 Android 依赖（除 skin 解析）
         │           EgDurations / EgType / EgColor  │
@@ -37,8 +36,8 @@ EGUI 是一个 **View 层框架**，不是 App 框架。它提供：
 | 层 | 文件 | 是否依赖 Android 类 |
 | --- | --- | --- |
 | Token | `EgTokens.kt` `EgTheme.kt` `EgColor.kt` `EgMath.kt` | 部分（`EgSkin` 解析 uiMode、`EgEase` 用 `Interpolator`） |
-| 绘制原语 | `EgGlassPanel.kt` `EgLiquidGlass.kt` `EgBlur.kt` `EgBackdrop.kt` `EgStarGlass.kt` `EgSparkle`(在 `EgButtons.kt`) | 是（但 `EgStarGlass.starCubics` 是纯几何；`EgSpring` / `EgStarPressState` 在 `EgMath.kt` 里是纯 Kotlin） |
-| 组件 | `EgDock.kt` `EgStarGlassButton.kt` `EgSplitGroup.kt` `EgSwipeRow.kt` `EgRows.kt` `EgButtons.kt` `EgMorphView.kt` `EgCardParts.kt` | 是 |
+| 绘制原语 | `EgGlassPanel.kt` `EgLiquidGlass.kt` `EgBlur.kt` `EgBackdrop.kt` `EgButtons.kt` | 是（`EgSpring` 在 `EgMath.kt` 里是纯 Kotlin） |
+| 组件 | `EgDock.kt` `EgSplitGroup.kt` `EgSwipeRow.kt` `EgRows.kt` `EgButtons.kt` `EgMorphView.kt` `EgCardParts.kt` | 是 |
 | 页面骨架 | `EgPage.kt` `EgCardDeck.kt` `EgShell.kt` | 是 |
 | 工具 | `EgAfterLayout.kt` | 是（`View` + `ViewTreeObserver`） |
 
@@ -54,8 +53,7 @@ EGUI 是一个 **View 层框架**，不是 App 框架。它提供：
 
 ### 2.1.1 两套"玻璃"不要混
 
-- **背景折射玻璃**（`EgGlassPanel` / `EgLiquidGlass` / `EgDock` 胶囊）：靠"页面快照 → 盒式模糊 → 裁块 → AGSL 透镜"，透的是背后真实内容；
-- **星芒玻璃球**（`EgStarGlass` / `EgStarGlassButton` / `EgDock` 球）：**自给自足**的冷灰玻璃球，九层径向 / 线性 / 扫描渐变全在球内，不依赖 backdrop、不需要 AGSL（API 26 也能画），所以放在任何背景上都成立。日夜两套调色板随 `EgSkin.night` 切换。
+- **背景折射玻璃**（`EgGlassPanel` / `EgLiquidGlass` / `EgDock` 胶囊）：靠"页面快照 → 盒式模糊 → 裁块 → AGSL 透镜"，透的是背后真实内容。
 
 ### 2.2 一次拍摄，全页复用
 
@@ -66,7 +64,7 @@ EgPage.captureBackdrop()
    ├─ 3. EgBlur.of(small, radius=6, passes=3)      ← 三遍盒式模糊 ≈ 高斯，再降饱和到 0.94
    └─ 4. 恢复 alpha
         ↓  得到一张"整页模糊图"
-   ├─→ dock.backdrop = full        （Dock 自己裁胶囊块 / 球块）
+   ├─→ dock.backdrop = full        （Dock 自己裁胶囊块）
    ├─→ deck.refreshBackdrops(full) （每张卡裁自己的矩形）
    └─→ page.attachBackdrop(full)   （每块玻璃卡裁自己的矩形）
 ```
@@ -102,7 +100,7 @@ EgPage.captureBackdrop()
 | --- | --- |
 | `baseShader` / `hiShader` / `glowShader` / `leftShader` / `bottomShader` | `onSizeChanged`、`skin` 变化 |
 | `liquid`（AGSL） | `backdrop` 变化、`tint` 变化、`skin` 变化、尺寸变化 |
-| `EgDock` 的 `liquid` / `ballLiquid` | 拖动中、吸入中、`centerShift` 处于动画中间时**主动不用**（退回渐变），避免每帧重编 |
+| `EgDock` 的 `liquid` | 拖动中、吸入中**主动不用**（退回渐变），避免每帧重编 |
 
 Dock 的这条规则值得单独记：**动画过程中主动降级**。`ensureLiquid()` 在 `drag || suck > 0.01f` 时直接返回 `null`，
 因为拖动帧里每秒 60 次编译着色器的代价远超"少一层折射"的观感损失。
@@ -120,12 +118,11 @@ Dock 的这条规则值得单独记：**动画过程中主动降级**。`ensureL
 
 ```
              ┌──────────── idle ────────────┐
-  DOWN 在格内 │ drag=true, dragFraction=格   │ DOWN 在球上 → postDelayed(520ms) 长按
-             ↓                              ↓
-         MOVE 超 slop                    MOVE 超 slop → 取消长按
-             ↓                              ↓
-      navDragging=true                   UP：tap → onBallTap
-      lensFractionAt(x)                  UP：长按已触发 → 无
+  DOWN 在格内 │ drag=true, dragFraction=格   │
+             ↓
+         MOVE 超 slop → navDragging=true
+             ↓
+      lensFractionAt(x)
              ↓
       UP → round(dragFraction) 吸附 → onSelect(i)
 ```
@@ -133,7 +130,7 @@ Dock 的这条规则值得单独记：**动画过程中主动降级**。`ensureL
 - 命中判定全部走 `EgDockGeometry`（纯函数，有单测）：**纵向必须在 `barH` 内、横向必须在胶囊内**，
   两侧空白返回 `-1`，绝不 `coerceIn` 到首末格。
 - 按下取格用 `floor`：格子中心在边界坐标的 `i + 0.5`，用 `round` 会把第 0 格中心吸到第 1 格。
-- 长按球 → `setManageAnimated(true)`：胶囊从左往右被"吃掉"（`suck` 0→1，440ms）→ 换内容 → 吐回来（620ms 回弹）。
+- 管理态由外部调 `setManageAnimated(true)`：胶囊从左往右被"吃掉"（`suck` 0→1，440ms）→ 换内容 → 吐回来（620ms 回弹）。
 - `onManageToggle` **传真实状态**，调用方只同步，不要自己取反 —— 否则动画回调会把状态翻回去。
 
 ### 3.2 牌堆
@@ -147,8 +144,8 @@ Dock 的这条规则值得单独记：**动画过程中主动降级**。`ensureL
    │   progress < -0.24 或右向 fling → 翻上一张  │         ↑
    │ 点空白 → collapseAll()                     │    onEmpty()
    └────────────────┬───────────────────────────┘
-                    ↓ 所有卡缩向球心（280ms）
-                 collapsed ──── 点球 → restore() ───→ visible
+                    ↓ 所有卡缩向中心（280ms）
+                 collapsed ──── restore() ───→ visible
 ```
 
 - 槽位 → 形态是纯函数 `EgDeckPoseMath.pose(slot, width, xStep, yStep, leavingRight)`，边界（slot = 1、2）严格连续，有单测。
@@ -273,8 +270,6 @@ class EgStatCard @JvmOverloads constructor(
 
 - 只改强调色：`EgSkin.of(night, accent = 0xFF7A5CF0.toInt())`
 - 改整体尺寸：改 `EgDimens` 常量（唯一出处）
-- 换星芒：`EgStarGlass.starPath(cx, cy, half, k)` 调 `k`（默认 `EgDimens.STAR_BEZIER_K = 0.275`，越大腰越细）；比例改 `EgDimens.STAR_GLYPH_RATIO` / `STAR_BALL_RATIO`。旧的二次曲线 `EgSparkle.path(cx, cy, r, waist)` 仍可用
-- 换星芒玻璃球质感：改 `EgStarGlass` 里的 `NIGHT` / `DAY` 两套 `Palette`（玻璃底、反光团、描边、星体五段渐变都在那）；按压倍率 / 弹簧调 `EgDurations.STAR_*`
 - 换玻璃质感：调 `EgGlassPanel(radiusDp, elevationDp)`、`EgLiquidGlass.DEFAULT_REFRACTION_DP`
 
 ---
@@ -287,7 +282,7 @@ class EgStatCard @JvmOverloads constructor(
 | --- | --- |
 | `EgMathTest` | 插值、`cellFraction`、`cellAt` 的 floor 语义、`lensFraction` 夹取 |
 | `EgColorTest` | ARGB 打包 / `withAlpha` 取整 / `mix` / 亮度 / 两套配色 |
-| `EgDockGeometryTest` | 胶囊宽度、居中位移、命中边界（两侧空白 -1）、格中心、镜片位置 |
+| `EgDockGeometryTest` | 胶囊宽度、命中边界（两侧空白 -1）、格中心、镜片位置 |
 | `EgDeckPoseTest` | 槽位 0/1/2 的形态、**边界连续性**、离场方向 |
 | `EgBlurTest` | 纯色不变、单点摊开、边缘不渗黑、alpha 参与、非法输入不崩 |
 | `EgTokensTest` | token 之间的层级关系（行高、底部留白、圆角、字号、时长、滑动阈值） |

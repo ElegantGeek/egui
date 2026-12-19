@@ -19,8 +19,8 @@
 | `renderPageUnsafe(first)` 第 337–397 行 | 装配新页、侧边压入动画、280ms 后拍背景灌给玻璃卡 | `EgShell.showPage` + `EgShell.scheduleBackdropCapture`（内部）；`EgPage.addCard` / `attachBackdrop` / `captureBackdrop` | `EgShell.kt`、`EgPage.kt` |
 | `capturePageBackdrop()` 第 400–407 行 | 先隐掉玻璃卡再拍页面，避免卡片文字拍进玻璃底 | `EgPage.captureBackdrop()` | `EgPage.kt` |
 | `refreshCardBackdrops()` 第 316–327 行 | 切页后把每张卡玻璃底换到新页面 | `EgCardDeck.refreshBackdrops(full)` / `EgPage.attachBackdrop(full)` | `EgCardDeck.kt`、`EgPage.kt` |
-| `ballTapped()` 第 5658–5676 行 | 点球解除静止态、恢复牌堆、置顶本页主卡 | `EgShell.onBallTap` + `EgShell.openCard` / `expandDeck` | `EgShell.kt` |
-| `ensurePageCard(page, bringToTop)` 第 5682–5702 行 | 本页主卡入口：已有置顶，没有才创建 | 业务自行在 `onBallTap` 里用 `deck.push` 实现；框架不记“本页主卡”归属 | — |
+| `ballTapped()` 第 5658–5676 行 | 解除静止态、恢复牌堆、置顶本页主卡 | 业务自行调 `EgShell.openCard` / `expandDeck`；框架不再提供对应入口回调 | `EgShell.kt` |
+| `ensurePageCard(page, bringToTop)` 第 5682–5702 行 | 本页主卡入口：已有置顶，没有才创建 | 业务自行在开卡处用 `deck.push` 实现；框架不记“本页主卡”归属 | — |
 | 整页装配（`content` / `overlay` / `dock` 三层） | 页面容器、牌堆舞台、Dock 依次 addView | `EgShell` 内部四层：`content` → `deck` → `dock` → `morph` | `EgShell.kt` |
 
 ### 1.2 行、组与卡片
@@ -49,7 +49,7 @@
 | --- | --- | --- | --- |
 | `smartCardSize()` 第 3961–3978 行 | 卡片尺寸：min(89vw, 420dp, (可用高-190dp) × 1285/1660) | `EgCardDeck.cardSize()`；阈值 `maxCardWidthDp` / `cardHeightReserveDp` / `cardAspect` | `EgCardDeck.kt` |
 | `ensureDeckStage(full)` 第 3985–4009 行 | 压暗 + 模糊舞台层（背景 ImageView + scrim） | `EgCardDeck.ensureStage()`（内部） | 同上 |
-| `pushCard(body, primary, scrollBody, footer)` 第 4011–4139 行 | 推卡：包 ScrollView、裁背景、加盾牌、从球长出来 | `EgCardDeck.push(body, footer, scrollBody)`；`EgShell.openCard` | 同上 |
+| `pushCard(body, primary, scrollBody, footer)` 第 4011–4139 行 | 推卡：包 ScrollView、裁背景、加盾牌、从中心长出来 | `EgCardDeck.push(body, footer, scrollBody)`；`EgShell.openCard` | 同上 |
 | `DeckGesture` 内部类 第 4213–4336 行 | 横向拖牌拦截、速度判定、回位 / 翻页 | `EgCardDeck.DeckGesture`（内部），经 `EgGlassPanel.touchInterceptor / touchHandler` 接线 | `EgCardDeck.kt`、`EgGlassPanel.kt` |
 | `bindCardGestures(card)` 第 4338–4343 行 | 把手势接到面板拦截 / 触摸回调 | `EgCardDeck.bindGestures(card)`（内部） | `EgCardDeck.kt` |
 | `attachDeckLock(vararg targets)` 第 4349–4357 行 | 横向控件按下锁牌堆 | `EgCardDeck.lockDeckWhileTouching(vararg targets)` | 同上 |
@@ -58,13 +58,13 @@
 | `renderDeck(progress, animate)` 第 4455–4543 行 | 按槽位渲染各卡姿态、点击态、层级脏标记 | `EgCardDeck.render(p, animate)`（内部） | `EgCardDeck.kt` |
 | `restackCards()` 第 4545–4567 行 | 统一卡片尺寸后重排落位 | `EgCardDeck.restack(animate)` | 同上 |
 | `commitDeck(target)` 第 4569–4597 行 / `settleDeck(target)` 第 4599–4657 行 | 落定提交翻页 / 吸附动画 | `EgCardDeck.commit(target)` / `settle(target)`（内部） | 同上 |
-| `collapseAll()` 第 4660–4703 行 | 点空白：全部缩回球、露球、记 `deckDismissed` | `EgCardDeck.collapseAll()`；`deckDismissed` 状态由业务字段补记（见第 3 节坑 5） | 同上 |
-| `restoreCards()` 第 4706–4735 行 | 点球从球展开牌堆 | `EgCardDeck.restore()` | 同上 |
+| `collapseAll()` 第 4660–4703 行 | 点空白：全部缩回中心、记 `deckDismissed` | `EgCardDeck.collapseAll()`；`deckDismissed` 状态由业务字段补记（见第 3 节坑 5） | 同上 |
+| `restoreCards()` 第 4706–4735 行 | 重新展开牌堆 | `EgCardDeck.restore()` | 同上 |
 | `closeTop()` 第 4737–4774 行 | 关闭最上一张 | `EgCardDeck.closeTop()` | 同上 |
 | `closeAll()` 第 4776–4796 行 | 整副牌真销毁 | `EgCardDeck.closeAll()` | 同上 |
 | `removeCard(v)` 第 4798–4814 行 | 业务主动摘卡后恢复父卡透明度 | 业务自行调 `closeTop()` / `restack(animate=true)` | 同上 |
-| `MorphView.kt` 整文件 | 球 ↔ 卡全屏过场层 | `EgMorphView` | `EgMorphView.kt` |
-| `DockView.kt` 整文件（几何第 191–235 行） | 胶囊 + 球 + 镜片 + 管理条 | `EgDock` + `EgDockGeometry` | `EgDock.kt`、`EgDockGeometry.kt` |
+| `MorphView.kt` 整文件 | 矩形 ↔ 卡全屏过场层 | `EgMorphView` | `EgMorphView.kt` |
+| `DockView.kt` 整文件（几何第 191–235 行） | 胶囊 + 镜片 + 管理条 | `EgDock` + `EgDockGeometry` | `EgDock.kt`、`EgDockGeometry.kt` |
 | `SplitGroupView.kt` 整文件 | 组条分裂容器 | `EgSplitGroup` | `EgSplitGroup.kt` |
 | `SwipeEditRow.kt` 整文件 | 左滑编辑手势壳 | `EgSwipeRow` | `EgSwipeRow.kt` |
 | `AfterLayout.kt` 整文件 | 下一帧布局后执行队列 | `EgAfterLayout` | `EgAfterLayout.kt` |
@@ -155,32 +155,31 @@
 **可执行动作**
 1. 舞台、背景快照、牌堆手势、拖回翻页、落定吸附、层级脏标记全部由 `EgCardDeck` 内置，不再自己写 `ensureDeckStage` / `renderDeck` / `DeckGesture` / `restackCards`。
 2. 开卡：`deck.push(body, footer = bar, scrollBody = true)`；搜索 / 筛选类固定头卡传 `scrollBody = false`。
-3. 锚点接球：`deck.anchorProvider = { dock.ballCenterOnScreen() }`。
-4. 横向滚动控件（类型条等）按下锁牌堆：`deck.lockDeckWhileTouching(typeStrip)`，否则长按类型条再横拖会把整张卡拖走。
-5. 关闭：顶卡 `deck.closeTop()`；整副销毁 `deck.closeAll()`；点空白收起由框架 `collapseAll()` 处理，再点球 `restore()`。
+3. 横向滚动控件（类型条等）按下锁牌堆：`deck.lockDeckWhileTouching(typeStrip)`，否则长按类型条再横拖会把整张卡拖走。
+4. 关闭：顶卡 `deck.closeTop()`；整副销毁 `deck.closeAll()`；点空白收起由框架 `collapseAll()` 处理，再 `restore()` 展开。
 
 **框架已经内置、不用自己写的**
-- 舞台压暗层与模糊背景图；卡片从球长成的属性动画；后层升起；左滑翻下一张 / 右滑翻回上一张（一级返回栈）；速度 + 位移吸附；后层盾牌挡住关闭键与滚动；卡片尺寸统一。
+- 舞台压暗层与模糊背景图；卡片从中心长成的属性动画；后层升起；左滑翻下一张 / 右滑翻回上一张（一级返回栈）；速度 + 位移吸附；后层盾牌挡住关闭键与滚动；卡片尺寸统一。
 
 **仍要自己写的**
 - “本页主卡”归属与置顶逻辑（原 `ensurePageCard`）；多层导航栈（框架返回栈只记一级）；卡片业务数据的保存 / 恢复；关闭前是否拦截确认。
 
 **验收标准**
-- 连续推入多张卡：第一张从球长出，后续从后层升起；横拖前卡可翻页 / 回翻，松手吸附正确。
+- 连续推入多张卡：第一张从中心长出，后续从后层升起；横拖前卡可翻页 / 回翻，松手吸附正确。
 - 一屏多张卡时拖动不掉帧（无拖动帧 `bringChildToFront`、无 `onDraw` 新建 Paint）。
 
-### Step 6 收口到 EgShell（切页、背景快照、球隐现）
+### Step 6 收口到 EgShell（切页、背景快照、牌堆隐现）
 
 **可执行动作**
 1. 用 `EgShell(context)` 替换原来的根 `content` + `overlay` + `dock` 手工装配；`setPages(listOf(...))` 传入各 `EgPage`。
-2. `dock.labels` 设导航文案；`onBallTap` 里按当前页 push 主卡；`onPageChanged` 里刷新页内数据。
+2. `dock.labels` 设导航文案；开卡处按当前页 `openCard` 主卡；`onPageChanged` 里刷新页内数据。
 3. 背景快照由 `EgShell` 切页后 280ms 拍一次，同时喂 Dock、牌堆、所有玻璃卡；窗口尺寸变化后调 `shell.refreshBackdrops()`。
-4. 球隐现：有卡时 `openCard` 自动藏球居中，牌堆收空后 `onEmpty` 回调里露球复位（框架已接线）。
+4. 牌堆空了之后由 `onEmpty` 回调复位 Dock（框架已接线）。
 5. Activity `onDestroy` 调 `shell.dispose()`，清 `EgAfterLayout` 排队任务与过场层。
 
 **验收标准**
 - 三页切换无空白帧；新页压入、旧页位移退出；背景快照全页共用一次。
-- 开卡藏球、收卡露球时序正确；销毁后没有残留的后台任务或位图。
+- 开卡、收卡时序正确；销毁后没有残留的后台任务或位图。
 
 ---
 
@@ -206,15 +205,15 @@
 
 ### 坑 4 点 Dock 两侧空白也切页（没做 hitCell 边界判定）
 
-- **现象**：点胶囊左边留白、球与胶囊之间、底部留白，居然也切了页。
+- **现象**：点胶囊左边留白、底部留白，居然也切了页。
 - **原因**：命中结果被 `coerceIn(0, count-1)` 归到首格 / 末格，没先判横向是否在胶囊内、纵向是否在条高内。
-- **解法**：用 `EgDockGeometry.cellAt(x, y, barHeight)`，返回 -1 表示“这一下不该切页”；`hitBall` 单独判球区。
+- **解法**：用 `EgDockGeometry.cellAt(x, y, barHeight)`，返回 -1 表示“这一下不该切页”。
 
 ### 坑 5 牌堆收起后切页又自己弹回来（没记 deckDismissed 之类的状态）
 
 - **现象**：点空白收起整副牌，切到别的页再切回来，卡片又自动弹出来。
 - **原因**：旧 `go()` 第 303 行用 `deckDismissed` 标记“用户已主动收起”，切页只换页面、不恢复；框架 `EgCardDeck` 只暴露 `isCollapsed`，这个业务静止标记需要自己记。
-- **解法**：业务维护 `var deckDismissed = false`：`collapseAll()` 回调里置 true，主动 `push` / `restore` / 点球时置 false；切页恢复牌堆前先判断该标记。
+- **解法**：业务维护 `var deckDismissed = false`：`collapseAll()` 回调里置 true，主动 `push` / `restore` 时置 false；切页恢复牌堆前先判断该标记。
 
 ### 坑 6 长按类型条再横拖把整张卡拖走（没 lockDeckWhileTouching）
 
@@ -250,10 +249,10 @@
 
 ## 4. 框架没覆盖 / 要自己实现的部分
 
-### 4.1 星芒球原图 / 新玻璃质感
+### 4.1 独立悬浮按钮 / 图标绘制
 
-- **现状**：原版是两张 40KB 缎面 PNG（亮 / 暗各一张）。框架已换成新的星芒玻璃球：`EgStarGlass` 用四段三次贝塞尔（K=0.275）+ 径向渐变画暖白中心 → 银灰翼尖的四芒星，外面包一颗九层代码渐变的冷灰玻璃球；`EgStarGlassButton`、`EgDock` 球、`EgSparkle` 三处同一份画法，仍然零位图。
-- **要做的**：需要别的贴图质感时，把自己的 drawable 塞进自定义 View 里画（参照 `EgStarGlassButton` 的 onDraw 位置）；框架不提供 PNG 资源位。想微调比例改 `EgDimens.STAR_GLYPH_RATIO` / `STAR_BEZIER_K`，想微调色板改 `EgStarGlass` 内的 `NIGHT` / `DAY`。
+- **现状**：原先框架内置过一个独立的悬浮玻璃按钮及其图标渲染器；该部分已从框架中移除、不再保留。框架仍不带任何 PNG / 位图资源。
+- **要做的**：需要自定义图标或悬浮按钮质感时，把自己的 drawable 塞进自定义 View 里画；框架不提供对应资源位。
 
 ### 4.2 导航栈与“上一张滑回”细节
 
@@ -283,7 +282,7 @@
 - 列表侧滑删除：框架 `EgSwipeRow` **刻意不提供删除手势**，删除只能出现在明确管理态；管理态选中 / 多选 / 批量操作由业务自己实现。
 - 表单控件：输入框、下拉、分段选择器、滑块等框架未提供，用系统控件或自绘后嵌入 `EgGlassPanel` / `EgChildRow`。
 - 空状态 / 错误态：原 `emptyBlock(kind, title, desc)` 属于业务视图，框架未抽。
-- 自定义过场：`EgMorphView` 已就位，但“球 → 卡”的业务起始 / 终点矩形由 `EgCardDeck.anchorRect` / `topCardRect` 提供，定制动画逻辑自己写。
+- 自定义过场：`EgMorphView` 已就位，但“矩形 → 卡”的业务起始 / 终点矩形由 `EgCardDeck.topCardRect()` 提供，定制动画逻辑自己写。
 
 ---
 

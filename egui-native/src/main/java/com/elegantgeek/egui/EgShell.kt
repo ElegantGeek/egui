@@ -9,19 +9,18 @@ import android.widget.FrameLayout
 /**
  * 整套骨架：页面 + 牌堆 + Dock 的一次性装配。
  *
- * 层次（自下而上）：`content`（页面） → `deck`（牌堆 / 舞台） → `dock`（胶囊 + 星芒球） → `morph`（过场层）。
+ * 层次（自下而上）：`content`（页面） → `deck`（牌堆 / 舞台） → `dock`（胶囊） → `morph`（过场层）。
  *
  * 它负责三件容易被写错的事：
  * 1. **页只拍一次背景**：切页后 280ms 拍一张页面快照，同时喂给 Dock 和所有玻璃卡，
  *    所以一屏十块玻璃也只有一次模糊成本；
  * 2. **切页不出现空白帧**：新页从侧边压进来、旧页只位移退出，不参与 alpha 动画；
- * 3. **球的隐现**：有卡片时球藏起来、胶囊居中；牌堆收进球里球再出现。
+ * 3. **牌堆隐现**：有卡片时收起牌堆，牌堆清空后复位 Dock。
  *
  * ```kotlin
  * val shell = EgShell(context)
  * shell.setPages(listOf(rulesPage, marksPage, settingsPage))
  * shell.dock.labels = listOf("规则", "标记", "设置")
- * shell.onBallTap = { shell.openCard(editorBody, footer = bar) }
  * setContentView(shell)
  * ```
  */
@@ -49,11 +48,8 @@ class EgShell @JvmOverloads constructor(
     /** 底部导航。 */
     val dock = EgDock(context)
 
-    /** 可选的球 → 卡过场层。牌堆自己已经会做"从球长出来"的属性动画，这一层留给自定义过场。 */
+    /** 可选的过场层。牌堆自己已经会做"从中心长出来"的属性动画，这一层留给自定义过场。 */
     val morph = EgMorphView(context)
-
-    /** 点星芒球、且牌堆是空的时候回调——在这里 push 一张"本页主卡"。 */
-    var onBallTap: (() -> Unit)? = null
 
     /** 切页完成回调。 */
     var onPageChanged: ((Int) -> Unit)? = null
@@ -61,8 +57,8 @@ class EgShell @JvmOverloads constructor(
     /**
      * 牌堆张数变化（对外通道）。
      *
-     * [EgCardDeck.onCountChanged] 已经被本类用来控制星芒球显隐，**对外请用这个**，
-     * 不要直接覆盖 deck 的那个回调，否则球会不再消失。
+     * [EgCardDeck.onCountChanged] 已经被本类用来复位 Dock，**对外请用这个**，
+     * 不要直接覆盖 deck 的那个回调。
      */
     var onDeckCountChanged: ((Int) -> Unit)? = null
 
@@ -84,26 +80,16 @@ class EgShell @JvmOverloads constructor(
         addView(dock, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         addView(morph, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-        deck.anchorProvider = { dock.ballCenterOnScreen() }
         deck.onEmpty = {
-            dock.ballHidden = false
             dock.resetBar()
         }
         deck.onCountChanged = { count ->
-            if (count == 0) dock.ballHidden = false
             onDeckCountChanged?.invoke(count)
         }
 
         dock.skin = skin
         dock.index = 0
         dock.onSelect = { i -> showPage(i) }
-        dock.onBallTap = {
-            when {
-                deck.isCollapsed -> expandDeck()
-                deck.cards.isEmpty() -> onBallTap?.invoke()
-                else -> Unit
-            }
-        }
     }
 
     /** 设置页面列表。第一页立即显示。 */
@@ -201,12 +187,10 @@ class EgShell @JvmOverloads constructor(
     }
 
     /**
-     * 打开一张卡：推进牌堆，同时把星芒球藏起来、胶囊居中。
-     * 球在 [EgDurations.CARD_EXPAND_MS] 之后才淡出完，卡片就是从那个点长出来的。
+     * 打开一张卡：推进牌堆。
      */
     @JvmOverloads
     fun openCard(body: View, footer: View? = null, scrollBody: Boolean = true): EgGlassPanel {
-        dock.ballHidden = true
         return deck.push(body, footer, scrollBody)
     }
 
@@ -215,10 +199,9 @@ class EgShell @JvmOverloads constructor(
         deck.collapseAll()
     }
 
-    /** 从球里重新展开牌堆。 */
+    /** 重新展开牌堆。 */
     fun expandDeck() {
         if (deck.cards.isEmpty()) return
-        dock.ballHidden = true
         deck.restore()
     }
 
