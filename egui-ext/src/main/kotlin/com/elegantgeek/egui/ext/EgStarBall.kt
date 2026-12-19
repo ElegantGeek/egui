@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,7 +99,7 @@ fun EgStarGlassButton(
     }
     Canvas(
         modifier = modifier
-            .size(size)
+            .size(width = size, height = size)
             .graphicsLayer { alpha = if (enabled) 1f else EgTokens.StarDisabledAlpha }
             .pointerInput(enabled) {
                 if (enabled) {

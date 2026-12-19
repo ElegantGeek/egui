@@ -36,7 +36,7 @@ fun EgNativeStarGlassButton(
         modifier = modifier.size(size),
         factory = { ctx ->
             EgNativeStarGlassButton(ctx, skin).apply {
-                diameterDp = diameterDp
+                this.diameterDp = diameterDp
                 setOnClickListener { currentOnClick() }
             }
         },
