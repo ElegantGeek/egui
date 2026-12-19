@@ -17,9 +17,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +41,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,18 +55,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.localPositionOf
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -83,7 +81,6 @@ import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.abs
 
 /** 弹出卡片正文的一行：状态点 + 标题 + 副标题 + 右侧状态。 */
 data class EgCardRow(
@@ -267,7 +264,7 @@ class EgPopupDeckState {
         expanded = false
     }
 
-    /** 返回键：展开态先收起窗口；否则只关闭最上卡片；没有可关闭卡片时交还系统。 */
+    /** 返回键：展开态先收起窗口；否则只关闭最上层一张；没有可关闭卡片时交还系统。 */
     fun handleBack(): Boolean {
         if (expanded) {
             collapseExpanded()
@@ -359,15 +356,14 @@ fun rememberEgPopupDeckState(): EgPopupDeckState = remember { EgPopupDeckState()
 /**
  * 牌堆宿主：铺满父容器。遮罩 +（可选）Miuix textureBlur 背景模糊，居中绘制卡片堆叠。
  *
- * 交互：
- * - 顶卡右上角不再有清除按钮；
- * - 顶部小横条上拉：跟随手势展开为完整窗口；松手超过 30% 或快速上拉（>900dp/s）完全展开；
- * - 展开态：正文正常滚动，返回键或「收起」按钮收起；
- * - 返回键：只关闭最上层一张（dismissTop），无卡片时交还系统；
+ * 触摸事件统一由最外层铺满 Box 上的单一宿主级调度器（[EgDeckTouchRouter]）在
+ * [PointerEventPass.Initial] pass 仲裁，子节点不再挂任何局部 drag / tap 检测器：
+ * - 顶部横条上拉：跟随手势展开为完整窗口；松手超过 30% 或快速上拉（>900dp/s）完全展开；
+ * - 展开态：正文正常滚动，返回键或「收起」按钮收起；调度器 PASSIVE；
  * - 点空白：收起整副牌堆 / 再次点击把同一批卡片按原顺序恢复（不销毁数据）；
  * - 除横条外的卡片区域上滑：关闭当前顶卡（位移 + 淡出 + 下一张浮回）；
- * - 屏幕左右边缘起手横滑：右边缘向左 = 下一张，左边缘向右 = 上一张（可拉回被划走/返回关闭的卡）；
- *   滑到两端时做阻尼拉伸与弹性回弹 overscroll。
+ * - 屏幕左右边缘起手横滑：分类枚举已预留（[EgDeckTouchZone.EDGE_LEFT] / [EgDeckTouchZone.EDGE_RIGHT]），
+ *   本轮暂不实现，命中预留边缘区按普通卡身 / 空白降级处理。
  */
 @Composable
 fun EgPopupDeckHost(
@@ -380,9 +376,33 @@ fun EgPopupDeckHost(
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val viewConfiguration = LocalViewConfiguration.current
 
+    // ---- 单一宿主调度器与几何快照 ----
+    val router = remember { EgDeckTouchRouter() }
+    var hostCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var hostWidthPx by remember { mutableFloatStateOf(1f) }
     var hostHeightPx by remember { mutableFloatStateOf(1f) }
+    var topCardRect by remember { mutableStateOf<EgDeckRect?>(null) }
+    var handleRect by remember { mutableStateOf<EgDeckRect?>(null) }
+    var toolbarRect by remember { mutableStateOf<EgDeckRect?>(null) }
+
+    // 预留边缘热区几何（左右边缘横滑由后续接入，本轮仅参与分类降级）。
+    val edgeStripPx = with(density) { EgEdgeGesture.SystemGestureStripDp.dp.toPx() }
+    val edgeBandPx = with(density) { EgEdgeGesture.BandDp.dp.toPx() }
+
+    val geometry = EgDeckGeometry(
+        hostWidth = hostWidthPx,
+        hostHeight = hostHeightPx,
+        topCard = topCardRect,
+        handle = handleRect,
+        toolbar = toolbarRect,
+        edgeStripPx = edgeStripPx,
+        edgeBandPx = edgeBandPx,
+    )
+    // 派生值在手势协程内通过快照读取，避免 key=Unit 的 pointerInput 闭包捕获陈旧值。
+    val geometryState = remember { mutableStateOf(geometry) }
+    geometryState.value = geometry
 
     // ---- 顶部横条上拉展开 ----
     val expandAnim = remember { Animatable(0f) }
@@ -407,174 +427,121 @@ fun EgPopupDeckHost(
         }
     }
 
-    // ---- 左右边缘浏览历史手势 ----
-    var edgeDragging by remember { mutableStateOf(false) }
-    var edgeDragDirection by remember { mutableIntStateOf(0) } // +1 上一张（右滑），-1 下一张（左滑）
-    var edgeDragPx by remember { mutableFloatStateOf(0f) } // 正数=手指移动距离
-    val edgeSettle = remember { Animatable(0f) }
-    var edgeJob by remember { mutableStateOf<Job?>(null) }
-    val edgeThresholdPx = EgEdgeGesture.thresholdPx(with(density) { 88.dp.toPx() }, hostWidthPx, 0.18f)
-    val edgeStripPx = with(density) { EgEdgeGesture.SystemGestureStripDp.dp.toPx() }
-    val edgeBandPx = with(density) { EgEdgeGesture.BandDp.dp.toPx() }
-    val edgeMaxOverscrollPx = with(density) { EgEdgeGesture.OverscrollDp.dp.toPx() }
+    // ---- 卡身上滑关闭（位移 / 回弹动画由宿主维护，传给顶卡）----
+    val bodySettle = remember { Animatable(0f) }
+    var bodyDragUpPx by remember { mutableFloatStateOf(0f) }
+    var bodyActive by remember { mutableStateOf(false) }
+    val bodyThresholdPx = maxOf(
+        with(density) { 76.dp.toPx() },
+        (topCardRect?.h ?: 1f) * 0.12f,
+    )
 
-    val startEdgeGesture: (Int) -> Unit = { dir ->
-        edgeJob?.cancel()
-        edgeJob = null
-        edgeDragDirection = dir
-        edgeDragPx = 0f
-        edgeDragging = true
-    }
+    val config = EgDeckTouchConfig(
+        touchSlopPx = viewConfiguration.touchSlop,
+        handleFullDragPx = expandThresholdPx,
+        handleCommitFraction = expandCommitFraction,
+        handleFlingVelocityPx = expandFlingVelocity,
+        bodyThresholdPx = bodyThresholdPx,
+    )
+    val configState = remember { mutableStateOf(config) }
+    configState.value = config
 
-    val finishEdgeGesture: () -> Unit = finish@{
-        if (!edgeDragging) return@finish
-        val dir = edgeDragDirection
-        val traveled = edgeDragPx
-        val canNavigate = if (dir < 0) state.canGoNext else state.canGoPrevious
-        val commit = EgEdgeGesture.commit(canNavigate, traveled, edgeThresholdPx)
-        edgeDragging = false
-        edgeJob = scope.launch {
-            edgeSettle.snapTo(traveled)
-            if (commit) {
-                edgeSettle.animateTo(hostWidthPx * 0.35f, tween(110))
-                if (dir < 0) state.goNext() else state.goPrevious()
-                edgeSettle.snapTo(0f)
-            } else {
-                edgeSettle.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(dampingRatio = if (canNavigate) 0.62f else 0.38f, stiffness = 280f),
-                )
-            }
-            edgeDragPx = 0f
-            edgeDragDirection = 0
-        }
-    }
-
-    val cancelEdgeGesture: () -> Unit = {
-        if (edgeDragging) {
-            edgeDragging = false
-            val traveled = edgeDragPx
-            edgeJob?.cancel()
-            edgeJob = scope.launch {
-                edgeSettle.snapTo(traveled)
-                edgeSettle.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 300f))
-            }
-            edgeDragPx = 0f
-            edgeDragDirection = 0
-        }
-    }
-
-    val edgeSignedPx = (if (edgeDragging) edgeDragPx else edgeSettle.value) * edgeDragDirection
-    val edgeHasTarget = edgeDragDirection != 0 &&
-        if (edgeDragDirection < 0) state.canGoNext else state.canGoPrevious
-    val stackEdgeOffsetX = if (edgeHasTarget) {
-        edgeSignedPx * 0.34f
-    } else {
-        (edgeSignedPx * 0.16f).coerceIn(-edgeMaxOverscrollPx, edgeMaxOverscrollPx)
-    }
-    val edgeStretchScaleX = if (edgeDragDirection != 0 && !edgeHasTarget) {
-        1f + (abs(stackEdgeOffsetX) / edgeMaxOverscrollPx.coerceAtLeast(1f)) * 0.055f
-    } else {
-        1f
-    }
-
-    // ---- 横条拖动回调 ----
-    val onExpandDragStart: () -> Unit = {
+    // 调度器回调 → 状态 / 动画接线。
+    router.onHandleClaim = {
         if (!state.expanded) {
-            edgeJob?.cancel()
             handDragging = true
             handProgress = 0f
         }
     }
-    val onExpandDragBy: (Float) -> Unit = { dy ->
-        if (handDragging) {
-            handProgress = EgExpandGesture.progress(handProgress, dy, expandThresholdPx)
-        }
-    }
-    val onExpandRelease: (Float) -> Unit = { velocityY ->
-        if (handDragging) {
-            val success = EgExpandGesture.shouldExpand(
-                progress = handProgress,
-                velocityYPx = velocityY,
-                commitFraction = expandCommitFraction,
-                flingVelocityPx = expandFlingVelocity,
-            )
-            val start = handProgress
-            handDragging = false
-            scope.launch {
-                expandAnim.snapTo(start)
-                if (success) {
-                    // 先提交展开态，再补升起过渡，避免动画期间状态未落定导致全屏层不显示。
-                    state.expandTop()
-                    expandAnim.animateTo(1f, tween(220))
-                } else {
-                    expandAnim.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 300f))
-                }
-            }
-        }
-    }
-    val onExpandCancel: () -> Unit = {
-        if (handDragging) {
-            val start = handProgress
-            handDragging = false
-            scope.launch {
-                expandAnim.snapTo(start)
+    router.onHandleProgress = { handProgress = it }
+    router.onHandleRelease = { progress, velocityY, committed ->
+        val start = progress
+        handDragging = false
+        scope.launch {
+            expandAnim.snapTo(start)
+            if (committed) {
+                // 先提交展开态，再补升起过渡，避免动画期间状态未落定导致全屏层不显示。
+                state.expandTop()
+                expandAnim.animateTo(1f, tween(220))
+            } else {
                 expandAnim.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 300f))
             }
         }
     }
+    router.onBodyClaim = {
+        bodyActive = true
+        bodyDragUpPx = 0f
+    }
+    router.onBodyDrag = { bodyDragUpPx = it }
+    router.onBodyRelease = { dragUp, dismissed ->
+        bodyActive = false
+        val top = state.topCard
+        scope.launch {
+            if (dismissed && top != null) {
+                val h = (topCardRect?.h ?: 1f).coerceAtLeast(1f)
+                bodySettle.snapTo(dragUp)
+                bodySettle.animateTo(dragUp - h * 1.15f, tween(EgTokens.POPUP_EXIT_MS))
+                state.dismissCard(top.id)
+            } else if (dragUp > 0f) {
+                bodySettle.snapTo(dragUp)
+                bodySettle.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 420f))
+            }
+            bodyDragUpPx = 0f
+            bodySettle.snapTo(0f)
+        }
+    }
+    router.onBlankTap = { state.toggleHidden() }
 
-    // 卡身上滑关闭：展开进度一旦抬起即禁用，避免与横条上拉展开抢手势。
-    val bodyGesturesEnabled = !state.expanded && !state.hidden && displayExpandProgress < 0.02f && !edgeDragging
-    // 横条上拉展开：自身拖动期间必须保持附着——不能跟着展开进度抬高就卸下 pointerInput，
-    // 否则手势中途被取消、进度回零，表现为「横条拖不动」。
-    val handleGesturesEnabled = !state.expanded && !state.hidden && !edgeDragging
-    val edgeGesturesEnabled = state.isShowing && !state.hidden && !state.expanded && displayExpandProgress < 0.02f
+    val toHostRect: (LayoutCoordinates) -> EgDeckRect = { coords ->
+        val host = hostCoords
+        val p = if (host != null) {
+            coords.localPositionOf(host)
+        } else {
+            Offset(coords.size.width / 2f, coords.size.height / 2f)
+        }
+        EgDeckRect(p.x, p.y, coords.size.width.toFloat(), coords.size.height.toFloat())
+    }
 
-    // 宿主级边缘横滑：在 Main pass 抢先认领两侧热区内的语义方向横滑，避免被下方导航返回手势抢走；
-    // 热区内不命中语义方向（反向 / 跨轴）时不消费，交还卡片正文上滑、横条上拉与点击。
-    val edgeHostGestureModifier = if (edgeGesturesEnabled) {
-        Modifier.pointerInput(edgeGesturesEnabled) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                val hit = EgEdgeGesture.classify(down.position.x, hostWidthPx, edgeStripPx, edgeBandPx)
-                if (hit.side == EgEdgeSide.NONE) return@awaitEachGesture
-                val slop = viewConfiguration.touchSlop
-                val startX = down.position.x
-                var claimed = false
-                var traveled = 0f
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Main)
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-                    val multiPointer = event.changes.any { it.id != down.id && it.pressed }
-                    if (multiPointer) {
-                        if (claimed) cancelEdgeGesture()
-                        return@awaitEachGesture
-                    }
-                    if (!change.pressed) {
-                        if (claimed) finishEdgeGesture()
-                        return@awaitEachGesture
-                    }
-                    if (!claimed && change.isConsumed) return@awaitEachGesture
-                    val dx = change.positionChange().x
-                    if (!claimed) {
-                        val totalDx = change.position.x - startX
-                        if (!EgEdgeGesture.matchesDirection(hit.side, totalDx)) {
-                            if (abs(totalDx) > slop) return@awaitEachGesture
-                            continue
-                        }
-                        if (abs(totalDx) <= slop) continue
-                        claimed = true
-                        startEdgeGesture(hit.direction)
-                    }
-                    change.consume()
-                    traveled += if (hit.direction > 0) dx else -dx
-                    edgeDragPx = traveled.coerceAtLeast(0f)
+    // 唯一的宿主级触摸调度器：key=Unit，不随状态 / 进度重启或卸载；Initial pass 先于所有子节点观察。
+    val deckGestureModifier = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val geom = geometryState.value
+            val cfg = configState.value
+            val mode = when {
+                state.expanded -> EgDeckMode.EXPANDED
+                !state.isShowing -> EgDeckMode.EMPTY
+                state.hidden -> EgDeckMode.HIDDEN
+                else -> EgDeckMode.STACK
+            }
+            val decision = router.down(down.id, down.position.x, down.position.y, mode, geom, cfg)
+            if (decision.passive) {
+                return@awaitEachGesture
+            }
+            if (decision.consumeDown) down.consume()
+
+            val tracker = VelocityTracker()
+            tracker.addPointerInputChange(down)
+            val currentId = down.id
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == currentId } ?: return@awaitEachGesture
+                val multiPointer = event.changes.any { it.id != currentId && it.pressed }
+                if (multiPointer) {
+                    router.cancel()
+                    return@awaitEachGesture
                 }
+                if (!change.pressed) {
+                    tracker.addPointerInputChange(change)
+                    val velocityY = tracker.calculateVelocity().y
+                    router.up(currentId, velocityY, geom, cfg)
+                    return@awaitEachGesture
+                }
+                tracker.addPointerInputChange(change)
+                router.move(currentId, change.position.x, change.position.y, geom, cfg)
+                if (router.isClaimed) change.consume()
             }
         }
-    } else {
-        Modifier
     }
 
     AnimatedVisibility(
@@ -586,10 +553,11 @@ fun EgPopupDeckHost(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(edgeHostGestureModifier)
-                .onSizeChanged {
-                    hostWidthPx = it.width.toFloat().coerceAtLeast(1f)
-                    hostHeightPx = it.height.toFloat().coerceAtLeast(1f)
+                .then(deckGestureModifier)
+                .onGloballyPositioned { coords ->
+                    hostCoords = coords
+                    hostWidthPx = coords.size.width.toFloat().coerceAtLeast(1f)
+                    hostHeightPx = coords.size.height.toFloat().coerceAtLeast(1f)
                 },
         ) {
             // 退场计时：关闭或暂存的卡片在动画结束后从 leaving 列表移除（数据仍在历史列表中）。
@@ -602,7 +570,7 @@ fun EgPopupDeckHost(
                 }
             }
 
-            // 遮罩 + 背景模糊：点空白切换整副牌堆的隐藏 / 恢复，不销毁数据。
+            // 遮罩 + 背景模糊：空白点击 toggle 由宿主调度器统一仲裁，遮罩本身不再挂 tap 检测器。
             if (backdrop != null) {
                 Box(
                     modifier = Modifier
@@ -618,8 +586,7 @@ fun EgPopupDeckHost(
                                     ),
                                 ),
                             ),
-                        )
-                        .pointerInput(Unit) { detectTapGestures { state.toggleHidden() } },
+                        ),
                 )
             } else {
                 Box(
@@ -632,8 +599,7 @@ fun EgPopupDeckHost(
                                     Color.Black.copy(alpha = if (palette.night) 0.78f else 0.56f),
                                 ),
                             ),
-                        )
-                        .pointerInput(Unit) { detectTapGestures { state.toggleHidden() } },
+                        ),
                 )
             }
 
@@ -660,15 +626,16 @@ fun EgPopupDeckHost(
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     val expandLiftPx = with(density) { 34.dp.toPx() } * displayExpandProgress
+                    // 卡身上滑位移：跟随手指 / 回弹动画，由宿主统一维护后传给顶卡。
+                    val bodyUpOffsetPx = if (bodyActive) -bodyDragUpPx else -bodySettle.value
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .zIndex(1f)
                             .graphicsLayer {
-                                translationX = stackEdgeOffsetX
                                 translationY = -expandLiftPx
                                 val baseScale = 1f - displayExpandProgress * 0.06f
-                                scaleX = baseScale * (1f + displayExpandProgress * 0.03f) * edgeStretchScaleX
+                                scaleX = baseScale * (1f + displayExpandProgress * 0.03f)
                                 scaleY = baseScale * (1f + displayExpandProgress * 0.03f)
                                 alpha = (1f - displayExpandProgress * 0.88f).coerceIn(0f, 1f)
                             }
@@ -688,37 +655,11 @@ fun EgPopupDeckHost(
                                     isTop = isTop,
                                     isLeaving = isLeaving,
                                     state = state,
-                                    bodyGesturesEnabled = bodyGesturesEnabled,
-                                    handleGesturesEnabled = handleGesturesEnabled,
-                                    onExpandDragStart = onExpandDragStart,
-                                    onExpandDragBy = onExpandDragBy,
-                                    onExpandRelease = onExpandRelease,
-                                    onExpandCancel = onExpandCancel,
+                                    bodyUpOffsetPx = bodyUpOffsetPx,
+                                    toHostRect = toHostRect,
+                                    onCardGeometry = { if (isTop) topCardRect = it },
+                                    onHandleGeometry = { if (isTop) handleRect = it },
                                 )
-                            }
-                        }
-                    }
-
-                    // 边缘拖动时跟随手指滑入的目标卡片预览。
-                    if (edgeDragging && edgeHasTarget) {
-                        val preview = if (edgeDragDirection < 0) state.nextPreviewCard else state.previousPreviewCard
-                        if (preview != null) {
-                            val fraction = (edgeDragPx / (edgeThresholdPx * 1.4f)).coerceIn(0f, 1f)
-                            val enterSign = -edgeDragDirection.toFloat()
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .zIndex(90f)
-                                    .graphicsLayer {
-                                        translationX = enterSign * (1f - fraction) * hostWidthPx * 0.55f
-                                        alpha = 0.25f + 0.75f * fraction
-                                        scaleX = 0.94f + 0.06f * fraction
-                                        scaleY = 0.94f + 0.06f * fraction
-                                    }
-                                    .padding(start = 14.dp, end = 14.dp, top = 112.dp, bottom = 72.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                EgPopupCardPreview(preview)
                             }
                         }
                     }
@@ -727,7 +668,10 @@ fun EgPopupDeckHost(
                         state = state,
                         strings = strings,
                         onAddCard = state.addCardAction,
-                        modifier = Modifier.align(Alignment.TopCenter).zIndex(110f),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .zIndex(110f)
+                            .onGloballyPositioned { coords -> toolbarRect = toHostRect(coords) },
                     )
                 }
             }
@@ -849,17 +793,14 @@ private fun EgPopupCardItem(
     isTop: Boolean,
     isLeaving: Boolean,
     state: EgPopupDeckState,
-    bodyGesturesEnabled: Boolean,
-    handleGesturesEnabled: Boolean,
-    onExpandDragStart: () -> Unit,
-    onExpandDragBy: (Float) -> Unit,
-    onExpandRelease: (Float) -> Unit,
-    onExpandCancel: () -> Unit,
+    bodyUpOffsetPx: Float,
+    toHostRect: (LayoutCoordinates) -> EgDeckRect,
+    onCardGeometry: (EgDeckRect) -> Unit,
+    onHandleGeometry: (EgDeckRect) -> Unit,
 ) {
     val palette = LocalEgPalette.current
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
 
     var appeared by remember(card.id) { mutableStateOf(false) }
     LaunchedEffect(card.id) { appeared = true }
@@ -925,85 +866,14 @@ private fun EgPopupCardItem(
         0f
     }
 
-    // 顶卡（除横条外区域）上滑关闭：位移跟随手指、淡出，松手过阈值后继续上滑并关闭。
-    var dragUpPx by remember(card.id) { mutableFloatStateOf(0f) }
-    val settleUp = remember(card.id) { Animatable(0f) }
-    val swipeUpThresholdPx = with(density) { 76.dp.toPx() }
-    val upOffsetPx = -dragUpPx + settleUp.value
-
-    val bodyDragModifier = if (bodyGesturesEnabled && isTop && !card.closing && !isLeaving) {
-        Modifier.pointerInput(card.id) {
-            detectVerticalDragGestures(
-                onDragStart = { },
-                onVerticalDrag = { change, dragAmount ->
-                    if (dragAmount < 0f || dragUpPx > 0f) {
-                        change.consume()
-                        dragUpPx = (dragUpPx - dragAmount).coerceAtLeast(0f)
-                    }
-                },
-                onDragEnd = {
-                    val threshold = maxOf(swipeUpThresholdPx, cardHeightPx * 0.12f)
-                    if (dragUpPx >= threshold) {
-                        val h = cardHeightPx.coerceAtLeast(1f)
-                        scope.launch {
-                            settleUp.animateTo(dragUpPx - h * 1.15f, tween(EgTokens.POPUP_EXIT_MS))
-                        }
-                        state.dismissCard(card.id)
-                    } else if (dragUpPx > 0f) {
-                        scope.launch {
-                            settleUp.animateTo(dragUpPx, spring(dampingRatio = 0.62f, stiffness = 420f))
-                            dragUpPx = 0f
-                            settleUp.snapTo(0f)
-                        }
-                    }
-                },
-                onDragCancel = {
-                    if (dragUpPx > 0f) {
-                        scope.launch {
-                            settleUp.animateTo(dragUpPx, spring(dampingRatio = 0.62f, stiffness = 420f))
-                            dragUpPx = 0f
-                            settleUp.snapTo(0f)
-                        }
-                    }
-                },
-            )
-        }
-    } else {
-        Modifier
-    }
-
-    // 顶部小横条上拉展开（与卡身上滑关闭按触点区域隔离）。
-    val handleDragModifier = if (handleGesturesEnabled && isTop && !card.closing && !isLeaving) {
-        Modifier.pointerInput(card.id) {
-            val velocityTracker = VelocityTracker()
-            detectDragGestures(
-                onDragStart = {
-                    velocityTracker.resetTracking()
-                    onExpandDragStart()
-                },
-                onDrag = { change, dragAmount ->
-                    change.consume()
-                    velocityTracker.addPointerInputChange(change)
-                    onExpandDragBy(dragAmount.y)
-                },
-                onDragEnd = {
-                    onExpandRelease(velocityTracker.calculateVelocity().y)
-                },
-                onDragCancel = { onExpandCancel() },
-            )
-        }
-        // 横条上的点按在此吞掉，避免泄漏到遮罩的空白收起 toggle。
-        .pointerInput(card.id) { detectTapGestures { } }
-    } else {
-        Modifier
-    }
+    val upOffsetPx = bodyUpOffsetPx
+    val upFadeFraction = (-upOffsetPx / cardHeightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
     val sideExitX by animateFloatAsState(
         targetValue = if (card.exitToSide != 0) card.exitToSide * cardWidthPx * 0.55f else 0f,
         animationSpec = tween(EgTokens.POPUP_EXIT_MS),
         label = "egui-card-side-exit",
     )
-    val upFadeFraction = (-upOffsetPx / cardHeightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
     val shape = RoundedCornerShape(EgTokens.PopupCorner)
     Card(
@@ -1011,9 +881,10 @@ private fun EgPopupCardItem(
             .fillMaxWidth(0.94f)
             .widthIn(max = 420.dp)
             .heightIn(max = 590.dp)
-            .onSizeChanged {
-                cardWidthPx = it.width.toFloat()
-                cardHeightPx = it.height.toFloat().coerceAtLeast(1f)
+            .onGloballyPositioned { coords ->
+                cardWidthPx = coords.size.width.toFloat()
+                cardHeightPx = coords.size.height.toFloat().coerceAtLeast(1f)
+                onCardGeometry(toHostRect(coords))
             }
             .zIndex(
                 when {
@@ -1036,8 +907,7 @@ private fun EgPopupCardItem(
                 scaleX = depthScale * enterScale
                 scaleY = depthScale * enterScale
                 this.alpha = alpha * depthDim * (1f - upFadeFraction * 0.7f)
-            }
-            .pointerInput(card.id) { detectTapGestures { } },
+            },
         cornerRadius = EgTokens.PopupCorner,
         insideMargin = PaddingValues(0.dp),
         colors = CardDefaults.defaultColors(color = colors.surfaceContainer),
@@ -1048,7 +918,7 @@ private fun EgPopupCardItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(EgExpandGesture.HandleTouchHeight)
-                    .then(handleDragModifier),
+                    .onGloballyPositioned { coords -> onHandleGeometry(toHostRect(coords)) },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -1062,8 +932,7 @@ private fun EgPopupCardItem(
                 expanded = false,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .then(bodyDragModifier),
+                    .weight(1f, fill = false),
                 onCancel = {
                     card.onCancel()
                     state.dismissCard(card.id)
@@ -1206,8 +1075,7 @@ private fun EgPopupCardPreview(card: EgPopupCard) {
         modifier = Modifier
             .fillMaxWidth(0.94f)
             .widthIn(max = 420.dp)
-            .heightIn(max = 590.dp)
-            .pointerInput(Unit) { detectTapGestures { } },
+            .heightIn(max = 590.dp),
         cornerRadius = EgTokens.PopupCorner,
         insideMargin = PaddingValues(0.dp),
         colors = CardDefaults.defaultColors(color = colors.surfaceContainer),
@@ -1263,8 +1131,7 @@ private fun EgPopupExpandedLayer(
                 scaleY = 0.92f + 0.08f * clamped
             }
             .clip(topShape)
-            .background(colors.surfaceContainer)
-            .pointerInput(Unit) { detectTapGestures { } },
+            .background(colors.surfaceContainer),
     ) {
         Column(
             modifier = Modifier
