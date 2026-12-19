@@ -64,7 +64,14 @@ class MainActivity : ComponentActivity() {
                 initialColorMode = colorModeState,
                 initialPredictiveBack = predictiveBackEnabled,
                 onPredictiveBackChange = onPredictiveBackChange,
-                extraPage = { padding -> EguiExtPage(padding) },
+                extraPage = { padding ->
+                    val egMode = when (colorMode) {
+                        1, 4 -> com.elegantgeek.egui.EgThemeMode.LIGHT
+                        2, 5, 6 -> com.elegantgeek.egui.EgThemeMode.DARK
+                        else -> com.elegantgeek.egui.EgThemeMode.SYSTEM
+                    }
+                    EguiExtPage(mode = egMode, padding = padding)
+                },
             )
         }
     }

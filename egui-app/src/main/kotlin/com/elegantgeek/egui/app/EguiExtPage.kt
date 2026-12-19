@@ -50,13 +50,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-fun EguiExtPage(padding: PaddingValues = PaddingValues(0.dp)) {
-    val appState = LocalAppState.current
-    val mode = when (appState.colorMode) {
-        1, 4 -> EgThemeMode.LIGHT
-        2, 5, 6 -> EgThemeMode.DARK
-        else -> EgThemeMode.SYSTEM
-    }
+fun EguiExtPage(mode: EgThemeMode = EgThemeMode.SYSTEM, padding: PaddingValues = PaddingValues(0.dp)) {
     EguiTheme(mode = mode) {
         val skin = LocalEgSkin.current
         val colors = MiuixTheme.colorScheme
