@@ -61,7 +61,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.localPositionOf
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -383,9 +383,14 @@ fun EgPopupDeckHost(
     var hostCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var hostWidthPx by remember { mutableFloatStateOf(1f) }
     var hostHeightPx by remember { mutableFloatStateOf(1f) }
+    // 子组件 onGloballyPositioned 记录 root 坐标；构建 geometry 时再换算到宿主局部坐标。
     var topCardRect by remember { mutableStateOf<EgDeckRect?>(null) }
     var handleRect by remember { mutableStateOf<EgDeckRect?>(null) }
     var toolbarRect by remember { mutableStateOf<EgDeckRect?>(null) }
+    val hostOrigin = hostCoords?.positionInRoot() ?: Offset.Zero
+    fun rootToHost(rect: EgDeckRect?): EgDeckRect? = rect?.let {
+        EgDeckRect(it.x - hostOrigin.x, it.y - hostOrigin.y, it.w, it.h)
+    }
 
     // 预留边缘热区几何（左右边缘横滑由后续接入，本轮仅参与分类降级）。
     val edgeStripPx = with(density) { EgEdgeGesture.SystemGestureStripDp.dp.toPx() }
@@ -394,9 +399,9 @@ fun EgPopupDeckHost(
     val geometry = EgDeckGeometry(
         hostWidth = hostWidthPx,
         hostHeight = hostHeightPx,
-        topCard = topCardRect,
-        handle = handleRect,
-        toolbar = toolbarRect,
+        topCard = rootToHost(topCardRect),
+        handle = rootToHost(handleRect),
+        toolbar = rootToHost(toolbarRect),
         edgeStripPx = edgeStripPx,
         edgeBandPx = edgeBandPx,
     )
@@ -493,12 +498,7 @@ fun EgPopupDeckHost(
     router.onBlankTap = { state.toggleHidden() }
 
     val toHostRect: (LayoutCoordinates) -> EgDeckRect = { coords ->
-        val host = hostCoords
-        val p = if (host != null) {
-            coords.localPositionOf(host)
-        } else {
-            Offset(coords.size.width / 2f, coords.size.height / 2f)
-        }
+        val p = coords.positionInRoot()
         EgDeckRect(p.x, p.y, coords.size.width.toFloat(), coords.size.height.toFloat())
     }
 
