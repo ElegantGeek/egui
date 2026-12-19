@@ -27,9 +27,11 @@ class MainActivity : ComponentActivity() {
     private var languageState = 0
     private var predictiveBackEnabled = true
     private var lastEdgeToEdgeKey = Int.MIN_VALUE
+    private var lastLocaleTag = ""
     override fun onCreate(savedInstanceState: Bundle?) {
         colorModeState = savedInstanceState?.getInt(KEY_COLOR_MODE, 0) ?: 0
         languageState = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getInt(KEY_LANGUAGE, 0)
+        lastLocaleTag = resources.configuration.locales[0].toLanguageTag()
         predictiveBackEnabled = savedInstanceState?.getBoolean(KEY_PREDICTIVE_BACK, true) ?: true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             HiddenApiBypass.addHiddenApiExemptions(
@@ -92,6 +94,12 @@ class MainActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         updateEdgeToEdge(colorModeState)
+        val localeTag = newConfig.locales[0].toLanguageTag()
+        if (localeTag != lastLocaleTag) {
+            lastLocaleTag = localeTag
+            // Manifest handles locale changes without recreation; rebuild so Follow System re-resolves.
+            if (languageState == 0) recreate()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

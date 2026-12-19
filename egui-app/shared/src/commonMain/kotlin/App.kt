@@ -19,8 +19,7 @@ import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.TextStyles
 import com.elegantgeek.egui.i18n.AppLanguage
-import com.elegantgeek.egui.i18n.EgLocale
-import com.elegantgeek.egui.i18n.resolveIsChinese
+import com.elegantgeek.egui.i18n.applyAppLanguage
 import ui.AppTheme
 import ui.keyColorFor
 
@@ -47,6 +46,9 @@ fun App(
     val updateAppState: ((AppState) -> AppState) -> Unit = remember {
         { transform -> appState = transform(appState) }
     }
+
+    // Must run before AppTheme/AppContent compose any tr(...) text.
+    applyAppLanguage(appState.language)
 
     val currentOnColorModeChange by rememberUpdatedState(onColorModeChange)
     LaunchedEffect(Unit) {
@@ -87,6 +89,8 @@ fun App(
     initialLanguage: Int = 0,
     onLanguageChange: ((Int) -> Unit)? = null,
 ) {
+    // Keep the global locale flag in sync whenever this overload recomposes with a new AppState.
+    applyAppLanguage(appState.language)
     val currentDensity = LocalDensity.current
     val appDensity = remember(currentDensity, appState.densityScale) {
         Density(

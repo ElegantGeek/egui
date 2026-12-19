@@ -23,11 +23,27 @@ object EgLocale {
 /** 平台系统语言是否为中文。 */
 expect fun systemIsChinese(): Boolean
 
+/** 语言标签是否为中文（zh / zh-CN / zh-Hans 等）。 */
+fun isChineseLanguageTag(languageTag: String?): Boolean = languageTag?.lowercase()?.startsWith("zh") == true
+
+/** 测试/宿主可覆盖的系统语言判断；为 null 时调用平台 [systemIsChinese]。 */
+var systemChineseProvider: (() -> Boolean)? = null
+
 /** 解析最终是否显示中文。 */
 fun resolveIsChinese(language: AppLanguage): Boolean = when (language) {
     AppLanguage.CHINESE -> true
     AppLanguage.ENGLISH -> false
-    AppLanguage.SYSTEM -> systemIsChinese()
+    AppLanguage.SYSTEM -> systemChineseProvider?.invoke() ?: systemIsChinese()
+}
+
+/**
+ * Applies AppState.language to the global [EgLocale] flag.
+ * Called at the top of both App(...) overloads before any tr(...) text composes.
+ */
+fun applyAppLanguage(language: Int): Boolean {
+    val chinese = resolveIsChinese(AppLanguage.from(language))
+    EgLocale.isChinese = chinese
+    return chinese
 }
 
 /**
@@ -640,4 +656,9 @@ private val ZH_MAP: Map<String, String> = mapOf(
     "Option 4" to "选项 4",
     "Option 5" to "选项 5",
     "Option 6" to "选项 6",
+    "Created" to "创建时间",
+    "EndOverlay" to "末尾叠加",
+    "Sphinx of black quartz, judge my vow" to "天地玄黄 宇宙洪荒",
+    "14sp / Bold" to "14sp / 粗体",
+    "17sp / lineHeight 1.2em" to "17sp / 行高 1.2em",
 )

@@ -96,7 +96,7 @@ import kotlin.math.roundToInt
 
 private val PaletteStyleOptions = ThemePaletteStyle.entries.map { it.name }
 private val ColorSpecOptions = ThemeColorSpec.entries.map { it.name }
-private val KeyColorOptions: List<String> get() = listOf(tr("Default")) + ui.KeyColors.map { it.first }
+private val KeyColorOptions: List<String> get() = listOf(tr("Default")) + ui.KeyColors.map { tr(it.first) }
 private val Spec2025SupportedPaletteStyles = setOf(
     ThemePaletteStyle.TonalSpot,
     ThemePaletteStyle.Neutral,

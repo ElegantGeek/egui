@@ -592,7 +592,7 @@ private fun PersistentGlassNavigationRail(
             Route.Glass,
         )
     }
-    val secondaryItems = remember {
+    val secondaryItems = remember(appState.language) {
         listOf(
             GlassNavigationItem(icon = MiuixIcons.Symbol.Custom.toImageVector(), label = tr("Preferences")),
             GlassNavigationItem(icon = MiuixIcons.Symbol.Wallpaper.toImageVector(), label = tr("Glass")),

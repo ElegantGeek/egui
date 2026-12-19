@@ -32,8 +32,8 @@ import top.yukonga.miuix.kmp.utils.springAnimateToPage
 fun LazyListScope.tabRowSection() {
     item(key = "tabRow") {
         SmallTitle(text = tr("TabRow"))
-        val tabTexts = remember { listOf("Tab 1", "Tab 2", "Tab 3") }
-        val tabTexts1 = remember { listOf("Tab 1", "Tab 2", "Tab 3", "Tab 4", "Tab 5", "Tab 6") }
+        val tabTexts = remember { listOf(tr("Tab 1"), tr("Tab 2"), tr("Tab 3")) }
+        val tabTexts1 = remember { listOf(tr("Tab 1"), tr("Tab 2"), tr("Tab 3"), tr("Tab 4"), tr("Tab 5"), tr("Tab 6")) }
         var selectedTabIndex by remember { mutableIntStateOf(0) }
         val tabListState = rememberLazyListState()
         TabRow(

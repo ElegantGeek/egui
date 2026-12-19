@@ -199,11 +199,15 @@ fun LazyListScope.numberPickerSection(glassBackdrop: Backdrop?) {
 
 private val NumberPickerDemos: List<String> get() = listOf(tr("Time"), tr("Date"), tr("Custom"))
 private val WeekdayLabels: List<String>
-    get() = if (EgLocale.isChinese) {
-        listOf("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
-    } else {
-        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    }
+    get() = listOf(
+        if (EgLocale.isChinese) "星期一" else "Mon",
+        if (EgLocale.isChinese) "星期二" else "Tue",
+        if (EgLocale.isChinese) "星期三" else "Wed",
+        if (EgLocale.isChinese) "星期四" else "Thu",
+        if (EgLocale.isChinese) "星期五" else "Fri",
+        if (EgLocale.isChinese) "星期六" else "Sat",
+        if (EgLocale.isChinese) "星期日" else "Sun",
+    )
 
 private fun daysInMonth(year: Int, month: Int): Int = when (month) {
     2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28

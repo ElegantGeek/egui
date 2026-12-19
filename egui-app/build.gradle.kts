@@ -20,6 +20,7 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.hiddenapibypass)
+    testImplementation("junit:junit:4.13.2")
 }
 
 @Suppress("UnstableApiUsage")
@@ -36,7 +37,7 @@ android {
         minSdk = BuildConfig.MIN_SDK
         targetSdk = BuildConfig.TARGET_SDK
         versionName = BuildConfig.APPLICATION_VERSION_NAME
-        versionCode = 2
+        versionCode = 3
     }
     namespace = BuildConfig.APPLICATION_ID
     val properties = Properties()

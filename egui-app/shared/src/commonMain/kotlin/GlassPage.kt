@@ -140,9 +140,9 @@ private const val OVERLAY_BOTTOM_SHEET = 3
 private const val OVERLAY_HALF_BOTTOM_SHEET = 4
 
 private val LogLevels: List<String> get() = listOf(tr("Verbose"), tr("Debug"), tr("Info"), tr("Warn"), tr("Error"))
-private val LongDropdownItems = (1..20).map { tr("Option $it") }
+private val LongDropdownItems: List<String> get() = (1..20).map { tr("Option $it") }
 
-private val SortOrders: List<String> get() = listOf(tr("Updated"), "Created", tr("Title"))
+private val SortOrders: List<String> get() = listOf(tr("Updated"), tr("Created"), tr("Title"))
 private val PrimaryTabTitles: List<String> get() = listOf(tr("Sound"), tr("Haptics"))
 private val ScrollableTabTitles: List<String> get() = listOf(tr("All"), tr("Apps"), tr("Games"), tr("Media"), tr("Tools"), tr("Updates"))
 private val NeutralTabTitles: List<String> get() = listOf(tr("Home"), tr("Widget"), tr("Theme"), tr("Paper"))

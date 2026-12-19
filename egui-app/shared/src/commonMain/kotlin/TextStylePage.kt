@@ -51,8 +51,8 @@ private data class TextStyleEntry(
     val description: String,
 )
 
-private const val SAMPLE_TEXT_CN = "天地玄黄 宇宙洪荒"
-private val SAMPLE_TEXT_EN: String get() = tr("The Quick Brown Fox Jumps")
+private val SAMPLE_TEXT_CN: String get() = tr("Sphinx of black quartz, judge my vow", "天地玄黄 宇宙洪荒")
+private val SAMPLE_TEXT_EN: String get() = tr("The Quick Brown Fox Jumps", "春江潮水连海平 海上明月共潮生")
 private const val SAMPLE_TEXT_NUM = "0123456789 !@#$%&"
 
 @Composable
@@ -74,9 +74,9 @@ fun TextStylePage(
                 TextStyleEntry("title4", textStyles.title4, "18sp"),
                 TextStyleEntry("headline1", textStyles.headline1, "17sp"),
                 TextStyleEntry("headline2", textStyles.headline2, "16sp"),
-                TextStyleEntry("subtitle", textStyles.subtitle, "14sp / Bold"),
+                TextStyleEntry("subtitle", textStyles.subtitle, tr("14sp / Bold")),
                 TextStyleEntry("main", textStyles.main, "17sp"),
-                TextStyleEntry("paragraph", textStyles.paragraph, "17sp / lineHeight 1.2em"),
+                TextStyleEntry("paragraph", textStyles.paragraph, tr("17sp / lineHeight 1.2em")),
                 TextStyleEntry("body1", textStyles.body1, "16sp"),
                 TextStyleEntry("body2", textStyles.body2, "14sp"),
                 TextStyleEntry("button", textStyles.button, "17sp"),

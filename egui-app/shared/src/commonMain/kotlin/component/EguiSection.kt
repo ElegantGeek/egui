@@ -31,6 +31,7 @@ import com.elegantgeek.egui.ext.EgTokens
 import com.elegantgeek.egui.ext.LocalEgPopupDeck
 import com.elegantgeek.egui.i18n.EgLocale
 import com.elegantgeek.egui.i18n.tr
+import misc.VersionInfo
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -67,8 +68,8 @@ private fun pushSampleCard(deck: com.elegantgeek.egui.ext.EgPopupDeckState, numb
             ),
             EgCardRow(
                 title = if (zh) "版本" else "Version",
-                subtitle = if (zh) "EGUI 0.2.0 · Compose + Miuix" else "EGUI 0.2.0 · Compose + Miuix",
-                status = "v0.2.0",
+                subtitle = "EGUI ${VersionInfo.VERSION_NAME} · Compose + Miuix",
+                status = "v${VersionInfo.VERSION_NAME}",
             ),
             EgCardRow(
                 title = if (zh) "提示" else "Hint",
