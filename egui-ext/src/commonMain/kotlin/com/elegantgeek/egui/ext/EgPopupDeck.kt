@@ -514,7 +514,7 @@ fun EgPopupDeckHost(
                 state.hidden -> EgDeckMode.HIDDEN
                 else -> EgDeckMode.STACK
             }
-            val decision = router.down(down.id, down.position.x, down.position.y, mode, geom, cfg)
+            val decision = router.down(down.id.value, down.position.x, down.position.y, mode, geom, cfg)
             if (decision.passive) {
                 return@awaitEachGesture
             }
@@ -534,11 +534,11 @@ fun EgPopupDeckHost(
                 if (!change.pressed) {
                     tracker.addPointerInputChange(change)
                     val velocityY = tracker.calculateVelocity().y
-                    router.up(currentId, velocityY, geom, cfg)
+                    router.up(currentId.value, velocityY, geom, cfg)
                     return@awaitEachGesture
                 }
                 tracker.addPointerInputChange(change)
-                router.move(currentId, change.position.x, change.position.y, geom, cfg)
+                router.move(currentId.value, change.position.x, change.position.y, geom, cfg)
                 if (router.isClaimed) change.consume()
             }
         }
