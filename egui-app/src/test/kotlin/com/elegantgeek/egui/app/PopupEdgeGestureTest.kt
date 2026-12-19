@@ -4,7 +4,6 @@
 package com.elegantgeek.egui.app
 
 import com.elegantgeek.egui.ext.EgEdgeGesture
-import com.elegantgeek.egui.ext.EgEdgeSide
 import com.elegantgeek.egui.ext.EgPopupDeckState
 import com.elegantgeek.egui.ext.EgPopupNavResult
 import org.junit.Assert.assertEquals
@@ -14,74 +13,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 牌堆左右边缘横滑手势的纯判定逻辑 + 历史状态路径测试。
+ * 卡身横滑切卡的纯决策逻辑 + 历史状态路径测试。
  *
- * 几何取值与宿主手势检测器一致：屏宽 [WIDTH_PX]，从屏幕边缘向内的触发带 [BAND_PX] dp。
- * 左缘右滑 = 上一张(+1)，右缘左滑 = 下一张(-1)；外侧不留 24dp 死区，
- * 最外侧可能被系统返回带抢占，但内侧 24–56dp 必须稳定命中。
+ * 横滑方向由位移符号决定：左滑 dx<0 = 下一张(-1)，右滑 dx>0 = 上一张(+1)；
+ * 阈值 / 提交 / overscroll 阻尼为纯函数，与 Compose 手势节点无关。
  */
 class PopupEdgeGestureTest {
-    private companion object {
-        const val WIDTH_PX = 400f
-        const val BAND_PX = 56f
-    }
-
-    private fun EgPopupDeckState.pushThree() {
-        push(title = "One", badge = "#1")
-        push(title = "Two", badge = "#2")
-        push(title = "Three", badge = "#3")
-    }
-
-    // ---- 起手区域与方向判定 ----
-
-    @Test
-    fun classify_leftBand_isPreviousDirection() {
-        for (x in listOf(0f, 24f, 55.9f)) {
-            val hit = EgEdgeGesture.classify(x, WIDTH_PX, BAND_PX)
-            assertEquals("x=$x", EgEdgeSide.LEFT, hit.side)
-            assertEquals("x=$x", 1, hit.direction)
-        }
-    }
-
-    @Test
-    fun classify_rightBand_isNextDirection() {
-        for (x in listOf(344.1f, 376f, 400f)) {
-            val hit = EgEdgeGesture.classify(x, WIDTH_PX, BAND_PX)
-            assertEquals("x=$x", EgEdgeSide.RIGHT, hit.side)
-            assertEquals("x=$x", -1, hit.direction)
-        }
-    }
-
-    @Test
-    fun classify_middle_isNone() {
-        // 屏幕中部：不抢手势。
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(200f, WIDTH_PX, BAND_PX))
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(100f, WIDTH_PX, BAND_PX))
-        val none = EgEdgeGesture.classify(200f, WIDTH_PX, BAND_PX)
-        assertEquals(EgEdgeSide.NONE, none.side)
-        assertEquals(0, none.direction)
-    }
-
-    @Test
-    fun classify_bandBoundsAreHalfOpen() {
-        // 左带起点闭区间，终点开区间；右带对称。
-        assertEquals(EgEdgeSide.LEFT, EgEdgeGesture.hitSide(0f, WIDTH_PX, BAND_PX))
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(56f, WIDTH_PX, BAND_PX))
-        assertEquals(EgEdgeSide.NONE, EgEdgeGesture.hitSide(344f, WIDTH_PX, BAND_PX))
-        assertEquals(EgEdgeSide.RIGHT, EgEdgeGesture.hitSide(400f, WIDTH_PX, BAND_PX))
-    }
-
-    @Test
-    fun matchesDirection_sideAndSignMustAgree() {
-        assertTrue(EgEdgeGesture.matchesDirection(EgEdgeSide.LEFT, 12f))
-        assertFalse(EgEdgeGesture.matchesDirection(EgEdgeSide.LEFT, -12f))
-        assertTrue(EgEdgeGesture.matchesDirection(EgEdgeSide.RIGHT, -12f))
-        assertFalse(EgEdgeGesture.matchesDirection(EgEdgeSide.RIGHT, 12f))
-        assertFalse(EgEdgeGesture.matchesDirection(EgEdgeSide.NONE, 12f))
-        assertEquals(1, EgEdgeGesture.expectedDirection(EgEdgeSide.LEFT))
-        assertEquals(-1, EgEdgeGesture.expectedDirection(EgEdgeSide.RIGHT))
-        assertEquals(0, EgEdgeGesture.expectedDirection(EgEdgeSide.NONE))
-    }
 
     // ---- 阈值 / 回弹决策 ----
 
@@ -115,24 +52,26 @@ class PopupEdgeGestureTest {
         assertEquals(0f, EgEdgeGesture.overscrollPx(0f, max), 0.01f)
     }
 
-    // ---- 历史状态路径：右缘左滑 = 下一张 ----
+    // ---- 历史状态路径：左滑 = 下一张 ----
 
     @Test
-    fun rightEdgeLeftSwipe_goNext_parksAndRestoresForward() {
+    fun leftSwipe_goNext_parksAndRestoresForward() {
         val deck = EgPopupDeckState()
-        deck.pushThree()
+        deck.push(title = "One", badge = "#1")
+        deck.push(title = "Two", badge = "#2")
+        deck.push(title = "Three", badge = "#3")
 
-        // 最新端：没有下一张，右缘左滑应落在 BOUNDARY。
+        // 最新端：没有下一张，左滑应落在 BOUNDARY。
         assertFalse(deck.canGoNext)
         assertEquals(EgPopupNavResult.BOUNDARY, deck.goNext())
 
-        // 左缘右滑先把顶卡暂存到前方。
+        // 右滑先把顶卡暂存到前方。
         assertEquals(EgPopupNavResult.MOVED, deck.goPrevious())
         assertEquals(listOf("#1", "#2"), deck.cards.map { it.badge })
         assertEquals(1, deck.forwardCount)
         assertEquals("#3", deck.nextPreviewCard?.badge)
 
-        // 右缘左滑：把暂存的下一张滑回来。
+        // 左滑：把暂存的下一张滑回来。
         assertTrue(deck.canGoNext)
         assertEquals(EgPopupNavResult.MOVED, deck.goNext())
         assertEquals(listOf("#1", "#2", "#3"), deck.cards.map { it.badge })
@@ -140,12 +79,14 @@ class PopupEdgeGestureTest {
         assertEquals(EgPopupNavResult.BOUNDARY, deck.goNext())
     }
 
-    // ---- 历史状态路径：左缘右滑 = 上一张，恢复被关闭的卡 ----
+    // ---- 历史状态路径：右滑 = 上一张，恢复被关闭的卡 ----
 
     @Test
-    fun leftEdgeRightSwipe_goPrevious_restoresClosedHistoryInReverseOrder() {
+    fun rightSwipe_goPrevious_restoresClosedHistoryInReverseOrder() {
         val deck = EgPopupDeckState()
-        deck.pushThree()
+        deck.push(title = "One", badge = "#1")
+        deck.push(title = "Two", badge = "#2")
+        deck.push(title = "Three", badge = "#3")
 
         deck.dismissTop()
         deck.dismissTop()
@@ -171,7 +112,9 @@ class PopupEdgeGestureTest {
     @Test
     fun boundaryBothEnds_returnBoundaryForOverscroll() {
         val deck = EgPopupDeckState()
-        deck.pushThree()
+        deck.push(title = "One", badge = "#1")
+        deck.push(title = "Two", badge = "#2")
+        deck.push(title = "Three", badge = "#3")
 
         // 最新端边界。
         assertEquals(EgPopupNavResult.BOUNDARY, deck.goNext())

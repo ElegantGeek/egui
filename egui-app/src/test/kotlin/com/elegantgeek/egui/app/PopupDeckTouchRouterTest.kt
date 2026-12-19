@@ -136,7 +136,7 @@ class PopupDeckTouchRouterTest {
         deck.pushThree()
         val router = wiredRouter(deck)
 
-        val first = router.down(1L, 500f, 250f, EgDeckMode.STACK, geometry, config)
+        val first = router.down(1L, 500f, 300f, EgDeckMode.STACK, geometry, config)
         assertEquals(EgDeckTouchZone.BLANK, first.zone)
         assertTrue(first.allowBlankToggle)
         val firstRelease = router.up(1L, 0f, geometry, config)
@@ -145,7 +145,7 @@ class PopupDeckTouchRouterTest {
         assertEquals(3, deck.count)
 
         // 再次点击空白恢复，不销毁卡片与顺序。
-        val second = router.down(2L, 500f, 250f, EgDeckMode.HIDDEN, geometry, config)
+        val second = router.down(2L, 500f, 300f, EgDeckMode.HIDDEN, geometry, config)
         assertEquals(EgDeckTouchZone.BLANK, second.zone)
         val secondRelease = router.up(2L, 0f, geometry, config)
         assertTrue(secondRelease.blankToggle)
@@ -273,16 +273,16 @@ class PopupDeckTouchRouterTest {
     }
 
     @Test
-    fun reservedEdgeZone_classifiesEdgeButDegradesToBodyOrBlank() {
-        // 左缘预留热区：分类为 EDGE_LEFT，本轮降级处理。
-        assertEquals(EgDeckTouchZone.EDGE_LEFT, routerOnly().classify(80f, 120f, geometry))
-        assertEquals(EgDeckTouchZone.EDGE_RIGHT, routerOnly().classify(HOST_W - 80f, 120f, geometry))
+    fun cardAndBlankClassify_bodyAndBlank() {
+        // 卡身点判 BODY，卡外空白判 BLANK；横滑切卡由 move 主轴仲裁，不靠屏幕边缘带。
+        assertEquals(EgDeckTouchZone.BODY, routerOnly().classify(540f, CARD_Y + 500f, geometry))
+        assertEquals(EgDeckTouchZone.BLANK, routerOnly().classify(540f, 300f, geometry))
 
-        // 卡外边缘点降级为 BLANK，抬手可 toggle。
+        // 卡外空白点抬手 toggle。
         val deck = EgPopupDeckState()
         deck.pushThree()
         val router = wiredRouter(deck)
-        val down = router.down(1L, 80f, 120f, EgDeckMode.STACK, geometry, config)
+        val down = router.down(1L, 540f, 300f, EgDeckMode.STACK, geometry, config)
         assertEquals(EgDeckTouchZone.BLANK, down.zone)
         val release = router.up(1L, 0f, geometry, config)
         assertTrue(release.blankToggle)

@@ -20,15 +20,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 宿主级触摸调度器（[EgDeckTouchRouter]）左右边缘横滑接入测试。
+ * 宿主级触摸调度器（[EgDeckTouchRouter]）卡身横滑切卡仲裁测试。
  *
- * 用合成 down → move* → up 坐标序列驱动纯状态机，覆盖：56dp 左右热区命中、
- * 手柄优先、右缘左滑 goNext / 左缘右滑 goPrevious 恢复、两端 BOUNDARY overscroll、
- * 边缘空白 tap toggle / 卡内边缘 tap 不 toggle、卡身上滑回退 body dismiss、
- * 反向 / 向下 / 小位移不认领、EXPANDED / HIDDEN 行为与调试打点。
+ * 横滑不依赖屏幕边缘热区：在顶卡身体任意位置（中心 / 靠左 / 靠右 / 横条以下靠上）
+ * 横向滑动即切卡。左滑 dx<0 = 下一张(-1)，右滑 dx>0 = 上一张(+1)；两端无目标
+ * 走 overscroll 回弹路径（canNavigate=false / committed=false）。
  *
- * 几何按 3x 密度估算：触发带 56dp = 168px，touchSlop 24px，卡身关闭阈值 228px，
- * 边缘提交阈值 200px。
+ * 几何按 3x 密度估算：touchSlop 24px，卡身关闭阈值 228px，边缘提交阈值 200px。
  */
 class PopupDeckEdgeRouterTest {
 
@@ -44,7 +42,6 @@ class PopupDeckEdgeRouterTest {
         const val FULL_DRAG_PX = 570f
         const val FLING_PX = 2700f
         const val BODY_THRESHOLD_PX = 228f
-        const val EDGE_BAND_PX = 168f
         const val EDGE_THRESHOLD_PX = 200f
     }
 
@@ -55,7 +52,7 @@ class PopupDeckEdgeRouterTest {
         handle = EgDeckRect(CARD_X, CARD_Y, CARD_W, HANDLE_H),
         toolbar = EgDeckRect(100f, 60f, 880f, 120f),
         edgeStripPx = 0f,
-        edgeBandPx = EDGE_BAND_PX,
+        edgeBandPx = 0f,
     )
 
     private val config = EgDeckTouchConfig(
@@ -75,6 +72,7 @@ class PopupDeckEdgeRouterTest {
     /** 把路由回调挂到真实状态对象上，与宿主接线方式保持一致。 */
     private fun wiredRouter(state: EgPopupDeckState): EgDeckTouchRouter {
         val router = EgDeckTouchRouter()
+        router.onHandleRelease = { _, _, committed -> if (committed) state.expandTop() }
         router.onBodyRelease = { _, dismissed ->
             if (dismissed) state.topCard?.let { state.dismissCard(it.id) }
         }
@@ -88,44 +86,10 @@ class PopupDeckEdgeRouterTest {
         return router
     }
 
-    // ---- 热区命中 ----
+    // ---- 卡身任意位置横滑切卡 ----
 
     @Test
-    fun leftBand_hitsEdgeLeft() {
-        val router = EgDeckTouchRouter()
-        for (x in listOf(0f, 80f, EDGE_BAND_PX - 1f)) {
-            assertEquals("x=$x", EgDeckTouchZone.EDGE_LEFT, router.classify(x, 120f, geometry))
-        }
-    }
-
-    @Test
-    fun rightBand_hitsEdgeRight() {
-        val router = EgDeckTouchRouter()
-        for (x in listOf(HOST_W, HOST_W - 80f, HOST_W - EDGE_BAND_PX + 1f)) {
-            assertEquals("x=$x", EgDeckTouchZone.EDGE_RIGHT, router.classify(x, 120f, geometry))
-        }
-    }
-
-    @Test
-    fun middleAndCardCenter_doNotHitEdge() {
-        val router = EgDeckTouchRouter()
-        // 屏幕中部空白。
-        assertEquals(EgDeckTouchZone.BLANK, router.classify(HOST_W / 2, 120f, geometry))
-        // 卡身中部。
-        assertEquals(EgDeckTouchZone.BODY, router.classify(540f, CARD_Y + 500f, geometry))
-    }
-
-    @Test
-    fun handleTakesPriorityOverEdge() {
-        val router = EgDeckTouchRouter()
-        // 左缘带内、落在横条触控区：必须判 HANDLE，不能被边缘热区抢走。
-        assertEquals(EgDeckTouchZone.HANDLE, router.classify(80f, CARD_Y + 40f, geometry))
-    }
-
-    // ---- 右缘左滑 = 下一张 ----
-
-    @Test
-    fun rightEdgeLeftSwipe_overThreshold_commitsGoNext() {
+    fun cardCenter_leftSwipe_commitsGoNext() {
         val deck = EgPopupDeckState()
         deck.pushThree()
         // 先把顶卡暂存到前方，制造下一张目标。
@@ -134,15 +98,13 @@ class PopupDeckEdgeRouterTest {
         assertTrue(deck.canGoNext)
 
         val router = wiredRouter(deck)
-        val down = router.down(1L, HOST_W - 40f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
-        // 卡内边缘带：决策区按卡身语义，不触发空白 toggle。
+        val down = router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
         assertEquals(EgDeckTouchZone.BODY, down.zone)
         assertFalse(down.consumeDown)
         assertFalse(down.passive)
-        assertFalse(down.allowBlankToggle)
 
-        // 左滑 260px，横向主导且匹配方向。
-        router.move(1L, HOST_W - 300f, CARD_Y + 500f, geometry, config)
+        // 卡中心左滑 260px，横向主导。
+        router.move(1L, 280f, CARD_Y + 500f, geometry, config)
         assertTrue(router.isClaimed)
         val release = router.up(1L, 0f, geometry, config)
 
@@ -151,14 +113,13 @@ class PopupDeckEdgeRouterTest {
         assertEquals(-1, release.edge!!.direction)
         assertTrue(release.edge!!.canNavigate)
         assertTrue(release.edge!!.committed)
+        assertFalse(release.blankToggle)
         assertEquals(listOf("#1", "#2", "#3"), deck.cards.map { it.badge })
         assertEquals(0, deck.forwardCount)
     }
 
-    // ---- 左缘右滑 = 上一张，恢复已关闭卡片 ----
-
     @Test
-    fun leftEdgeRightSwipe_overThreshold_restoresClosedCard() {
+    fun cardCenter_rightSwipe_commitsGoPreviousRestoresClosed() {
         val deck = EgPopupDeckState()
         deck.pushThree()
         deck.dismissTop()
@@ -167,12 +128,10 @@ class PopupDeckEdgeRouterTest {
         assertTrue(deck.canGoPrevious)
 
         val router = wiredRouter(deck)
-        val down = router.down(1L, 40f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
-        assertEquals(EgDeckTouchZone.BODY, down.zone)
-        assertFalse(down.allowBlankToggle)
+        router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
 
-        // 右滑 260px。
-        router.move(1L, 300f, CARD_Y + 500f, geometry, config)
+        // 卡中心右滑 260px。
+        router.move(1L, 800f, CARD_Y + 500f, geometry, config)
         assertTrue(router.isClaimed)
         val release = router.up(1L, 0f, geometry, config)
 
@@ -186,6 +145,28 @@ class PopupDeckEdgeRouterTest {
         assertEquals(1, deck.closedCount)
     }
 
+    @Test
+    fun cardLeftRightAndUpperBody_allSwipeClaimable() {
+        val deck = EgPopupDeckState()
+        deck.pushThree()
+        assertFalse(deck.canGoNext)
+
+        // 卡内靠左 / 靠右 / 横条以下靠上，左滑都应认领横滑（最新端无下一张，不提交）。
+        for ((x, y) in listOf(
+            80f to CARD_Y + 500f,
+            1000f to CARD_Y + 500f,
+            540f to CARD_Y + 180f,
+        )) {
+            val router = wiredRouter(deck)
+            router.down(1L, x, y, EgDeckMode.STACK, geometry, config)
+            router.move(1L, x - 260f, y, geometry, config)
+            assertTrue("x=$x y=$y", router.isClaimed)
+            val release = router.up(1L, 0f, geometry, config)
+            assertNotNull(release.edge)
+            assertFalse("x=$x y=$y", release.edge!!.committed)
+        }
+    }
+
     // ---- 两端 BOUNDARY：overscroll / 回弹路径，不提交 ----
 
     @Test
@@ -195,9 +176,9 @@ class PopupDeckEdgeRouterTest {
         assertFalse(deck.canGoNext)
 
         val router = wiredRouter(deck)
-        router.down(1L, HOST_W - 40f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
+        router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
         // 行程很大，但最新端无下一张。
-        router.move(1L, HOST_W - 340f, CARD_Y + 500f, geometry, config)
+        router.move(1L, 200f, CARD_Y + 500f, geometry, config)
         val release = router.up(1L, 0f, geometry, config)
 
         assertNotNull(release.edge)
@@ -216,8 +197,8 @@ class PopupDeckEdgeRouterTest {
         assertFalse(deck.canGoPrevious)
 
         val router = wiredRouter(deck)
-        router.down(1L, 40f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
-        router.move(1L, 340f, CARD_Y + 500f, geometry, config)
+        router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
+        router.move(1L, 880f, CARD_Y + 500f, geometry, config)
         val release = router.up(1L, 0f, geometry, config)
 
         assertNotNull(release.edge)
@@ -226,16 +207,49 @@ class PopupDeckEdgeRouterTest {
         assertEquals(1, deck.count)
     }
 
-    // ---- 边缘带 tap 语义 ----
+    // ---- 卡身 tap / 纵向关闭 / 空白 toggle 仲裁 ----
 
     @Test
-    fun edgeBlankTap_togglesHidden() {
+    fun bodyTap_doesNotDismissOrToggle() {
         val deck = EgPopupDeckState()
         deck.pushThree()
         val router = wiredRouter(deck)
 
-        // 卡外左缘空白点按，位移 ≤ slop。
-        val down = router.down(1L, 40f, 120f, EgDeckMode.STACK, geometry, config)
+        val down = router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
+        assertEquals(EgDeckTouchZone.BODY, down.zone)
+        val release = router.up(1L, 0f, geometry, config)
+
+        assertFalse(release.dismissed)
+        assertFalse(release.blankToggle)
+        assertFalse(deck.hidden)
+        assertEquals(3, deck.count)
+    }
+
+    @Test
+    fun bodyUpSwipe_overThreshold_dismissesTopCard() {
+        val deck = EgPopupDeckState()
+        deck.pushThree()
+        val top = deck.topCard!!
+        val router = wiredRouter(deck)
+
+        router.down(1L, 540f, CARD_Y + 600f, EgDeckMode.STACK, geometry, config)
+        // 纵向主导向上 300px，超过 228px 阈值。
+        router.move(1L, 540f, CARD_Y + 300f, geometry, config)
+        val release = router.up(1L, -400f, geometry, config)
+
+        assertTrue(release.dismissed)
+        assertTrue(top.closing)
+        assertEquals(2, deck.count)
+        assertEquals("#2", deck.topCard?.badge)
+    }
+
+    @Test
+    fun blankTap_stillTogglesHidden() {
+        val deck = EgPopupDeckState()
+        deck.pushThree()
+        val router = wiredRouter(deck)
+
+        val down = router.down(1L, 540f, 300f, EgDeckMode.STACK, geometry, config)
         assertEquals(EgDeckTouchZone.BLANK, down.zone)
         assertTrue(down.allowBlankToggle)
         val release = router.up(1L, 0f, geometry, config)
@@ -245,54 +259,54 @@ class PopupDeckEdgeRouterTest {
         assertEquals(3, deck.count)
     }
 
+    // ---- 横条：上拉展开保留；横向滑动转横滑 ----
+
     @Test
-    fun edgeCardTap_doesNotToggle() {
+    fun handlePull_overThreshold_expands() {
         val deck = EgPopupDeckState()
         deck.pushThree()
         val router = wiredRouter(deck)
 
-        // 卡内左缘点按：不触发空白 toggle。
-        val down = router.down(1L, 80f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
-        assertEquals(EgDeckTouchZone.BODY, down.zone)
-        assertFalse(down.allowBlankToggle)
+        router.down(1L, 540f, CARD_Y + 40f, EgDeckMode.STACK, geometry, config)
+        router.move(1L, 540f, CARD_Y + 40f - 200f, geometry, config)
         val release = router.up(1L, 0f, geometry, config)
 
-        assertFalse(release.blankToggle)
-        assertFalse(deck.hidden)
+        assertTrue(release.committed)
+        assertFalse(release.dismissed)
+        assertTrue(deck.isExpanded)
         assertEquals(3, deck.count)
     }
 
-    // ---- 边缘带卡身上滑：回退到 body dismiss ----
-
     @Test
-    fun edgeInCardUpSwipe_fallsBackToBodyDismiss() {
+    fun handleHorizontal_convertsToSwipe() {
         val deck = EgPopupDeckState()
         deck.pushThree()
-        val top = deck.topCard!!
+        deck.goPrevious()
+        assertTrue(deck.canGoNext)
+
         val router = wiredRouter(deck)
+        router.down(1L, 540f, CARD_Y + 40f, EgDeckMode.STACK, geometry, config)
+        // 横条上首次明显位移为横向：转横滑会话，不被横条吃掉。
+        router.move(1L, 280f, CARD_Y + 40f, geometry, config)
+        assertTrue(router.isClaimed)
+        val release = router.up(1L, 0f, geometry, config)
 
-        router.down(1L, 80f, CARD_Y + 600f, EgDeckMode.STACK, geometry, config)
-        // 纵向主导向上 300px：必须交回卡身上滑关闭，不在边缘区变死区。
-        router.move(1L, 80f, CARD_Y + 300f, geometry, config)
-        val release = router.up(1L, -400f, geometry, config)
-
-        assertTrue(release.dismissed)
-        assertTrue(top.closing)
-        assertEquals(2, deck.count)
-        assertEquals("#2", deck.topCard?.badge)
+        assertNotNull(release.edge)
+        assertEquals(-1, release.edge!!.direction)
+        assertTrue(release.edge!!.committed)
+        assertEquals(listOf("#1", "#2", "#3"), deck.cards.map { it.badge })
     }
 
-    // ---- 反向 / 向下 / 小位移：不认领、不消费 ----
+    // ---- 小位移 / 向下 / 被动态 ----
 
     @Test
-    fun reverseDirection_isNotClaimed() {
+    fun smallMove_isNotClaimed() {
         val deck = EgPopupDeckState()
         deck.pushThree()
         val router = wiredRouter(deck)
 
-        // 右缘却向右滑（反向），越出 slop 不认领、交回其它检测器。
-        router.down(1L, HOST_W - 40f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
-        router.move(1L, HOST_W + 30f, CARD_Y + 500f, geometry, config)
+        router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
+        router.move(1L, 532f, CARD_Y + 502f, geometry, config)
         assertFalse(router.isClaimed)
         val release = router.up(1L, 0f, geometry, config)
 
@@ -306,9 +320,8 @@ class PopupDeckEdgeRouterTest {
         deck.pushThree()
         val router = wiredRouter(deck)
 
-        // 左缘向下滑出 slop：不认领。
-        router.down(1L, 40f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
-        router.move(1L, 40f, CARD_Y + 580f, geometry, config)
+        router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
+        router.move(1L, 540f, CARD_Y + 580f, geometry, config)
         assertFalse(router.isClaimed)
         val release = router.up(1L, 0f, geometry, config)
 
@@ -317,29 +330,12 @@ class PopupDeckEdgeRouterTest {
     }
 
     @Test
-    fun smallMove_isNotClaimed() {
+    fun expandedMode_isPassive() {
         val deck = EgPopupDeckState()
         deck.pushThree()
         val router = wiredRouter(deck)
 
-        router.down(1L, HOST_W - 40f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
-        router.move(1L, HOST_W - 48f, CARD_Y + 502f, geometry, config)
-        assertFalse(router.isClaimed)
-        val release = router.up(1L, 0f, geometry, config)
-
-        assertFalse(release.edge!!.committed)
-        assertEquals(3, deck.count)
-    }
-
-    // ---- 展开 / 隐藏态 ----
-
-    @Test
-    fun expandedMode_isPassiveEdge() {
-        val deck = EgPopupDeckState()
-        deck.pushThree()
-        val router = wiredRouter(deck)
-
-        val down = router.down(1L, 40f, CARD_Y + 500f, EgDeckMode.EXPANDED, geometry, config)
+        val down = router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.EXPANDED, geometry, config)
         assertTrue(down.passive)
         assertFalse(down.consumeDown)
         val release = router.up(1L, 0f, geometry, config)
@@ -355,7 +351,7 @@ class PopupDeckEdgeRouterTest {
         assertTrue(deck.hidden)
 
         val router = wiredRouter(deck)
-        val down = router.down(1L, 40f, 120f, EgDeckMode.HIDDEN, geometry, config)
+        val down = router.down(1L, 540f, 300f, EgDeckMode.HIDDEN, geometry, config)
         assertEquals(EgDeckTouchZone.BLANK, down.zone)
         val release = router.up(1L, 0f, geometry, config)
 
@@ -367,7 +363,7 @@ class PopupDeckEdgeRouterTest {
     // ---- 调试打点 ----
 
     @Test
-    fun debug_emitsDownClaimEdgeAndReleaseEvents() {
+    fun debug_emitsDownClaimSwipeAndReleaseEvents() {
         EgPopupDeckDebug.reset()
         val events = mutableListOf<String>()
         EgPopupDeckDebug.listener = { events.add(it) }
@@ -376,12 +372,12 @@ class PopupDeckEdgeRouterTest {
         deck.pushThree()
         val router = wiredRouter(deck)
 
-        router.down(1L, HOST_W - 40f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
-        router.move(1L, HOST_W - 300f, CARD_Y + 500f, geometry, config)
+        router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
+        router.move(1L, 280f, CARD_Y + 500f, geometry, config)
         router.up(1L, 0f, geometry, config)
 
-        assertTrue(events.any { it.startsWith("down") && it.contains("EDGE_RIGHT") })
-        assertTrue(events.any { it.startsWith("claim-edge") && it.contains("s=RIGHT") })
+        assertTrue(events.any { it.startsWith("down") && it.contains("BODY") })
+        assertTrue(events.any { it.startsWith("claim-swipe") && it.contains("s=RIGHT") })
         assertTrue(events.any { it.startsWith("release") && it.contains("c=") })
         assertTrue(EgPopupDeckDebug.lastEvent.startsWith("release"))
 

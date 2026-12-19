@@ -395,9 +395,9 @@ fun EgPopupDeckHost(
         EgDeckRect(it.x - hostOrigin.x, it.y - hostOrigin.y, it.w, it.h)
     }
 
-    // 左右边缘横滑热区：从屏幕边缘向内 [EgEdgeGesture.BandDp] dp，外侧不留死区。
+    // 横滑切卡不依赖屏幕边缘带：带宽保持 0，触发完全由卡身 move 主轴仲裁。
     val edgeStripPx = 0f
-    val edgeBandPx = with(density) { EgEdgeGesture.BandDp.dp.toPx() }
+    val edgeBandPx = 0f
 
     val geometry = EgDeckGeometry(
         hostWidth = hostWidthPx,

@@ -15,16 +15,14 @@ data class EgEdgeHit(
 )
 
 /**
- * 牌堆边缘横滑手势的几何 / 决策纯函数。
+ * 牌堆横滑切卡手势的几何 / 决策纯函数。
  *
- * 坐标约定：[xPx] 为指针相对宿主左侧的像素位置；[widthPx] 为宿主宽度。
- *
- * 可触发带为最外侧 [BandDp] dp（左缘 `0..BandDp`，右缘 `width-BandDp..width`）。
- * 最外侧约 20–32dp 可能被系统全面屏返回带抢占，但内侧区间必须稳定命中；
- * 分类不在外侧预留死区，事件一旦到达调度器即按边缘带判定。
+ * 触发面是顶卡身体任意位置（而非屏幕边缘热区）：由 [EgDeckTouchRouter] 在 move
+ * 阶段按主轴仲裁，方向由 dx 符号推断（右滑 dx>0 = 上一张 +1，左滑 dx<0 = 下一张 -1）。
+ * 下方带 *侧别* 的旧边缘带判定函数仅作保留，宿主不再调用、不决定能否横滑。
  */
 object EgEdgeGesture {
-    /** 牌堆边缘触发热区宽度（dp，从屏幕边缘向内）。 */
+    /** 旧版屏幕边缘热区宽度（dp）；保留字段，当前不参与触发判定。 */
     const val BandDp: Float = 56f
 
     /** 边界 overscroll 最大拉伸距离（dp）。 */
@@ -34,7 +32,7 @@ object EgEdgeGesture {
     fun thresholdPx(minDp: Float, widthPx: Float, widthFraction: Float): Float =
         maxOf(minDp, widthPx.coerceAtLeast(1f) * widthFraction)
 
-    /** 判定 [xPx] 落在哪一侧热区；屏幕中部返回 [EgEdgeSide.NONE]。 */
+    /** 旧版：判定 [xPx] 落在哪一侧热区；当前未被调度器调用。 */
     fun hitSide(xPx: Float, widthPx: Float, bandPx: Float): EgEdgeSide {
         val w = widthPx.coerceAtLeast(1f)
         val band = bandPx.coerceAtLeast(0f)
@@ -43,23 +41,20 @@ object EgEdgeGesture {
         return EgEdgeSide.NONE
     }
 
-    /** 侧别 → 语义方向：左缘右滑 = 上一张(+1)；右缘左滑 = 下一张(-1)。 */
+    /** 旧版：侧别 → 语义方向；当前未被调度器调用。 */
     fun expectedDirection(side: EgEdgeSide): Int = when (side) {
         EgEdgeSide.LEFT -> 1
         EgEdgeSide.RIGHT -> -1
         EgEdgeSide.NONE -> 0
     }
 
-    /** 完整判定：侧别 + 语义方向。 */
+    /** 旧版：完整侧别判定；当前未被调度器调用。 */
     fun classify(xPx: Float, widthPx: Float, bandPx: Float): EgEdgeHit {
         val side = hitSide(xPx, widthPx, bandPx)
         return EgEdgeHit(side, expectedDirection(side))
     }
 
-    /**
-     * 横滑位移 [dxPx]（带符号，右正左负）是否与该侧语义方向一致。
-     * 反向滑动不认领，交还卡片正文 / 导航等其它检测器。
-     */
+    /** 旧版：位移是否与侧别方向一致；当前未被调度器调用。 */
     fun matchesDirection(side: EgEdgeSide, dxPx: Float): Boolean = when (side) {
         EgEdgeSide.LEFT -> dxPx > 0f
         EgEdgeSide.RIGHT -> dxPx < 0f
