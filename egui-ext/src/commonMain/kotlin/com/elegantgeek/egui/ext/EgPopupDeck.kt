@@ -481,7 +481,6 @@ fun EgPopupDeckHost(
     }
     router.onBodyDrag = { bodyDragUpPx = it }
     router.onBodyRelease = { dragUp, dismissed ->
-        bodyActive = false
         val top = state.topCard
         val draggingId = bodyDragCardId
         if (dismissed && top != null) {
@@ -490,20 +489,23 @@ fun EgPopupDeckHost(
             state.dismissCard(top.id)
             scope.launch {
                 bodySettle.snapTo(dragUp)
-                bodySettle.animateTo(h * 1.15f, tween(EgTokens.POPUP_EXIT_MS))
                 bodyDragUpPx = 0f
+                bodyActive = false
+                bodySettle.animateTo(h * 1.15f, tween(EgTokens.POPUP_EXIT_MS))
                 if (bodyDragCardId == draggingId) bodyDragCardId = null
                 bodySettle.snapTo(0f)
             }
         } else if (dragUp > 0f) {
             scope.launch {
                 bodySettle.snapTo(dragUp)
-                bodySettle.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 420f))
                 bodyDragUpPx = 0f
+                bodyActive = false
+                bodySettle.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 420f))
                 if (bodyDragCardId == draggingId) bodyDragCardId = null
                 bodySettle.snapTo(0f)
             }
         } else {
+            bodyActive = false
             bodyDragUpPx = 0f
             if (bodyDragCardId == draggingId) bodyDragCardId = null
         }
