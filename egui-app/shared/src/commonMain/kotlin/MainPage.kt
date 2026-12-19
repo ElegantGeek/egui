@@ -374,7 +374,7 @@ private fun rememberMainPageCascadingEntries(menuState: MainPageMenuState): List
     menuState.cascadingCollapseOnSelection,
 ) {
     val sortLabels = listOf(tr("Sort by capture date"), tr("Sort by date added"))
-    val viewLabels = listOf(tr("Group by date"), "Compact")
+    val viewLabels = listOf(tr("Group by date"), tr("Compact", "紧凑"))
     val filterLabels = listOf(tr("All items"), tr("Camera album"))
     listOf(
         DropdownEntry(

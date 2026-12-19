@@ -224,8 +224,8 @@ private fun WindowDialogDemo(
 ) {
     WindowDialog(
         show = show,
-        title = if (centered) "Centered Dialog" else tr("Dialog"),
-        summary = if (centered) tr("Centered layout on any screen size.") else "A window-level dialog, no EGUI PopupHost required.",
+        title = if (centered) tr("Centered Dialog") else tr("Dialog"),
+        summary = if (centered) tr("Centered layout on any screen size.") else tr("A window-level dialog, no EGUI PopupHost required.", "窗口级对话框，无需 EGUI PopupHost。"),
         largeScreen = if (centered) true else null,
         onDismissRequest = onDismissRequest,
         content = {

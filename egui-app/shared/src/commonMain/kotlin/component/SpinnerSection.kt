@@ -195,7 +195,7 @@ fun LazyListScope.spinnerSection() {
             )
             OverlaySpinnerPreference(
                 title = tr("SpinnerPref (O)"),
-                summary = tr("As Dialog (O)") + if (overlayDialogExpanded) " (Expanded)" else " (Collapsed)",
+                summary = tr("As Dialog (O)") + " " + (if (overlayDialogExpanded) tr("Expanded") else tr("Collapsed")),
                 dialogButtonString = tr("OK"),
                 items = spinnerOptions,
                 selectedIndex = superSpinnerOptionSelectedDialog.value,
@@ -204,7 +204,7 @@ fun LazyListScope.spinnerSection() {
             )
             WindowSpinnerPreference(
                 title = tr("SpinnerPref (W)"),
-                summary = tr("As Dialog (W)") + if (windowDialogExpanded) " (Expanded)" else " (Collapsed)",
+                summary = tr("As Dialog (W)") + " " + (if (windowDialogExpanded) tr("Expanded") else tr("Collapsed")),
                 dialogButtonString = tr("OK"),
                 items = spinnerOptions,
                 selectedIndex = windowSpinnerOptionSelectedDialog.value,
@@ -227,14 +227,14 @@ fun LazyListScope.spinnerSection() {
             )
             OverlaySpinnerPreference(
                 title = tr("Grouped SpinnerPref (O)"),
-                summary = tr("As Dialog (O)") + if (overlayGroupedDialogExpanded) " (Expanded)" else " (Collapsed)",
+                summary = tr("As Dialog (O)") + " " + (if (overlayGroupedDialogExpanded) tr("Expanded") else tr("Collapsed")),
                 dialogButtonString = tr("OK"),
                 entries = overlayGroupedDialogSpinnerOptions,
                 onExpandedChange = { overlayGroupedDialogExpanded = it },
             )
             WindowSpinnerPreference(
                 title = tr("Grouped SpinnerPref (W)"),
-                summary = tr("As Dialog (W)") + if (windowGroupedDialogExpanded) " (Expanded)" else " (Collapsed)",
+                summary = tr("As Dialog (W)") + " " + (if (windowGroupedDialogExpanded) tr("Expanded") else tr("Collapsed")),
                 dialogButtonString = tr("OK"),
                 entries = windowGroupedDialogSpinnerOptions,
                 onExpandedChange = { windowGroupedDialogExpanded = it },

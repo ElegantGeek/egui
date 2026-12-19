@@ -47,7 +47,7 @@ private val SidebarStyleOptions: List<String> get() = listOf(tr("Original"), tr(
 private val FloatingNavigationBarStyleOptions: List<String> get() = listOf(tr("Original"), tr("Glass"))
 private val FloatingNavigationBarPositionOptions: List<String> get() = listOf(tr("Center"), tr("Start"), tr("End"))
 private val FloatingToolbarPositionOptions: List<String>
-    get() = listOf(tr("TopStart"), "CenterStart", tr("BottomStart"), tr("TopEnd"), "CenterEnd", tr("BottomEnd"), tr("TopCenter"), tr("BottomCenter"))
+    get() = listOf(tr("TopStart"), tr("CenterStart"), tr("BottomStart"), tr("TopEnd"), tr("CenterEnd"), tr("BottomEnd"), tr("TopCenter"), tr("BottomCenter"))
 private val FloatingToolbarOrientationOptions: List<String> get() = listOf(tr("Horizontal"), tr("Vertical"))
 private val FabPositionOptions: List<String> get() = listOf(tr("Start"), tr("Center"), tr("End"), tr("EndOverlay"))
 private val TopAppBarStyleOptions: List<String> get() = listOf(tr("Original"), tr("Glass"))

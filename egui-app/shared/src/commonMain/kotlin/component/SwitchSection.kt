@@ -67,7 +67,6 @@ fun LazyListScope.switchSection() {
 
 fun LazyListScope.switchPreferenceSection() {
     item(key = "switchPreference") {
-        val superSwitch = remember { mutableStateOf("false") }
         val superSwitchState = remember { mutableStateOf(false) }
         val superSwitchAnimState = remember { mutableStateOf(false) }
 
@@ -89,13 +88,12 @@ fun LazyListScope.switchPreferenceSection() {
                         checked = superSwitchState.value,
                         endActions = {
                             Text(
-                                text = superSwitch.value,
+                                text = if (superSwitchState.value) tr("On") else tr("Off"),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                             )
                         },
                         onCheckedChange = {
                             superSwitchState.value = it
-                            superSwitch.value = "$it"
                         },
                     )
                 },

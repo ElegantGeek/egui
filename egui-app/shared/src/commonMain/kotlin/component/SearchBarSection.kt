@@ -28,7 +28,7 @@ fun LazyListScope.searchBarSection() {
     item(key = "searchbar") {
         var searchValue by remember { mutableStateOf("") }
         var expanded by remember { mutableStateOf(false) }
-        val suggestions = remember { List(4) { "Suggestion $it" } }
+        val suggestions = remember { List(4) { tr("Suggestion $it", "建议 $it") } }
         SmallTitle(text = tr("SearchBar"))
         SearchBar(
             modifier = Modifier.padding(bottom = 12.dp),

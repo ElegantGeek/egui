@@ -202,7 +202,7 @@ fun LazyListScope.dropdownPopupSection() {
             )
             BasicComponent(
                 title = tr("WindowDropdownDialog"),
-                summary = "${options[windowSelected]} · ${orderOptions[windowOrderSelected]} · select, then Done",
+                summary = tr("${options[windowSelected]} · ${orderOptions[windowOrderSelected]} · select, then Done", "${options[windowSelected]} · ${orderOptions[windowOrderSelected]} · 选择后点完成"),
                 onClick = {
                     showWindow = true
                     holdWindow = true

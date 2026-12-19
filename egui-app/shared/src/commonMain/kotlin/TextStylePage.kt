@@ -167,7 +167,7 @@ private fun TextStyleItem(entry: TextStyleEntry) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = entry.name,
+                text = tr(entry.name),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),

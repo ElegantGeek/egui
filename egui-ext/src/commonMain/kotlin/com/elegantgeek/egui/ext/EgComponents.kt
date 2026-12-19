@@ -146,7 +146,7 @@ fun EgSwitchRow(
         onCheckedChange = onCheckedChange,
         title = title,
         modifier = modifier.heightIn(min = EgTokens.RowHeight),
-        summary = subtitle ?: if (checked) "On" else "Off",
+        summary = subtitle,
         insideMargin = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
         enabled = enabled,
     )

@@ -137,7 +137,7 @@ private fun CheckboxPreferenceDemo() {
 
     CheckboxPreference(
         title = tr("Checkbox"),
-        summary = "State: $checked",
+        summary = tr("State: $checked", "状态：$checked"),
         checked = checked,
         onCheckedChange = { checked = it },
     )

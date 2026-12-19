@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.elegantgeek.egui.i18n.tr
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -106,7 +107,7 @@ fun FPSMonitor(modifier: Modifier = Modifier) {
                 val secondary = MiuixTheme.colorScheme.onSurfaceSecondary
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "AVG ",
+                        text = tr("AVG ", "平均 "),
                         style = MiuixTheme.textStyles.body2,
                         color = secondary,
                     )
@@ -123,7 +124,7 @@ fun FPSMonitor(modifier: Modifier = Modifier) {
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "LOW ",
+                        text = tr("LOW ", "低 "),
                         style = MiuixTheme.textStyles.body2,
                         color = secondary,
                     )

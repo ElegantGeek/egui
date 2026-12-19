@@ -145,7 +145,7 @@ fun OverscrollLoadMorePage(
                             color = MiuixTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Items: $itemCount · Pages loaded: $loadedPages",
+                            text = tr("Items: $itemCount · Pages loaded: $loadedPages", "条目：$itemCount · 已加载页：$loadedPages"),
                             modifier = Modifier.padding(top = 8.dp),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
