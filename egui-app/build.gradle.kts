@@ -37,7 +37,7 @@ android {
         minSdk = BuildConfig.MIN_SDK
         targetSdk = BuildConfig.TARGET_SDK
         versionName = BuildConfig.APPLICATION_VERSION_NAME
-        versionCode = 4
+        versionCode = 5
     }
     namespace = BuildConfig.APPLICATION_ID
     val properties = Properties()

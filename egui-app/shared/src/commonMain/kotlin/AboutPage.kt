@@ -7,7 +7,6 @@ import com.elegantgeek.egui.i18n.tr
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -54,7 +52,6 @@ import component.effect.BgEffectBackground
 import component.liquid.rememberCombinedBackdrop
 import misc.VersionInfo
 import navigation.Route
-import org.jetbrains.compose.resources.painterResource
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -77,9 +74,6 @@ import top.yukonga.miuix.kmp.nav.transition.NavTransitionCorners
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.shared.generated.resources.Res
-import top.yukonga.miuix.kmp.shared.generated.resources.ic_launcher
-import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ui.isInDarkTheme
 import utils.AdaptiveTopAppBar
@@ -242,24 +236,6 @@ private fun AboutContent(
                         .padding(logoContentPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(88.dp)
-                            .graphicsLayer {
-                                val iconProgress = ((scrollProgressProvider() - 0.35f) / 0.15f).coerceIn(0f, 1f)
-                                alpha = 1 - iconProgress
-                                scaleX = 1 - (iconProgress * 0.05f)
-                                scaleY = 1 - (iconProgress * 0.05f)
-                            }
-                            .squircleSurface(Color.White, cornerRadius = 24.dp),
-                    ) {
-                        Image(
-                            modifier = Modifier.size(74.dp),
-                            painter = painterResource(Res.drawable.ic_launcher),
-                            contentDescription = null,
-                        )
-                    }
                     Text(
                         modifier = Modifier.padding(top = 12.dp, bottom = 5.dp)
                             .graphicsLayer {
