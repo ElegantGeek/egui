@@ -9,8 +9,8 @@ EGUI 是以 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）�
 | 模块 | 说明 |
 | --- | --- |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | Miuix 源码（硬分叉基线，基本保持原样；内部包名 `top.yukonga.miuix.*`） |
-| `build-logic` | Gradle 约定插件（版本：AGP 9.5.3 / Kotlin 2.5.0 / Compose 1.13 / compileSdk·targetSdk 37 / minSdk 24 / JDK 21 toolchain） |
-| `egui-app` | 主 App（源 Miux example:android）。`applicationId = namespace = com.elegantgeek.egui.app`，应用名 **EGUI**，版本 0.1.0 (1)，原全部组件 demo 保留，并新增「EGUI」分页 |
+| `build-logic` | Gradle 约定插件（版本：AGP 9.5.3 / Kotlin 2.5.0 / Compose 1.13 / compileSdk·targetSdk 37 / minSdk 26 / JDK 21 toolchain） |
+| `egui-app` | 主 App（源 Miuix example:android）。`applicationId = namespace = com.elegantgeek.egui.app`，应用名 **EGUI**，版本 0.1.0 (1)，原全部组件 demo 保留，并新增「EGUI」分页 |
 | `egui-app:shared` | 主 App 的共享 UI 源码（源 example:shared，仅保留 Android 目标） |
 | `egui-native` | Elegant Geek UI 原生 View 框架（`com.elegantgeek.egui`，类前缀 `Eg*`，纯 Kotlin + 原生 View），完整保留源码、单元测试、docs 与 NOTICE |
 | `egui-ext` | EGUI 自有 Compose + Miuix 扩展（`com.elegantgeek.egui.ext`）：设计 token 映射、EgTheme 三档主题接入 Miuix、Miuix 化组件、星芒玻璃球 Compose 重画、原生 View 的 AndroidView 封装 |
