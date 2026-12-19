@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -176,6 +177,26 @@ internal class EdgeDragHolder {
  */
 internal class PlainHolder<T>(initial: T) {
     var current: T = initial
+}
+
+/**
+ * 横条上拉展开的 draw-phase 容器。
+ *
+ * `active` 只在认领 / 抬手两个翻牌点切换（粗粒度重组）；`handProgress` 跟随每个 pointer move，
+ * 只在 `graphicsLayer {}` / alpha draw lambda 中读取，避免拖动每帧重组 Host / 卡片列表 / 模糊子树。
+ * 展开动画值 [anim] 为 Animatable，其 value 同样只在绘制 lambda 与动画协程中读取。
+ */
+internal class ExpandHolder {
+    /** 当前是否处于横条上拉会话（认领后至抬手结束）。 */
+    var active by mutableStateOf(false)
+        internal set
+
+    /** 手指驱动的展开进度（0..1），拖动期由手势回调写入。 */
+    var handProgress by mutableFloatStateOf(0f)
+        internal set
+
+    /** 松手后的展开 / 回弹动画值。 */
+    val anim = Animatable(0f)
 }
 
 /**
@@ -533,26 +554,29 @@ fun EgPopupDeckHost(
     geometryHolder.current = geometry
 
     // ---- 顶部横条上拉展开 ----
-    val expandAnim = remember { Animatable(0f) }
-    var handDragging by remember { mutableStateOf(false) }
-    var handProgress by remember { mutableFloatStateOf(0f) }
+    // 跟手进度下沉到 draw-phase 容器：pointer move 只写 holder 字段，不重组 Host / 卡片列表 / 模糊子树。
+    val expandHolder = remember { ExpandHolder() }
+    val expandAnim = expandHolder.anim
     val expandThresholdPx = with(density) { EgExpandGesture.FullDrag.toPx() }
     val expandCommitFraction = EgExpandGesture.CommitFraction
     val expandFlingVelocity = with(density) { EgExpandGesture.FlingVelocity.toPx() }
     // 拖动中由手指进度驱动；拖动外一律走展开动画值，避免提交瞬间把进度强制显示为 1 而跳变。
     val displayExpandProgress = when {
-        handDragging -> handProgress
+        expandHolder.active -> expandHolder.handProgress
         else -> expandAnim.value
     }
+    // 仅已提交且接近全屏时，自适应层正文滚动 / 按钮才可交互；拖动未提交期间不误触。
+    val interactive = state.expanded &&
+        displayExpandProgress >= EgPopupExpandScale.AdaptiveInteractiveThreshold
 
     LaunchedEffect(state.expanded) {
         if (state.expanded) {
             // 程序化直接展开（非拖动提交）：动画起点接近 0 时直接就位满屏；
             // 拖动提交的平滑放大由 onHandleRelease 协程 animateTo(1f) 负责，这里不抢先 snapTo(1) 取消它。
-            if (!handDragging && expandAnim.value < 0.01f) {
+            if (!expandHolder.active && expandAnim.value < 0.01f) {
                 expandAnim.snapTo(1f)
             }
-        } else if (!handDragging) {
+        } else if (!expandHolder.active) {
             if (expandAnim.value > 0f) {
                 expandAnim.animateTo(0f, tween(EgTokens.POPUP_EXIT_MS))
             }
@@ -608,14 +632,14 @@ fun EgPopupDeckHost(
     router.onHandleClaim = {
         cancelEdgeGesture()
         if (!state.expanded) {
-            handDragging = true
-            handProgress = 0f
+            expandHolder.active = true
+            expandHolder.handProgress = 0f
         }
     }
-    router.onHandleProgress = { handProgress = it }
+    router.onHandleProgress = { expandHolder.handProgress = it }
     router.onHandleRelease = { progress, velocityY, committed ->
         val start = progress
-        handDragging = false
+        expandHolder.active = false
         scope.launch {
             expandAnim.snapTo(start)
             if (committed) {
@@ -786,9 +810,9 @@ fun EgPopupDeckHost(
             }
 
             // 遮罩 + 背景模糊：空白点击 toggle 由宿主调度器统一仲裁，遮罩本身不再挂 tap 检测器。
-            // 横滑会话期间临时冻结 textureBlur（降级为静态遮罩，避免每帧重新采样模糊背景）；
+            // 横滑 / 上拉展开会话期间临时冻结 textureBlur（降级为静态遮罩，避免每帧重新采样模糊背景）；
             // 松手 / 静止后恢复，静态观感不变。
-            if (backdrop != null && !edgeHolder.active) {
+            if (backdrop != null && !edgeHolder.active && !expandHolder.active) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
@@ -957,6 +981,7 @@ fun EgPopupDeckHost(
                     card = expandedCard,
                     pose = expandPose,
                     strings = strings,
+                    interactive = interactive,
                     onCollapse = { state.collapseExpanded() },
                     onCancel = {
                         expandedCard.onCancel()
@@ -1392,14 +1417,19 @@ private fun EgPopupCardPreview(card: EgPopupCard) {
 }
 
 /**
- * 同一张卡片的连续等比放大层：容器尺寸 = 原卡布局尺寸，`graphicsLayer` 以卡片中心为锚点
- * 把中心移到宿主中心并等比放大；不另起上推层、不做整卡淡入替换。
+ * 展开层：外层框架随进度严格等比放大（scaleX == scaleY、中心插值、圆角收 0、不透明
+ * `surfaceContainer`）；内容走两阶段交叉淡变——缩放态旧卡内容在
+ * [EgPopupExpandScale.FadeStart, EgPopupExpandScale.ScaledFadeEnd] 淡出，正常字号的全屏
+ * 自适应布局在 [EgPopupExpandScale.FadeStart, EgPopupExpandScale.AdaptiveFadeEnd] 淡入。
+ * 两态叠在同一外框 / 同一背景上融合，不出现两个独立窗口的硬跳；自适应层不乘 `pose.scale`，
+ * 字号恒为正常 token 字号。
  */
 @Composable
 private fun EgPopupExpandLayer(
     card: EgPopupCard,
     pose: EgExpandPose,
     strings: EgPopupDeckStrings,
+    interactive: Boolean,
     onCollapse: () -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
@@ -1408,10 +1438,7 @@ private fun EgPopupExpandLayer(
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
 
-    // 放大后接近全屏才启用正文滚动与按钮；此前保持与牌堆态一致的不可交互。
-    val interactive = pose.progress >= EgPopupExpandScale.InteractiveThreshold
-    // 「收起」按钮在接近满屏时淡入，屏幕空间叠放，不占用卡片内部布局（保证 p≈0 与栈卡完全同构）。
-    val collapseAlpha = ((pose.progress - 0.85f) / 0.15f).coerceIn(0f, 1f)
+    // 两态 alpha 在 draw lambda 内按进度求值，pointer move 不触发内容层重组。
 
     // 图层局部（未缩放）尺寸 = 原卡尺寸；圆角除以缩放系数，避免缩放后圆角被放大。
     val localW = pose.scaledWidth / pose.scale.coerceAtLeast(1f)
@@ -1419,10 +1446,11 @@ private fun EgPopupExpandLayer(
     val cornerDp = with(density) {
         (pose.cornerPx / pose.scale.coerceAtLeast(1f)).coerceAtLeast(0f).toDp()
     }
+    // 自适应层铺满宿主，圆角直接用视觉圆角（不再除缩放系数），随进度收到 0。
+    val adaptiveCornerDp = with(density) { pose.cornerPx.coerceAtLeast(0f).toDp() }
 
     Box(modifier = Modifier.fillMaxSize().zIndex(400f)) {
-        // 同一张卡的内容容器：局部结构与栈层顶卡完全一致（44dp 横条 + 卡内容），
-        // 由 graphicsLayer 以卡片中心为锚点做等比 scale，并平移到宿主中心；背景不透明、alpha 恒为 1。
+        // 外层等比放大框架：不透明背景 + 缩放态旧内容；框架本身严格等比放大。
         Box(
             modifier = Modifier
                 .offset {
@@ -1439,12 +1467,55 @@ private fun EgPopupExpandLayer(
                 .clip(RoundedCornerShape(cornerDp))
                 .background(colors.surfaceContainer),
         ) {
+            // 缩放态内容：与栈层顶卡同构（44dp 横条 + 卡内容），随框架等比放大，淡变区间内淡出。
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = EgPopupExpandScale.scaledContentAlpha(pose.progress) },
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(EgExpandGesture.HandleTouchHeight),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(
+                                    width = EgExpandGesture.HandleVisualWidth,
+                                    height = EgExpandGesture.HandleVisualHeight,
+                                )
+                                .background(palette.faint.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+                        )
+                    }
+                    EgPopupCardContent(
+                        card = card,
+                        expanded = false,
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                        onCancel = onCancel,
+                        onConfirm = onConfirm,
+                        interactive = false,
+                    )
+                }
+            }
+        }
+
+        // 全屏自适应层：正常字号、安全留白、正文 weight(1f) 滚动、底部按钮固定；不参与框架缩放。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = EgPopupExpandScale.adaptiveContentAlpha(pose.progress) }
+                .clip(RoundedCornerShape(adaptiveCornerDp))
+                .background(colors.surfaceContainer)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
+        ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 与 EgPopupCardItem 顶卡相同的横条头部，避免展开初期头部错位。
+                // 顶部小横条视觉（居中，非触控）。
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(EgExpandGesture.HandleTouchHeight),
+                    modifier = Modifier.fillMaxWidth().height(20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -1456,36 +1527,39 @@ private fun EgPopupExpandLayer(
                             .background(palette.faint.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
                     )
                 }
+                // 顶部行：左「收起」按钮（触控 ≥44dp），右侧留白；不重新加右上清除卡片按钮。
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        text = strings.collapse,
+                        onClick = onCollapse,
+                        enabled = interactive,
+                        modifier = Modifier.height(44.dp).widthIn(min = 44.dp),
+                        minHeight = 44.dp,
+                        minWidth = 44.dp,
+                        cornerRadius = 18.dp,
+                        colors = ButtonDefaults.textButtonColors(
+                            color = palette.ghostButtonFill,
+                            textColor = palette.accent,
+                        ),
+                        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                }
+                // 正常字号内容容器：标题 / 副标题 / badge 正常换行，正文滚动，底部 Cancel/Confirm 固定可达。
                 EgPopupCardContent(
                     card = card,
-                    expanded = interactive,
+                    expanded = true,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     onCancel = onCancel,
                     onConfirm = onConfirm,
                     interactive = interactive,
                 )
             }
-        }
-
-        if (collapseAlpha > 0.01f) {
-            TextButton(
-                text = strings.collapse,
-                onClick = onCollapse,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(start = 10.dp, top = 6.dp)
-                    .graphicsLayer { alpha = collapseAlpha }
-                    .height(36.dp),
-                minHeight = 36.dp,
-                minWidth = 0.dp,
-                cornerRadius = 18.dp,
-                colors = ButtonDefaults.textButtonColors(
-                    color = palette.ghostButtonFill,
-                    textColor = palette.accent,
-                ),
-                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            )
         }
     }
 }

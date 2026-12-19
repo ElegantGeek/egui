@@ -1,6 +1,7 @@
 // Copyright 2026, EGUI contributors
 // SPDX-License-Identifier: Apache-2.0
-// EGUI 横条上拉展开：同一张卡片连续等比放大到铺满宿主平面的纯计算姿态。
+// EGUI 横条上拉展开：同一张卡片连续等比放大到铺满宿主平面的纯计算姿态，
+// 以及缩放态 / 自适应全屏态交叉淡变与全屏布局规格的纯函数。
 
 package com.elegantgeek.egui.ext
 
@@ -33,13 +34,47 @@ data class EgExpandPose(
 )
 
 /**
- * 展开姿态纯计算：输入进度与卡片 / 宿主几何，输出连续等比放大后的摆放姿态。
+ * 展开姿态纯计算 + 交叉淡变曲线 + 全屏自适应布局规格。
  *
  * 坐标系约定：卡片矩形 `(cardX, cardY, cardW, cardH)` 与宿主宽高均为宿主局部 px。
  */
 object EgPopupExpandScale {
-    /** 进度达到该阈值后认为接近全屏：启用正文滚动 / 按钮交互，显示「收起」按钮。 */
-    const val InteractiveThreshold: Float = 0.92f
+    /** 进度达到该阈值且已提交后才启用正文滚动 / 按钮交互（接近全屏）。 */
+    const val AdaptiveInteractiveThreshold: Float = 0.97f
+
+    /** 交叉淡变起点：此前保持原缩放卡，自适应层完全隐藏。 */
+    const val FadeStart: Float = 0.45f
+
+    /** 缩放态内容淡出终点：此后被放大的旧字号内容不再可见。 */
+    const val ScaledFadeEnd: Float = 0.70f
+
+    /** 自适应层淡入终点：此后全屏自适应内容完全不透明（安全余量）。 */
+    const val AdaptiveFadeEnd: Float = 0.75f
+
+    /**
+     * 缩放态（随外框等比放大的旧卡内容）透明度。
+     *
+     * - `progress <= FadeStart`：1，保持与牌堆态一致；
+     * - `FadeStart .. ScaledFadeEnd`：线性 1 → 0；
+     * - `progress >= ScaledFadeEnd`：0，旧放大字号内容彻底退场。
+     */
+    fun scaledContentAlpha(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        val t = ((p - FadeStart) / (ScaledFadeEnd - FadeStart)).coerceIn(0f, 1f)
+        return 1f - t
+    }
+
+    /**
+     * 全屏自适应层（正常字号、重排布局）透明度。
+     *
+     * - `progress <= FadeStart`：0，不可见；
+     * - `FadeStart .. AdaptiveFadeEnd`：线性 0 → 1；
+     * - `progress >= AdaptiveFadeEnd`：1，完全不透明。
+     */
+    fun adaptiveContentAlpha(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        return ((p - FadeStart) / (AdaptiveFadeEnd - FadeStart)).coerceIn(0f, 1f)
+    }
 
     /**
      * 计算某一进度下的展开姿态。
@@ -95,6 +130,84 @@ object EgPopupExpandScale {
             cornerPx = corner,
             left = centerX - scaledWidth / 2f,
             top = centerY - scaledHeight / 2f,
+        )
+    }
+
+    /**
+     * 全屏自适应布局规格（纯数据，供 Compose 布局与 JVM 单测共同引用）。
+     *
+     * 自适应层不参与外框等比放大：字号恒为正常 token 字号（[textScale] = 1f），
+     * 宽度按宿主宽度扣两侧安全留白，正文区域在扣掉顶部区 / 底部按钮条后取剩余高度滚动。
+     */
+    data class EgExpandLayoutSpec(
+        val hostW: Float,
+        val hostH: Float,
+        /** 自适应层文字 / 内容缩放系数，恒为 `1f`，绝不乘 pose.scale / coverScale。 */
+        val textScale: Float,
+        /** 两侧安全留白 px。 */
+        val sideInsetPx: Float,
+        /** 顶部安全留白 px（状态栏 / 顶部工具区）。 */
+        val topInsetPx: Float,
+        /** 底部安全留白 px（导航栏 / IME）。 */
+        val bottomInsetPx: Float,
+        /** 顶部保留区高度 px（收起按钮行 / 小横条视觉）。 */
+        val headerReservedPx: Float,
+        /** 底部按钮条保留高度 px。 */
+        val bottomBarReservedPx: Float,
+        /** 内容可用宽度 = hostW - 2*sideInsetPx。 */
+        val contentWidth: Float,
+        /** 正文可用高度 = hostH - top - bottom - header - bottomBar。 */
+        val bodyHeight: Float,
+        /** 内容最大宽度限制；`null` 表示全屏铺宽，不套用卡片 0.94 / 420dp 限宽。 */
+        val maxContentWidth: Float?,
+        /** 正文是否允许滚动（接近全屏且已提交时启用）。 */
+        val scrollEnabled: Boolean,
+    )
+
+    /**
+     * 依据宿主尺寸与安全留白推导全屏自适应布局规格。
+     *
+     * @param hostW 宿主宽度 px。
+     * @param hostH 宿主高度 px。
+     * @param safeTopPx 顶部系统留白 px（状态栏）。
+     * @param safeBottomPx 底部系统留白 px（导航栏 / IME）。
+     * @param sideInsetPx 两侧内容留白 px。
+     * @param headerReservedPx 顶部收起行 / 横条视觉占用 px。
+     * @param bottomBarReservedPx 底部 Cancel / Confirm 按钮条占用 px。
+     * @param scrollEnabled 正文是否可滚动。
+     */
+    fun layoutSpec(
+        hostW: Float,
+        hostH: Float,
+        safeTopPx: Float,
+        safeBottomPx: Float,
+        sideInsetPx: Float,
+        headerReservedPx: Float,
+        bottomBarReservedPx: Float,
+        scrollEnabled: Boolean,
+    ): EgExpandLayoutSpec {
+        val hw = hostW.coerceAtLeast(1f)
+        val hh = hostH.coerceAtLeast(1f)
+        val side = sideInsetPx.coerceAtLeast(0f)
+        val top = safeTopPx.coerceAtLeast(0f)
+        val bottom = safeBottomPx.coerceAtLeast(0f)
+        val header = headerReservedPx.coerceAtLeast(0f)
+        val bar = bottomBarReservedPx.coerceAtLeast(0f)
+        val contentWidth = (hw - 2f * side).coerceAtLeast(1f)
+        val bodyHeight = (hh - top - bottom - header - bar).coerceAtLeast(1f)
+        return EgExpandLayoutSpec(
+            hostW = hw,
+            hostH = hh,
+            textScale = 1f,
+            sideInsetPx = side,
+            topInsetPx = top,
+            bottomInsetPx = bottom,
+            headerReservedPx = header,
+            bottomBarReservedPx = bar,
+            contentWidth = contentWidth,
+            bodyHeight = bodyHeight,
+            maxContentWidth = null,
+            scrollEnabled = scrollEnabled,
         )
     }
 }
