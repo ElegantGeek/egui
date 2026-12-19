@@ -136,7 +136,7 @@ class PopupDeckTouchRouterTest {
         deck.pushThree()
         val router = wiredRouter(deck)
 
-        val first = router.down(1L, 500f, 120f, EgDeckMode.STACK, geometry, config)
+        val first = router.down(1L, 500f, 250f, EgDeckMode.STACK, geometry, config)
         assertEquals(EgDeckTouchZone.BLANK, first.zone)
         assertTrue(first.allowBlankToggle)
         val firstRelease = router.up(1L, 0f, geometry, config)
@@ -145,7 +145,7 @@ class PopupDeckTouchRouterTest {
         assertEquals(3, deck.count)
 
         // 再次点击空白恢复，不销毁卡片与顺序。
-        val second = router.down(2L, 500f, 120f, EgDeckMode.HIDDEN, geometry, config)
+        val second = router.down(2L, 500f, 250f, EgDeckMode.HIDDEN, geometry, config)
         assertEquals(EgDeckTouchZone.BLANK, second.zone)
         val secondRelease = router.up(2L, 0f, geometry, config)
         assertTrue(secondRelease.blankToggle)

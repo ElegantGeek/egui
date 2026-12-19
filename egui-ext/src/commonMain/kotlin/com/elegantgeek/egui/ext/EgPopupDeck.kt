@@ -436,6 +436,7 @@ fun EgPopupDeckHost(
     val bodySettle = remember { Animatable(0f) }
     var bodyDragUpPx by remember { mutableFloatStateOf(0f) }
     var bodyActive by remember { mutableStateOf(false) }
+    var bodyDragCardId by remember { mutableStateOf<Long?>(null) }
     val bodyThresholdPx = maxOf(
         with(density) { 76.dp.toPx() },
         (topCardRect?.h ?: 1f) * 0.12f,
@@ -476,23 +477,35 @@ fun EgPopupDeckHost(
     router.onBodyClaim = {
         bodyActive = true
         bodyDragUpPx = 0f
+        bodyDragCardId = state.topCard?.id
     }
     router.onBodyDrag = { bodyDragUpPx = it }
     router.onBodyRelease = { dragUp, dismissed ->
         bodyActive = false
         val top = state.topCard
-        scope.launch {
-            if (dismissed && top != null) {
-                val h = (topCardRect?.h ?: 1f).coerceAtLeast(1f)
+        val draggingId = bodyDragCardId
+        if (dismissed && top != null) {
+            val h = (topCardRect?.h ?: 1f).coerceAtLeast(1f)
+            // 与 0.4.0 一致：立即进入 leaving，同时继续把卡片向上加速滑出屏幕。
+            state.dismissCard(top.id)
+            scope.launch {
                 bodySettle.snapTo(dragUp)
-                bodySettle.animateTo(dragUp - h * 1.15f, tween(EgTokens.POPUP_EXIT_MS))
-                state.dismissCard(top.id)
-            } else if (dragUp > 0f) {
+                bodySettle.animateTo(h * 1.15f, tween(EgTokens.POPUP_EXIT_MS))
+                bodyDragUpPx = 0f
+                if (bodyDragCardId == draggingId) bodyDragCardId = null
+                bodySettle.snapTo(0f)
+            }
+        } else if (dragUp > 0f) {
+            scope.launch {
                 bodySettle.snapTo(dragUp)
                 bodySettle.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 420f))
+                bodyDragUpPx = 0f
+                if (bodyDragCardId == draggingId) bodyDragCardId = null
+                bodySettle.snapTo(0f)
             }
+        } else {
             bodyDragUpPx = 0f
-            bodySettle.snapTo(0f)
+            if (bodyDragCardId == draggingId) bodyDragCardId = null
         }
     }
     router.onBlankTap = { state.toggleHidden() }
@@ -655,7 +668,7 @@ fun EgPopupDeckHost(
                                     isTop = isTop,
                                     isLeaving = isLeaving,
                                     state = state,
-                                    bodyUpOffsetPx = bodyUpOffsetPx,
+                                    bodyUpOffsetPx = if (card.id == bodyDragCardId) bodyUpOffsetPx else 0f,
                                     toHostRect = toHostRect,
                                     onCardGeometry = { if (isTop) topCardRect = it },
                                     onHandleGeometry = { if (isTop) handleRect = it },
