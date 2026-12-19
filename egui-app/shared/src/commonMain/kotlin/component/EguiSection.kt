@@ -76,8 +76,8 @@ private fun pushSampleCard(deck: com.elegantgeek.egui.ext.EgPopupDeckState, numb
             ),
             EgCardRow(
                 title = if (zh) "提示" else "Hint",
-                subtitle = if (zh) "左滑关闭顶卡，右滑切换下一张，点空白不会关闭" else "Swipe left to dismiss, swipe right for next, tapping blank keeps the deck open",
-                status = "↔",
+                subtitle = if (zh) "横条上拉展开为完整窗口，卡身上滑关闭；点空白收起/再点恢复；屏幕左右边缘滑动切上一张/下一张" else "Pull the handle up to expand, swipe up on the card body to dismiss; tap blank to hide/restore; swipe from screen edges for previous/next",
+                status = "↕",
             ),
         ),
         cancelText = tr("Cancel", "取消"),
@@ -120,8 +120,8 @@ fun LazyListScope.eguiPopupCardSection() {
             ) {
                 Text(
                     text = tr(
-                        "Tap to pop cards from the deck. Stack several cards with the top toolbar; lower cards sink back with scale, offset and dim. Swipe the top card left to dismiss or right to switch; tap blank keeps the deck open; close with the toolbar or card buttons.",
-                        "点击从牌堆弹出卡片：用顶部工具条「再叠一张」可连续叠多张，后层卡片会缩放、下移并压暗沉到后台；顶卡左滑关闭、右滑切换下一张，点空白不会关闭，可用工具条或卡片按钮关闭。",
+                        "Tap to pop cards from the deck. Stack several cards with the top toolbar; lower cards sink back with scale, offset and dim. Back closes only the top card; swipe up on the card body (not the top handle) to dismiss; pull the top handle up to expand into a full window; tap blank to hide and tap again to restore; swipe from the left/right screen edge for previous/next with overscroll at both ends.",
+                        "点击从牌堆弹出卡片：顶部工具条可继续「再叠一张」，后层卡片缩放、下移并压暗沉到后台；返回键只关最上卡片；卡身（除顶部横条外）上滑关闭，横条上拉展开为完整窗口；点空白收起整副牌、再点恢复；从屏幕左右边缘滑动切换上一张/下一张，两端带 overscroll 回弹。",
                     ),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = EgTokens.Caption,
