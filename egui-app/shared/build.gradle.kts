@@ -76,7 +76,6 @@ val generateVersionInfo =
         versionName.set(BuildConfig.APPLICATION_VERSION_NAME)
         versionCode.set(1)
         outputFile.set(generatedSrcDir.map { it.file("kotlin/misc/VersionInfo.kt") })
-        xcconfigFile.set(provider { null as File? })
     }
 
 aboutLibraries {
