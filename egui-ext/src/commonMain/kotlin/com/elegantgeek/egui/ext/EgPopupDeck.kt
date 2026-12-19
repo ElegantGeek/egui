@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -116,6 +117,11 @@ class EgPopupCard internal constructor(
     /** 退出方向：+1 = 向右侧滑出（左边缘右滑切到上一张时暂存当前卡），0 = 普通退出。 */
     var exitToSide by mutableStateOf(0)
         internal set
+    /** 最近一次是否由历史恢复：恢复卡直接以不透明 / 就位位移出现，不再走 0→1 淡入。 */
+    internal var restored by mutableStateOf(false)
+
+    /** 恢复代次：每次历史恢复 +1，驱动条目动画状态按新代次重建，避免残留旧视觉值。 */
+    internal var restoreGeneration by mutableIntStateOf(0)
 }
 
 /** 左右边缘浏览历史的切换结果。 */
@@ -130,6 +136,9 @@ enum class EgPopupNavResult {
     RESTORED,
 }
 
+/** 一条退场动画旁路记录：卡片 + 单调递增代次 token。旧 token 的计时器晚到不得改动新状态。 */
+internal data class LeaveRecord(val card: EgPopupCard, val token: Long)
+
 /**
  * 弹出卡片牌堆状态。
  *
@@ -141,9 +150,12 @@ enum class EgPopupNavResult {
 @Stable
 class EgPopupDeckState {
     private val _cards = mutableStateListOf<EgPopupCard>()
-    private val _leaving = mutableStateListOf<EgPopupCard>()
+    private val _leaving = mutableStateListOf<LeaveRecord>()
     private val _closed = mutableStateListOf<EgPopupCard>()
     private val _forward = mutableStateListOf<EgPopupCard>()
+
+    /** 退场记录代次令牌，每次进入退场旁路单调递增。 */
+    private var leaveToken = 0L
 
     /** 当前仍在牌堆中的卡片（底 → 顶，不包含正在退场的历史卡片）。 */
     val cards: List<EgPopupCard> get() = _cards
@@ -157,7 +169,22 @@ class EgPopupDeckState {
     val canGoPrevious: Boolean get() = _closed.isNotEmpty() || _cards.size > 1
 
     /** 正在播放退场动画的卡片（关闭中的卡 + 被暂存到前方的卡），供宿主继续绘制。 */
-    internal val leavingCards: List<EgPopupCard> get() = _leaving
+    val leavingCards: List<EgPopupCard> get() = _leaving.map { it.card }
+
+    /** 关闭历史卡片（供左缘右滑拉回），只读。 */
+    val closedCards: List<EgPopupCard> get() = _closed
+
+    /** 前方暂存卡片（供右缘左滑滑回），只读。 */
+    val forwardCards: List<EgPopupCard> get() = _forward
+
+    /** 退场旁路记录（卡片 + 代次 token），宿主计时器据此绑定代次。 */
+    internal val leavingRecords: List<LeaveRecord> get() = _leaving
+
+    /** 该卡当前是否处于退场旁路。 */
+    fun isLeaving(id: Long): Boolean = _leaving.any { it.card.id == id }
+
+    /** 该卡退场记录的代次 token；不在退场旁路时返回 null。 */
+    fun leavingTokenFor(id: Long): Long? = _leaving.firstOrNull { it.card.id == id }?.token
 
     /** 由演示页注册：点击浮层工具条的「再叠一张」时调用。 */
     var addCardAction: (() -> Unit)? by mutableStateOf(null)
@@ -176,7 +203,7 @@ class EgPopupDeckState {
     val expandedCard: EgPopupCard?
         get() = expandedCardId?.let { id ->
             _cards.firstOrNull { it.id == id }
-                ?: _leaving.firstOrNull { it.id == id }
+                ?: _leaving.firstOrNull { it.card.id == id }?.card
                 ?: _closed.firstOrNull { it.id == id }
         } ?: _cards.lastOrNull()
 
@@ -196,6 +223,8 @@ class EgPopupDeckState {
         onConfirm: () -> Unit = {},
     ): EgPopupCard {
         val card = EgPopupCard(nextId++, title, subtitle, rows, badge, cancelText, confirmText, onCancel, onConfirm)
+        card.restored = false
+        card.restoreGeneration = 0
         _cards.add(card)
         hidden = false
         expanded = false
@@ -212,9 +241,8 @@ class EgPopupDeckState {
     fun dismissCard(id: Long) {
         val card = _cards.firstOrNull { it.id == id } ?: return
         _cards.remove(card)
-        card.closing = true
-        card.exitToSide = 0
-        _leaving.add(card)
+        // 新代次进入退场旁路：旧计时器持有的旧 token 将被 finishLeaving 拒绝。
+        parkLeaving(card, exitToSide = 0)
         _closed.add(card)
         if (card.id == expandedCardId) expanded = false
         if (_cards.isEmpty()) hidden = false
@@ -224,11 +252,7 @@ class EgPopupDeckState {
     fun clear() {
         val active = _cards.toList()
         _cards.clear()
-        active.forEach {
-            it.closing = true
-            it.exitToSide = 0
-            _leaving.add(it)
-        }
+        active.forEach { parkLeaving(it, exitToSide = 0) }
         _closed.clear()
         _forward.clear()
         hidden = false
@@ -238,6 +262,7 @@ class EgPopupDeckState {
 
     /** 立刻清空（不带动画）。 */
     fun clearImmediately() {
+        leaveToken++
         _cards.clear()
         _leaving.clear()
         _closed.clear()
@@ -283,21 +308,13 @@ class EgPopupDeckState {
         val closed = _closed.lastOrNull()
         if (closed != null) {
             _closed.removeAt(_closed.lastIndex)
-            _leaving.removeAll { it.id == closed.id }
-            closed.closing = false
-            closed.exitToSide = 0
-            closed.enterFrom = -1
-            _cards.add(closed)
-            hidden = false
+            restoreActive(closed, enterFrom = -1)
             return EgPopupNavResult.RESTORED
         }
         if (_cards.size > 1) {
             val top = _cards.removeAt(_cards.lastIndex)
-            top.enterFrom = 0
-            top.closing = true
-            top.exitToSide = 1
+            parkLeaving(top, exitToSide = 1)
             _forward.add(top)
-            _leaving.add(top)
             return EgPopupNavResult.MOVED
         }
         return EgPopupNavResult.BOUNDARY
@@ -307,12 +324,7 @@ class EgPopupDeckState {
     fun goNext(): EgPopupNavResult {
         val card = _forward.lastOrNull() ?: return EgPopupNavResult.BOUNDARY
         _forward.removeAt(_forward.lastIndex)
-        _leaving.removeAll { it.id == card.id }
-        card.closing = false
-        card.exitToSide = 0
-        card.enterFrom = 1
-        _cards.add(card)
-        hidden = false
+        restoreActive(card, enterFrom = 1)
         return EgPopupNavResult.MOVED
     }
 
@@ -323,9 +335,17 @@ class EgPopupDeckState {
     val previousPreviewCard: EgPopupCard?
         get() = _closed.lastOrNull() ?: if (_cards.size > 1) _cards[_cards.lastIndex - 1] else null
 
-    /** 退场动画结束后由宿主调用。 */
-    internal fun finishLeaving(id: Long) {
-        _leaving.removeAll { it.id == id }
+    /**
+     * 退场动画结束后由宿主计时器调用。仅当记录仍在且 token 代次匹配、卡片未恢复为 active 时，
+     * 才从退场旁路移除；旧代次计时器晚到直接忽略，绝不改动恢复后的卡片。
+     */
+    fun finishLeaving(id: Long, token: Long) {
+        val index = _leaving.indexOfFirst { it.card.id == id }
+        if (index < 0) return
+        val record = _leaving[index]
+        if (record.token != token) return
+        if (_cards.any { it.id == id }) return // 防御：已恢复为 active，不动
+        _leaving.removeAt(index)
         if (_cards.isEmpty() && _leaving.isEmpty()) {
             hidden = false
             expanded = false
@@ -333,8 +353,69 @@ class EgPopupDeckState {
         }
     }
 
+    /** 横滑认领时调用：把候选目标从退场旁路摘下并复位视觉状态，避免预览与退场副本叠影。 */
+    internal fun releaseEdgeTarget(dir: Int) {
+        val target = if (dir < 0) {
+            _forward.lastOrNull()
+        } else {
+            _closed.lastOrNull() ?: _cards.getOrNull(_cards.lastIndex - 1)
+        } ?: return
+        invalidateLeaving(target.id)
+        target.closing = false
+        target.exitToSide = 0
+    }
+
     /** 当前牌堆张数（含正在退场中的卡片）。 */
     val totalForLabel: Int get() = _cards.size + _leaving.size
+
+    // ---- 内部归属维护 ----
+
+    /** 失效某卡全部退场记录（恢复 / 重新退场前调用）：旧代次计时器将被拒绝。 */
+    private fun invalidateLeaving(id: Long) {
+        _leaving.removeAll { it.card.id == id }
+    }
+
+    /** 以新代次把卡片放入退场旁路，并写入退出视觉标记。 */
+    private fun parkLeaving(card: EgPopupCard, exitToSide: Int) {
+        invalidateLeaving(card.id)
+        card.closing = true
+        card.exitToSide = exitToSide
+        card.restored = false
+        val token = ++leaveToken
+        _leaving.add(LeaveRecord(card, token))
+    }
+
+    /** 从历史恢复为 active：摘退场旁路、复位退出/进入视觉标记，代次 +1 驱动条目动画重建。 */
+    private fun restoreActive(card: EgPopupCard, enterFrom: Int) {
+        invalidateLeaving(card.id)
+        card.closing = false
+        card.exitToSide = 0
+        card.enterFrom = enterFrom
+        card.restored = true
+        card.restoreGeneration++
+        _cards.add(card)
+        hidden = false
+    }
+
+    /**
+     * 不变量校验（测试 / 调试用）：
+     * - `cards` / `closed` / `forward` 两两互斥，每张卡只归属其一；
+     * - `cards` 与退场旁路不重叠；
+     * - 渲染集合（cards + leaving）id 唯一，无重复 key / 重复绘制。
+     */
+    fun checkInvariants() {
+        val cardIds = _cards.map { it.id }.toSet()
+        val closedIds = _closed.map { it.id }.toSet()
+        val forwardIds = _forward.map { it.id }.toSet()
+        if (cardIds.intersect(closedIds).isNotEmpty()) error("popup-deck: card/closed overlap")
+        if (cardIds.intersect(forwardIds).isNotEmpty()) error("popup-deck: card/forward overlap")
+        if (closedIds.intersect(forwardIds).isNotEmpty()) error("popup-deck: closed/forward overlap")
+        val leavingIds = _leaving.map { it.card.id }.toSet()
+        if (cardIds.intersect(leavingIds).isNotEmpty()) error("popup-deck: card/leaving overlap")
+        if (_cards.size != cardIds.size) error("popup-deck: duplicate card id")
+        val renderIds = (_cards + _leaving.map { it.card }).map { it.id }
+        if (renderIds.distinct().size != renderIds.size) error("popup-deck: duplicate render id")
+    }
 }
 
 /** 浮层工具条、展开窗口与隐藏提示的本地化文案（由 app 层按当前语言传入）。 */
@@ -451,6 +532,8 @@ fun EgPopupDeckHost(
     var edgeDragPx by remember { mutableFloatStateOf(0f) } // 沿语义方向投影的行程（非负）
     val edgeSettle = remember { Animatable(0f) }
     var edgeJob by remember { mutableStateOf<Job?>(null) }
+    // 横滑会话代次：每次认领 +1，旧回弹/提交协程凭代次校验，不能在新手势后再次 commit 切卡。
+    var edgeGeneration by remember { mutableIntStateOf(0) }
     val edgeThresholdPx = EgEdgeGesture.thresholdPx(
         with(density) { 88.dp.toPx() },
         hostWidthPx,
@@ -469,12 +552,19 @@ fun EgPopupDeckHost(
     val configState = remember { mutableStateOf(config) }
     configState.value = config
 
-    // 调度器回调 → 状态 / 动画接线。
-    router.onHandleClaim = {
+    /** 取消旧横滑协程并失效旧代次，清掉残留的拖动方向 / 行程，避免新旧状态混合。 */
+    fun cancelEdgeGesture() {
         edgeJob?.cancel()
         edgeJob = null
+        edgeGeneration++
         edgeDragging = false
         edgeDragDirection = 0
+        edgeDragPx = 0f
+    }
+
+    // 调度器回调 → 状态 / 动画接线。
+    router.onHandleClaim = {
+        cancelEdgeGesture()
         if (!state.expanded) {
             handDragging = true
             handProgress = 0f
@@ -496,10 +586,7 @@ fun EgPopupDeckHost(
         }
     }
     router.onBodyClaim = {
-        edgeJob?.cancel()
-        edgeJob = null
-        edgeDragging = false
-        edgeDragDirection = 0
+        cancelEdgeGesture()
         bodyActive = true
         bodyDragUpPx = 0f
         bodyDragCardId = state.topCard?.id
@@ -539,8 +626,9 @@ fun EgPopupDeckHost(
 
     router.edgeCanNavigate = { dir -> if (dir < 0) state.canGoNext else state.canGoPrevious }
     router.onEdgeClaim = { _, dir ->
-        edgeJob?.cancel()
-        edgeJob = null
+        cancelEdgeGesture()
+        // 摘下候选目标的退场旁路并复位视觉标记，避免预览层与退场副本同卡叠绘。
+        state.releaseEdgeTarget(dir)
         edgeDragDirection = dir
         edgeDragPx = 0f
         edgeDragging = true
@@ -548,12 +636,17 @@ fun EgPopupDeckHost(
     router.onEdgeDrag = { traveled, _, _ -> edgeDragPx = traveled.coerceAtLeast(0f) }
     router.onEdgeRelease = { traveled, _, dir, committed ->
         edgeDragging = false
+        edgeJob?.cancel()
+        edgeJob = null
+        val generation = edgeGeneration
         edgeJob = scope.launch {
             edgeSettle.snapTo(traveled)
             if (committed) {
-                // 先滑出过渡，再提交切卡，最后 snap 回零位。
+                // 先滑出过渡，再提交切卡，最后 snap 回零位；代次不符则旧协程不得提交。
                 edgeSettle.animateTo(hostWidthPx * 0.35f, tween(110))
-                if (dir < 0) state.goNext() else state.goPrevious()
+                if (generation == edgeGeneration) {
+                    if (dir < 0) state.goNext() else state.goPrevious()
+                }
                 edgeSettle.snapTo(0f)
             } else {
                 val canNav = if (dir < 0) state.canGoNext else state.canGoPrevious
@@ -562,8 +655,10 @@ fun EgPopupDeckHost(
                     spring(dampingRatio = if (canNav) 0.62f else 0.38f, stiffness = 280f),
                 )
             }
-            edgeDragPx = 0f
-            edgeDragDirection = 0
+            if (generation == edgeGeneration) {
+                edgeDragPx = 0f
+                edgeDragDirection = 0
+            }
         }
     }
 
@@ -645,12 +740,12 @@ fun EgPopupDeckHost(
                     hostHeightPx = coords.size.height.toFloat().coerceAtLeast(1f)
                 },
         ) {
-            // 退场计时：关闭或暂存的卡片在动画结束后从 leaving 列表移除（数据仍在历史列表中）。
-            state.leavingCards.forEach { card ->
-                key(card.id) {
-                    LaunchedEffect(card.id) {
+            // 退场计时：记录带代次 token；token 进 key / effect，旧代次计时器晚到被 finishLeaving 拒绝。
+            state.leavingRecords.forEach { record ->
+                key(record.card.id, record.token) {
+                    LaunchedEffect(record.card.id, record.token) {
                         delay(EgTokens.POPUP_EXIT_MS.toLong())
-                        state.finishLeaving(card.id)
+                        state.finishLeaving(record.card.id, record.token)
                     }
                 }
             }
@@ -728,11 +823,15 @@ fun EgPopupDeckHost(
                             .padding(start = 14.dp, end = 14.dp, top = 112.dp, bottom = 72.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val renderCards = state.cards + state.leavingCards
+                        // 渲染集合 = cards + leaving；按 id 去重兜底（不变量下二者不重叠），杜绝重复 key / 重复绘制。
+                        val leavingIds = state.leavingCards.map { it.id }.toSet()
+                        val renderById = LinkedHashMap<Long, EgPopupCard>()
+                        (state.cards + state.leavingCards).forEach { renderById[it.id] = it }
+                        val renderCards = renderById.values.toList()
                         renderCards.forEach { card ->
                             key(card.id) {
                                 val liveIndex = state.cards.indexOf(card)
-                                val isLeaving = liveIndex < 0
+                                val isLeaving = liveIndex < 0 && card.id in leavingIds
                                 val depth = if (isLeaving) 0 else (state.cards.lastIndex - liveIndex).coerceAtLeast(0)
                                 val isTop = !isLeaving && liveIndex == state.cards.lastIndex
                                 EgPopupCardItem(
@@ -753,7 +852,8 @@ fun EgPopupDeckHost(
                     // 边缘拖动时跟随手指滑入的目标卡片预览（zIndex 90，低于工具条 110）。
                     if (edgeDragging && edgeHasTarget) {
                         val preview = if (edgeDragDirection < 0) state.nextPreviewCard else state.previousPreviewCard
-                        if (preview != null) {
+                        // 仍在退场旁路的卡已在栈层绘制，预览层跳过，避免同卡双绘叠影。
+                        if (preview != null && !state.isLeaving(preview.id)) {
                             val fraction = (edgeDragPx / (edgeThresholdPx * 1.4f)).coerceIn(0f, 1f)
                             val enterSign = -edgeDragDirection.toFloat()
                             Box(
@@ -912,39 +1012,41 @@ private fun EgPopupCardItem(
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
 
-    var appeared by remember(card.id) { mutableStateOf(false) }
-    LaunchedEffect(card.id) { appeared = true }
+    // 恢复代次参与记忆 key：恢复后条目动画按新代次重建，不残留上一轮退场的视觉值。
+    var appeared by remember(card.id, card.restoreGeneration) { mutableStateOf(!card.restored) }
+    LaunchedEffect(card.id, card.restoreGeneration) { if (!appeared) appeared = true }
 
     val clampedDepth = depth.coerceAtMost(4)
     // 沉到后台：缩放 1 → 0.935 → 0.87 → 0.805 → 0.74，下移 24dp/层，左右交错 5dp/层，压暗 12%/层。
     val sinkSpec = spring<Float>(dampingRatio = 0.62f, stiffness = 240f)
+    val exiting = isLeaving && card.closing
     val depthScale by animateFloatAsState(
-        targetValue = if (card.closing) 0.88f else (1f - clampedDepth * 0.065f),
+        targetValue = if (exiting) 0.88f else (1f - clampedDepth * 0.065f),
         animationSpec = sinkSpec,
         label = "egui-card-depth-scale",
     )
     val depthOffset by animateDpAsState(
-        targetValue = if (card.closing) 0.dp else (clampedDepth * 24).dp,
+        targetValue = if (exiting) 0.dp else (clampedDepth * 24).dp,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 240f),
         label = "egui-card-depth-offset",
     )
     val depthOffsetX by animateDpAsState(
-        targetValue = if (card.closing) 0.dp else if (depth % 2 == 0) (-clampedDepth * 5).dp else (clampedDepth * 5).dp,
+        targetValue = if (exiting) 0.dp else if (depth % 2 == 0) (-clampedDepth * 5).dp else (clampedDepth * 5).dp,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 240f),
         label = "egui-card-depth-x",
     )
     val depthDim by animateFloatAsState(
-        targetValue = if (card.closing) 0.25f else (1f - clampedDepth * 0.12f).coerceAtLeast(0.48f),
+        targetValue = if (exiting) 0.25f else (1f - clampedDepth * 0.12f).coerceAtLeast(0.48f),
         animationSpec = spring(dampingRatio = 0.70f, stiffness = 260f),
         label = "egui-card-depth-dim",
     )
     val depthShadow by animateDpAsState(
-        targetValue = if (card.closing) 4.dp else (26 - clampedDepth * 5).coerceAtLeast(8).dp,
+        targetValue = if (exiting) 4.dp else (26 - clampedDepth * 5).coerceAtLeast(8).dp,
         animationSpec = spring(dampingRatio = 0.70f, stiffness = 260f),
         label = "egui-card-depth-shadow",
     )
     val depthRotationTarget = when {
-        card.closing -> 0f
+        exiting -> 0f
         isTop -> 0f
         depth % 2 == 0 -> -1.7f * clampedDepth
         else -> 1.7f * clampedDepth
@@ -954,36 +1056,46 @@ private fun EgPopupCardItem(
         animationSpec = sinkSpec,
         label = "egui-card-depth-rotation",
     )
-    val enterProgress by animateFloatAsState(
+    // 恢复卡直接就位：不走进场弹簧 / 位移，避免从 0 透明度或缩放下淡入闪烁。
+    val enterProgress = if (card.restored) 1f else animateFloatAsState(
         targetValue = if (appeared) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.66f, stiffness = 300f),
         label = "egui-card-enter",
-    )
+    ).value
     val alpha by animateFloatAsState(
-        targetValue = if (appeared && !card.closing) 1f else 0f,
-        animationSpec = tween(if (card.closing) EgTokens.POPUP_EXIT_MS else 220),
+        targetValue = when {
+            exiting -> 0f
+            appeared -> 1f
+            else -> 0f
+        },
+        animationSpec = tween(if (exiting) EgTokens.POPUP_EXIT_MS else 220),
         label = "egui-card-alpha",
     )
     val enterScale = 0.82f + 0.18f * enterProgress
-    val enterTranslationY = if (card.enterFrom == 0) (1f - enterProgress) * with(density) { 84.dp.toPx() } else 0f
+    val enterTranslationY = if (card.restored || card.enterFrom != 0) 0f else (1f - enterProgress) * with(density) { 84.dp.toPx() }
 
     var cardWidthPx by remember(card.id) { mutableFloatStateOf(0f) }
     var cardHeightPx by remember(card.id) { mutableFloatStateOf(1f) }
 
-    val enterTranslationX = if (card.enterFrom != 0) {
-        (1f - enterProgress) * card.enterFrom * cardWidthPx * 0.42f
-    } else {
+    val enterTranslationX = if (card.restored || card.enterFrom == 0) {
         0f
+    } else {
+        (1f - enterProgress) * card.enterFrom * cardWidthPx * 0.42f
     }
 
     val upOffsetPx = bodyUpOffsetPx
     val upFadeFraction = (-upOffsetPx / cardHeightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
-    val sideExitX by animateFloatAsState(
-        targetValue = if (card.exitToSide != 0) card.exitToSide * cardWidthPx * 0.55f else 0f,
-        animationSpec = tween(EgTokens.POPUP_EXIT_MS),
-        label = "egui-card-side-exit",
-    )
+    // 侧向滑出位移仅在退场旁路生效；恢复后该卡不再残留旧的滑出偏移。
+    val sideExitX = if (exiting && card.exitToSide != 0) {
+        animateFloatAsState(
+            targetValue = card.exitToSide * cardWidthPx * 0.55f,
+            animationSpec = tween(EgTokens.POPUP_EXIT_MS),
+            label = "egui-card-side-exit",
+        ).value
+    } else {
+        0f
+    }
 
     val shape = RoundedCornerShape(EgTokens.PopupCorner)
     Card(
@@ -1016,11 +1128,14 @@ private fun EgPopupCardItem(
                 rotationZ = if (isTop) 0f else depthRotation
                 scaleX = depthScale * enterScale
                 scaleY = depthScale * enterScale
-                this.alpha = alpha * depthDim * (1f - upFadeFraction * 0.7f)
+                // 整卡 layer alpha 只服务于真正的退场动画；后台压暗走卡面颜色混合，不再让整卡透出背景。
+                this.alpha = alpha * (1f - upFadeFraction * 0.7f)
             },
         cornerRadius = EgTokens.PopupCorner,
         insideMargin = PaddingValues(0.dp),
-        colors = CardDefaults.defaultColors(color = colors.surfaceContainer),
+        colors = CardDefaults.defaultColors(
+            color = lerp(colors.surfaceContainer, Color.Black, (1f - depthDim) * 0.35f),
+        ),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // 顶部小横条：只负责上拉展开。触控区按最小触控目标放大，视觉横条居中。
