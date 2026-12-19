@@ -28,7 +28,7 @@ fun LazyListScope.breadcrumbBarSection() {
                     text = tr("Internal storage"),
                 ),
                 BreadcrumbItem(path = tr("DataBackup")),
-                BreadcrumbItem(path = "apps"),
+                BreadcrumbItem(path = tr("Apps")),
                 BreadcrumbItem(path = "com.tencent.mobileqq"),
                 BreadcrumbItem(path = "user_0"),
             )

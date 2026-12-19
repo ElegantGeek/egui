@@ -33,6 +33,17 @@ class I18nTest {
         // Explicit zh is ignored in English mode.
         assertEquals("Confirm", tr("Confirm", "确认"))
         assertEquals("Sample Card #2", tr("Sample Card #2", "示例卡片 #2"))
+        // New dictionary entries resolve to English in English mode.
+        assertEquals("On", tr("On"))
+        assertEquals("Off", tr("Off"))
+        assertEquals("Compact", tr("Compact"))
+        assertEquals("CenterStart", tr("CenterStart"))
+        assertEquals("CenterEnd", tr("CenterEnd"))
+        assertEquals("title1", tr("title1"))
+        assertEquals("footnote2", tr("footnote2"))
+        assertEquals("SwitchPreference", tr("SwitchPreference"))
+        assertEquals("TextField", tr("TextField"))
+        assertEquals("Progressive Blur", tr("Progressive Blur"))
     }
 
     @Test
@@ -46,24 +57,49 @@ class I18nTest {
         assertEquals("标签 2", tr("Tab 2"))
         assertEquals("已复制「EG-5G」", tr("Copied \"EG-5G\""))
         assertEquals("取消", tr("Cancel", "取消"))
+        // New dictionary entries resolve to Chinese in Chinese mode.
+        assertEquals("开启", tr("On"))
+        assertEquals("关闭", tr("Off"))
+        assertEquals("紧凑", tr("Compact"))
+        assertEquals("居中起始", tr("CenterStart"))
+        assertEquals("居中末尾", tr("CenterEnd"))
+        assertEquals("标题 1", tr("title1"))
+        assertEquals("脚注 2", tr("footnote2"))
+        assertEquals("开关偏好", tr("SwitchPreference"))
+        assertEquals("文本框", tr("TextField"))
+        assertEquals("渐进模糊", tr("Progressive Blur"))
+    }
+
+    @Test
+    fun tr_templateArgumentsKeepBilingual() {
+        // Two-arg tr with Kotlin templates: English mode keeps the en template,
+        // Chinese mode renders the zh template with the same value substituted.
+        val checked = true
+        EgLocale.isChinese = false
+        assertEquals("State: $checked", tr("State: $checked", "状态：$checked"))
+        EgLocale.isChinese = true
+        assertEquals("状态：$checked", tr("State: $checked", "状态：$checked"))
     }
 
     @Test
     fun applyAppLanguage_updatesGlobalFlagAndTrOutput() {
-        // CHINESE -> Chinese output, flag changed from default false.
+        // CHINESE -> Chinese output, flag changed from default false; provider ignored.
         systemChineseProvider = { false }
         applyAppLanguage(AppLanguage.CHINESE.value)
         assertTrue(EgLocale.isChinese)
         assertEquals("确认", tr("Confirm"))
         assertNotEquals("Confirm", tr("Confirm"))
+        systemChineseProvider = { true }
+        applyAppLanguage(AppLanguage.CHINESE.value)
+        assertTrue(EgLocale.isChinese)
 
-        // ENGLISH -> English output even if system is Chinese.
+        // ENGLISH -> English output even if system is Chinese; provider ignored.
         systemChineseProvider = { true }
         applyAppLanguage(AppLanguage.ENGLISH.value)
         assertFalse(EgLocale.isChinese)
         assertEquals("Confirm", tr("Confirm"))
 
-        // SYSTEM follows the system language.
+        // SYSTEM follows the system language provider, no hardcoded fallback.
         systemChineseProvider = { true }
         applyAppLanguage(AppLanguage.SYSTEM.value)
         assertTrue(EgLocale.isChinese)
@@ -98,5 +134,11 @@ class I18nTest {
         assertFalse(isChineseLanguageTag("en-US"))
         assertFalse(isChineseLanguageTag("ja"))
         assertFalse(isChineseLanguageTag(null))
+    }
+
+    @Test
+    fun unknownLanguageValueFallsBackToSystem() {
+        assertEquals(AppLanguage.SYSTEM, AppLanguage.from(-1))
+        assertEquals(AppLanguage.SYSTEM, AppLanguage.from(99))
     }
 }

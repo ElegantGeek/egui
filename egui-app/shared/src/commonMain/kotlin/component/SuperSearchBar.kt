@@ -252,7 +252,7 @@ fun SearchBar(
         leadingIcon = {
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Search, defaultSize = 20.dp),
-                contentDescription = "back",
+                contentDescription = tr("Search"),
                 modifier = Modifier
                     .size(44.dp)
                     .padding(start = 16.dp, end = 8.dp),

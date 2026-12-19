@@ -265,7 +265,7 @@ fun LazyListScope.verticalSliderSection() {
                         modifier = Modifier.size(25.dp, 160.dp),
                     )
                     Text(
-                        text = "Normal\n${(verticalValue1 * 100).roundToInt()}%",
+                        text = tr("Normal\n${(verticalValue1 * 100).roundToInt()}%", "常规\n${(verticalValue1 * 100).roundToInt()}%"),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
@@ -285,7 +285,7 @@ fun LazyListScope.verticalSliderSection() {
                         modifier = Modifier.size(25.dp, 160.dp),
                     )
                     Text(
-                        text = "Steps\n${verticalValue2.roundToInt()}/6",
+                        text = tr("Steps\n${verticalValue2.roundToInt()}/6", "步数\n${verticalValue2.roundToInt()}/6"),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
@@ -306,7 +306,7 @@ fun LazyListScope.verticalSliderSection() {
                         modifier = Modifier.size(25.dp, 160.dp),
                     )
                     Text(
-                        text = "Points\n${verticalValue3.roundToInt()}/6",
+                        text = tr("Points\n${verticalValue3.roundToInt()}/6", "关键点\n${verticalValue3.roundToInt()}/6"),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
@@ -327,7 +327,7 @@ fun LazyListScope.verticalSliderSection() {
                         modifier = Modifier.size(25.dp, 160.dp),
                     )
                     Text(
-                        text = "Custom\n${verticalValue4.roundToInt()}%",
+                        text = tr("Custom\n${verticalValue4.roundToInt()}%", "自定义\n${verticalValue4.roundToInt()}%"),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
@@ -345,7 +345,7 @@ fun LazyListScope.verticalSliderSection() {
                         modifier = Modifier.size(25.dp, 160.dp),
                     )
                     Text(
-                        text = "Disabled\n${(disabledVerticalValue * 100).roundToInt()}%",
+                        text = tr("Disabled\n${(disabledVerticalValue * 100).roundToInt()}%", "禁用\n${(disabledVerticalValue * 100).roundToInt()}%"),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),

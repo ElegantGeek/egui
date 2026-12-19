@@ -162,7 +162,7 @@ private fun ProgressiveBlurDemo() {
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "Progressive Blur\n${directionItems[directionIndex]} | R=${blurRadius.toInt()} | ${currentBlend.first}",
+                        text = tr("Progressive Blur") + "\n${directionItems[directionIndex]} | R=${blurRadius.toInt()} | ${currentBlend.first}",
                         style = MiuixTheme.textStyles.headline2,
                         textAlign = TextAlign.Center,
                         color = Color.White,
@@ -326,7 +326,7 @@ private fun BlurDemo() {
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "Texture Blur | R=${blurRadiusX.toInt()}",
+                            text = tr("Texture Blur") + " | R=${blurRadiusX.toInt()}",
                             style = MiuixTheme.textStyles.headline2,
                         )
                         Spacer(Modifier.height(4.dp))
