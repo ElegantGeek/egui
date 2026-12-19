@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -69,9 +70,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -500,15 +504,19 @@ fun EgPopupDeckHost(
     val expandThresholdPx = with(density) { EgExpandGesture.FullDrag.toPx() }
     val expandCommitFraction = EgExpandGesture.CommitFraction
     val expandFlingVelocity = with(density) { EgExpandGesture.FlingVelocity.toPx() }
+    // 拖动中由手指进度驱动；拖动外一律走展开动画值，避免提交瞬间把进度强制显示为 1 而跳变。
     val displayExpandProgress = when {
         handDragging -> handProgress
-        state.expanded -> 1f
         else -> expandAnim.value
     }
 
     LaunchedEffect(state.expanded) {
         if (state.expanded) {
-            if (!handDragging) expandAnim.snapTo(1f)
+            // 程序化直接展开（非拖动提交）：动画起点接近 0 时直接就位满屏；
+            // 拖动提交的平滑放大由 onHandleRelease 协程 animateTo(1f) 负责，这里不抢先 snapTo(1) 取消它。
+            if (!handDragging && expandAnim.value < 0.01f) {
+                expandAnim.snapTo(1f)
+            }
         } else if (!handDragging) {
             if (expandAnim.value > 0f) {
                 expandAnim.animateTo(0f, tween(EgTokens.POPUP_EXIT_MS))
@@ -584,6 +592,8 @@ fun EgPopupDeckHost(
                 expandAnim.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 300f))
             }
         }
+        // 单次抬手打点：不在每个 move 上刷屏。
+        EgPopupDeckDebug.emit("handle-release", "p=$start c=$committed")
     }
     router.onBodyClaim = {
         cancelEdgeGesture()
@@ -805,20 +815,19 @@ fun EgPopupDeckHost(
                 exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { it / 5 },
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    val expandLiftPx = with(density) { 34.dp.toPx() } * displayExpandProgress
                     // 卡身上滑位移：跟随手指 / 回弹动画，由宿主统一维护后传给顶卡。
                     val bodyUpOffsetPx = if (bodyActive) -bodyDragUpPx else -bodySettle.value
+                    // 展开过程中底层牌堆保持原位 / 原 alpha：被不透明的放大卡片自然盖住，不再上移缩小淡出。
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .zIndex(1f)
                             .graphicsLayer {
                                 translationX = stackEdgeOffsetX
-                                translationY = -expandLiftPx
-                                val baseScale = 1f - displayExpandProgress * 0.06f
-                                scaleX = baseScale * (1f + displayExpandProgress * 0.03f) * edgeStretchScaleX
-                                scaleY = baseScale * (1f + displayExpandProgress * 0.03f)
-                                alpha = (1f - displayExpandProgress * 0.88f).coerceIn(0f, 1f)
+                                translationY = 0f
+                                scaleX = edgeStretchScaleX
+                                scaleY = 1f
+                                alpha = 1f
                             }
                             .padding(start = 14.dp, end = 14.dp, top = 112.dp, bottom = 72.dp),
                         contentAlignment = Alignment.Center,
@@ -886,13 +895,31 @@ fun EgPopupDeckHost(
                 }
             }
 
-            // 完整窗口层：跟随横条上拉进度升起；展开后可滚动正文、可收起/返回。
+            // 放大层：同一张卡片连续等比放大到铺满宿主平面；展开后可滚动正文、可收起/返回。
             val expandedCard = state.expandedCard
+            val topCardLocal = rootToHost(topCardRect)
+            val fallbackW = min(hostWidthPx * 0.94f, with(density) { 420.dp.toPx() })
+            val fallbackH = min(hostHeightPx * 0.72f, with(density) { 590.dp.toPx() })
+            val expandCardRect = topCardLocal ?: EgDeckRect(
+                x = (hostWidthPx - fallbackW) / 2f,
+                y = (hostHeightPx - fallbackH) / 2f,
+                w = fallbackW,
+                h = fallbackH,
+            )
+            val expandPose = EgPopupExpandScale.pose(
+                progress = displayExpandProgress,
+                cardX = expandCardRect.x,
+                cardY = expandCardRect.y,
+                cardW = expandCardRect.w,
+                cardH = expandCardRect.h,
+                hostW = hostWidthPx,
+                hostH = hostHeightPx,
+                cornerPx = with(density) { EgTokens.PopupCorner.toPx() },
+            )
             if (expandedCard != null && (state.expanded || displayExpandProgress > 0.001f)) {
-                EgPopupExpandedLayer(
+                EgPopupExpandLayer(
                     card = expandedCard,
-                    progress = if (state.expanded) 1f else displayExpandProgress,
-                    hostHeightPx = hostHeightPx,
+                    pose = expandPose,
                     strings = strings,
                     onCollapse = { state.collapseExpanded() },
                     onCancel = {
@@ -1328,11 +1355,14 @@ private fun EgPopupCardPreview(card: EgPopupCard) {
     }
 }
 
+/**
+ * 同一张卡片的连续等比放大层：容器尺寸 = 原卡布局尺寸，`graphicsLayer` 以卡片中心为锚点
+ * 把中心移到宿主中心并等比放大；不另起上推层、不做整卡淡入替换。
+ */
 @Composable
-private fun EgPopupExpandedLayer(
+private fun EgPopupExpandLayer(
     card: EgPopupCard,
-    progress: Float,
-    hostHeightPx: Float,
+    pose: EgExpandPose,
     strings: EgPopupDeckStrings,
     onCollapse: () -> Unit,
     onCancel: () -> Unit,
@@ -1340,22 +1370,35 @@ private fun EgPopupExpandedLayer(
 ) {
     val palette = LocalEgPalette.current
     val colors = MiuixTheme.colorScheme
-    val clamped = progress.coerceIn(0f, 1f)
-    val topShape = RoundedCornerShape(
-        topStart = EgTokens.PopupCorner,
-        topEnd = EgTokens.PopupCorner,
-    )
+    val density = LocalDensity.current
+
+    // 放大后接近全屏才启用正文滚动与按钮；此前保持与牌堆态一致的不可交互。
+    val interactive = pose.progress >= EgPopupExpandScale.InteractiveThreshold
+    // 「收起」按钮随进度接近满屏再淡入，避免放大初期抢卡身头部。
+    val collapseAlpha = ((pose.progress - 0.85f) / 0.15f).coerceIn(0f, 1f)
+
+    // 图层局部（未缩放）尺寸 = 原卡尺寸；圆角除以缩放系数，避免缩放后圆角被放大。
+    val localW = pose.scaledWidth / pose.scale.coerceAtLeast(1f)
+    val localH = pose.scaledHeight / pose.scale.coerceAtLeast(1f)
+    val cornerDp = with(density) {
+        (pose.cornerPx / pose.scale.coerceAtLeast(1f)).coerceAtLeast(0f).toDp()
+    }
+
     Box(
         modifier = Modifier
-            .fillMaxSize()
             .zIndex(400f)
-            .graphicsLayer {
-                translationY = (1f - clamped) * hostHeightPx * 0.55f
-                alpha = clamped
-                scaleX = 0.92f + 0.08f * clamped
-                scaleY = 0.92f + 0.08f * clamped
+            .offset {
+                IntOffset(
+                    (pose.scaledCenterX - localW / 2f).roundToInt(),
+                    (pose.scaledCenterY - localH / 2f).roundToInt(),
+                )
             }
-            .clip(topShape)
+            .size(with(density) { localW.toDp() }, with(density) { localH.toDp() })
+            .graphicsLayer {
+                scaleX = pose.scale
+                scaleY = pose.scale
+            }
+            .clip(RoundedCornerShape(cornerDp))
             .background(colors.surfaceContainer),
     ) {
         Column(
@@ -1367,7 +1410,8 @@ private fun EgPopupExpandedLayer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 2.dp),
+                    .padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 2.dp)
+                    .graphicsLayer { alpha = collapseAlpha },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(
@@ -1402,6 +1446,7 @@ private fun EgPopupExpandedLayer(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 onCancel = onCancel,
                 onConfirm = onConfirm,
+                interactive = interactive,
             )
         }
     }
