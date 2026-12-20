@@ -37,7 +37,6 @@ import component.buttonSection
 import component.cardSection
 import component.checkboxSection
 import component.groupedCardItems
-import component.otherPageSection
 import component.progressIndicatorSection
 import component.searchBarSection
 import component.switchSection
@@ -212,17 +211,6 @@ fun MainPage(
                             )
                         }
                     }
-                    item(key = "egui-glass", contentType = "glass_section") {
-                        SmallTitle(text = "egui-glass")
-                        Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                            ArrowPreference(
-                                title = tr("Glass Component"),
-                                modifier = Modifier.navTransitionSource(Route.Glass, containerColor = MiuixTheme.colorScheme.surfaceContainer, sourceKey = "glass"),
-                                onClick = { navigator.push(Route.Glass) },
-                            )
-                        }
-                    }
-                    otherPageSection()
                     item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
                 }
                 VerticalScrollBar(

@@ -8,6 +8,7 @@ import com.elegantgeek.egui.ext.EgPopupDeckState
 import com.elegantgeek.egui.ext.LocalEgPopupDeck
 import com.elegantgeek.egui.i18n.EgLocale
 import com.elegantgeek.egui.i18n.tr
+import component.otherPageSection
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,7 +143,6 @@ fun EguiPage(
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
 
     Scaffold(
-        modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier,
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 AdaptiveTopAppBar(
@@ -281,6 +281,7 @@ fun EguiPage(
                     }
                 }
 
+                otherPageSection()
                 item(key = "eguiBottomSpacer") { Spacer(modifier = Modifier.height(12.dp)) }
             }
             VerticalScrollBar(

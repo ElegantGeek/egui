@@ -77,7 +77,7 @@ class PopupDeckEdgeRouterTest {
         }
         router.onBlankTap = { state.toggleHidden() }
         router.edgeCanNavigate = { dir -> if (dir < 0) state.canGoNext else state.canGoPrevious }
-        router.onEdgeRelease = { _, dir, committed ->
+        router.onEdgeRelease = { _, dir, committed, _ ->
             if (committed) {
                 if (dir < 0) state.goNext() else state.goPrevious()
             }
@@ -202,6 +202,65 @@ class PopupDeckEdgeRouterTest {
         assertFalse(release.edge!!.canNavigate)
         assertFalse(release.edge!!.committed)
         assertEquals(1, deck.count)
+    }
+
+    // ---- 速度感知甩动提交：行程不足但方向正确的快速甩动也提交 ----
+
+    @Test
+    fun shortTravel_correctDirectionFling_commitsAndPropagatesVelocity() {
+        val deck = EgPopupDeckState()
+        deck.pushThree()
+        deck.goPrevious() // cards [#1,#2]，存在下一张 #3。
+        assertTrue(deck.canGoNext)
+
+        val router = wiredRouter(deck)
+        router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
+        // 左滑仅 40px（未达 200px 行程阈值），但 x 轴快速甩动 -1500px/s。
+        router.move(1L, 500f, CARD_Y + 500f, geometry, config)
+        assertTrue(router.isClaimed)
+        val release = router.up(1L, 0f, geometry, config, velocityXPx = -1500f)
+
+        assertNotNull(release.edge)
+        assertEquals(-1, release.edge!!.direction)
+        assertTrue(release.edge!!.committed)
+        assertEquals(-1500f, release.edge!!.velocityXPx, 1e-4f)
+        assertEquals(listOf("#1", "#2", "#3"), deck.cards.map { it.badge })
+    }
+
+    @Test
+    fun shortTravel_wrongDirectionFling_cancels() {
+        val deck = EgPopupDeckState()
+        deck.pushThree()
+        deck.goPrevious()
+        assertTrue(deck.canGoNext)
+
+        val router = wiredRouter(deck)
+        router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
+        // 手势向左（认领 dir=-1），抬手速度却向右 +1500px/s：方向不一致，回弹。
+        router.move(1L, 500f, CARD_Y + 500f, geometry, config)
+        val release = router.up(1L, 0f, geometry, config, velocityXPx = 1500f)
+
+        assertNotNull(release.edge)
+        assertFalse(release.edge!!.committed)
+        assertEquals(1500f, release.edge!!.velocityXPx, 1e-4f)
+        assertEquals(listOf("#1", "#2"), deck.cards.map { it.badge })
+    }
+
+    @Test
+    fun shortTravel_slowFling_cancels() {
+        val deck = EgPopupDeckState()
+        deck.pushThree()
+        deck.goPrevious()
+
+        val router = wiredRouter(deck)
+        router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
+        router.move(1L, 500f, CARD_Y + 500f, geometry, config)
+        // 速度仅 300px/s，未达甩动阈值，行程也不足：回弹。
+        val release = router.up(1L, 0f, geometry, config, velocityXPx = -300f)
+
+        assertNotNull(release.edge)
+        assertFalse(release.edge!!.committed)
+        assertEquals(listOf("#1", "#2"), deck.cards.map { it.badge })
     }
 
     // ---- 卡身 tap / 纵向关闭 / 空白 toggle 仲裁 ----

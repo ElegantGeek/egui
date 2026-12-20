@@ -44,6 +44,83 @@ class PopupEdgeGestureTest {
     }
 
     @Test
+    fun commit_flingShortTravel_correctDirectionCommits() {
+        val threshold = 120f
+        // 行程不足（40px），但方向正确的快速甩动（+1 方向向右、速度为正）达到阈值：提交。
+        assertTrue(
+            EgEdgeGesture.commit(
+                canNavigate = true,
+                traveledPx = 40f,
+                thresholdPx = threshold,
+                velocityPx = 1200f,
+                dir = 1,
+            ),
+        )
+        assertTrue(
+            EgEdgeGesture.commit(
+                canNavigate = true,
+                traveledPx = 40f,
+                thresholdPx = threshold,
+                velocityPx = -1200f,
+                dir = -1,
+            ),
+        )
+    }
+
+    @Test
+    fun commit_flingWrongDirection_cancels() {
+        val threshold = 120f
+        // 行程不足且速度方向与手势相反：回弹，不提交。
+        assertFalse(
+            EgEdgeGesture.commit(
+                canNavigate = true,
+                traveledPx = 40f,
+                thresholdPx = threshold,
+                velocityPx = -1200f,
+                dir = 1,
+            ),
+        )
+        assertFalse(
+            EgEdgeGesture.commit(
+                canNavigate = true,
+                traveledPx = 40f,
+                thresholdPx = threshold,
+                velocityPx = 1200f,
+                dir = -1,
+            ),
+        )
+    }
+
+    @Test
+    fun commit_flingBelowSpeed_cancels() {
+        val threshold = 120f
+        // 行程不足，速度也未达甩动阈值：回弹。
+        assertFalse(
+            EgEdgeGesture.commit(
+                canNavigate = true,
+                traveledPx = 40f,
+                thresholdPx = threshold,
+                velocityPx = 500f,
+                dir = 1,
+            ),
+        )
+    }
+
+    @Test
+    fun commit_noTarget_flingStillCancels() {
+        // 无目标（边界）：速度再快也不提交。
+        assertFalse(
+            EgEdgeGesture.commit(
+                canNavigate = false,
+                traveledPx = 40f,
+                thresholdPx = 120f,
+                velocityPx = 2000f,
+                dir = 1,
+            ),
+        )
+    }
+
+    @Test
     fun overscrollPx_isDampedAndClamped() {
         val max = 34f
         assertEquals(32f, EgEdgeGesture.overscrollPx(200f, max), 0.01f)

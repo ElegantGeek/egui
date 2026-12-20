@@ -38,6 +38,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -150,6 +151,7 @@ import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
+import com.elegantgeek.egui.app.debug.EgDebugTrace
 import com.elegantgeek.egui.ext.EgPopupDeckHost
 import com.elegantgeek.egui.ext.EgPopupDeckStrings
 import com.elegantgeek.egui.ext.LocalEgPopupDeck
@@ -219,7 +221,18 @@ fun AppContent(
     val mainPagerState = rememberMainPagerState(pagerState)
     LaunchedEffect(mainPagerState) {
         snapshotFlow { mainPagerState.pagerState.currentPage }
-            .collect { mainPagerState.syncPage() }
+            .collect { page ->
+                mainPagerState.syncPage()
+                EgDebugTrace.event(
+                    "ui.page",
+                    "info",
+                    "",
+                    mapOf(
+                        "page" to page,
+                        "title" to UIConstants.PAGE_TITLES.getOrElse(page) { "" },
+                    ),
+                )
+            }
     }
 
     // Explicit Route type preserves the sealed hierarchy for save/restore.
@@ -238,6 +251,12 @@ fun AppContent(
     }
 
     val egPopupDeck = rememberEgPopupDeckState()
+    DisposableEffect(egPopupDeck) {
+        egPopupDeck.onEvent = { action, phase, message, fields ->
+            EgDebugTrace.event(action, phase, message, fields)
+        }
+        onDispose { egPopupDeck.onEvent = null }
+    }
     MainScreenBackHandler(mainPagerState, navigator)
 
     val isWideScreen = shouldShowSplitPane()
@@ -441,7 +460,6 @@ fun AppContent(
                             add = tr("Stack another", "再叠一张"),
                             closeTop = tr("Close top", "关闭最上"),
                             closeAll = tr("Close all", "全部关闭"),
-                            collapse = tr("Collapse", "收起"),
                             hiddenHint = tr("Deck hidden · Tap blank to restore", "牌堆已收起 · 点击空白恢复"),
                             countLabel = { badge, title, total ->
                                 val topLabel = badge ?: title?.takeIf { it.isNotBlank() } ?: "#$total"
@@ -522,6 +540,9 @@ private fun AppNavHost(
         entry<Route.License>(swipeDismiss = swipeBackDirection) {
             LicensePage(padding = padding)
         }
+        entry<Route.Logs>(swipeDismiss = swipeBackDirection) {
+            LogPage(padding = padding)
+        }
         entry<Route.Navigation>(swipeDismiss = swipeBackDirection) { route ->
             val index = remember(route) {
                 backStack.filter { it is Route.Navigation || it is Route.ExpansionDetail }.indexOf(route) + 1
@@ -546,9 +567,6 @@ private fun AppNavHost(
         }
         entry<Route.OverscrollLoadMore>(swipeDismiss = swipeBackDirection) {
             OverscrollLoadMorePage(padding = padding)
-        }
-        entry<Route.Glass>(swipeDismiss = swipeBackDirection) {
-            GlassPage(padding = padding)
         }
     }
 }
@@ -617,13 +635,11 @@ private fun PersistentGlassNavigationRail(
     val secondaryRoutes = remember {
         listOf(
             Route.Component(ComponentDemo.Preferences),
-            Route.Glass,
         )
     }
     val secondaryItems = remember(appState.language) {
         listOf(
             GlassNavigationItem(icon = MiuixIcons.Symbol.Custom.toImageVector(), label = tr("Preferences")),
-            GlassNavigationItem(icon = MiuixIcons.Symbol.Wallpaper.toImageVector(), label = tr("Glass")),
         )
     }
     val selectedIndex = when (currentRoute) {

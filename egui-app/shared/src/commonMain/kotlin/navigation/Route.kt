@@ -31,6 +31,9 @@ sealed interface Route : NavKey {
     data object License : Route
 
     @Serializable
+    data object Logs : Route
+
+    @Serializable
     data class Navigation(val id: String) : Route
 
     @Serializable
@@ -44,7 +47,4 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object OverscrollLoadMore : Route
-
-    @Serializable
-    data object Glass : Route
 }

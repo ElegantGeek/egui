@@ -49,7 +49,7 @@ kotlin {
                 api(projects.miuixUi)
                 api(projects.miuixPreference)
                 api(projects.miuixMaterial)
-                api(projects.eguiExt)
+                api(projects.egui)
                 api(libs.jetbrains.compose.components.resources)
                 implementation(projects.miuixBlur)
                 implementation(projects.miuixGlass)
@@ -63,6 +63,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.metrics.performance)
+            implementation("androidx.core:core-ktx:1.19.0")
         }
     }
 }
@@ -75,7 +76,7 @@ val generateVersionInfo =
     tasks.register<GenerateVersionInfoTask>("generateVersionInfo") {
         description = "GenerateVersionInfoTask"
         versionName.set(BuildConfig.APPLICATION_VERSION_NAME)
-        versionCode.set(11)
+        versionCode.set(17)
         outputFile.set(generatedSrcDir.map { it.file("kotlin/misc/VersionInfo.kt") })
     }
 

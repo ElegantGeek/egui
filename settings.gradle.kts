@@ -4,7 +4,8 @@
 
 @file:Suppress("UnstableApiUsage")
 
-rootProject.name = "egui"
+// 根项目名避开 SDK 子项目 `:egui`，否则类型安全访问器 getEgui() 与根项目访问器冲突。
+rootProject.name = "egui-root"
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 enableFeaturePreview("NO_IMPLICIT_LOOKUP_IN_PARENT_PROJECTS")
@@ -59,4 +60,4 @@ include(":miuix-window")
 include(":egui-app")
 include(":egui-app:shared")
 include(":egui-native")
-include(":egui-ext")
+include(":egui")

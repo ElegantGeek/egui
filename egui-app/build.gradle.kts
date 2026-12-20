@@ -15,7 +15,7 @@ plugins {
 
 dependencies {
     implementation(projects.eguiApp.shared)
-    implementation(projects.eguiExt)
+    implementation(projects.egui)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.hiddenapibypass)
@@ -36,7 +36,10 @@ android {
         minSdk = BuildConfig.MIN_SDK
         targetSdk = BuildConfig.TARGET_SDK
         versionName = BuildConfig.APPLICATION_VERSION_NAME
-        versionCode = 11
+        versionCode = 17
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
     namespace = BuildConfig.APPLICATION_ID
     val properties = Properties()
@@ -62,6 +65,10 @@ android {
             optimization.enable = true
             vcsInfo.include = false
             signingConfig = signingConfigs.getByName("egui")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
         debug {
             signingConfig = signingConfigs.getByName("egui")

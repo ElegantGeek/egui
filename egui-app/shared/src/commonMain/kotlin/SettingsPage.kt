@@ -335,6 +335,14 @@ private fun SettingsContent(
                 outerTopPadding = 0.dp,
                 outerBottomPadding = 0.dp,
                 items = listOf(
+                    CardItem("logs") {
+                        ArrowPreference(
+                            title = tr("Logs", "日志"),
+                            summary = tr("View, export and clear EGLC logs", "查看、导出与清空 EGLC 日志"),
+                            modifier = Modifier.navTransitionSource(Route.Logs, containerColor = MiuixTheme.colorScheme.surfaceContainer, sourceKey = "logs"),
+                            onClick = { navigator.push(Route.Logs) },
+                        )
+                    },
                     CardItem("about") {
                         ArrowPreference(
                             title = tr("About"),

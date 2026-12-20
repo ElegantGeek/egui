@@ -45,3 +45,8 @@ docs/public/icons
 miuix-ui/**/generated/baselineProfiles/**
 
 /build-logic/bin
+target/
+
+# 发布手册：只存本地工作副本，不入库
+RELEASE.md
+.egr-cloud.json

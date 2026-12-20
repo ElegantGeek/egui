@@ -22,7 +22,7 @@ ROOTS = [
     os.path.join(ROOT, "egui-app/shared/src/commonMain/kotlin"),
     os.path.join(ROOT, "egui-app/shared/src/androidMain/kotlin"),
     os.path.join(ROOT, "egui-app/src/main/kotlin"),
-    os.path.join(ROOT, "egui-ext/src/commonMain/kotlin"),
+    os.path.join(ROOT, "egui/src/commonMain/kotlin"),
 ]
 SRC = ROOTS[0]
 I18N = os.path.join(SRC, "i18n/I18n.kt")
@@ -51,6 +51,7 @@ UNIT_TOKENS = {"sp", "dp", "em", "px", "%", "°", "·", "∶", "/", "--", "x", "
 CODE_ONLY_FILES = {
     "OS2BgFrag.kt", "OS3BgFrag.kt", "BgEffectPainter.kt",
     "SimpleJsonParser.kt", "AppState.kt", "MainActivity.kt",
+    "EgLog.android.kt", "EgLogNative.kt", "EgShare.kt",
 }
 
 # Regexes for identity / resource-like literals that are not display copy.
@@ -67,6 +68,8 @@ ALLOWED_CJK_LINES = ("简体中文", "跟随系统")
 KEY_TEMPLATE_RE = re.compile(r"^[A-Za-z_$][A-Za-z0-9_${}.-]*$")
 # PascalCase identifier used as an animation debug `label` (not display copy).
 PASCAL_IDENT_RE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
+# Non-visible telemetry / audit action identifiers, e.g. ui.page, deck.card.push.
+LOG_ACTION_RE = re.compile(r"^(app|ui|deck|log)\.[a-z][A-Za-z0-9_.]*$")
 
 
 def unescape_kt(s: str) -> str:
@@ -259,6 +262,8 @@ def classify_english_literal(rel, line, raw, prop_name, bilingual_line, zmap):
     if decoded.strip() in zmap:
         return None
     if IDENT_RE.match(decoded.strip()) or KEBAB_RE.match(decoded.strip()):
+        return None
+    if LOG_ACTION_RE.match(decoded.strip()):
         return None
     # Lazy-list / transition key templates such as "section_${title}_row_$it".
     if "$" in decoded and KEY_TEMPLATE_RE.match(decoded.strip()):
