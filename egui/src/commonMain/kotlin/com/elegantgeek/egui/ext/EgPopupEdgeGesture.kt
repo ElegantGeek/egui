@@ -110,10 +110,22 @@ object EgEdgeDrawPose {
         return if (d % 2 == 0) -5f * d else 5f * d
     }
 
-    /** 进度缓动：easeOutCubic，抬升 / 到位先快后稳。 */
+    /** 进度缓动：easeOutCubic，供历史恢复卡的出现过渡使用。 */
     fun easeOut(p: Float): Float {
         val t = p.coerceIn(0f, 1f)
         return 1f - (1f - t) * (1f - t) * (1f - t)
+    }
+
+    /**
+     * 栈内后卡抬升缓动：smoothstep，先稳后升。
+     *
+     * 若用 easeOut，拖到 30% 时后卡就已接近满尺寸，两张卡会像并排平铺；
+     * 用 smoothstep 让后卡在行程前半段保持明显深度（缩放 / 下移 / 压暗），后半段再快速扶正，
+     * 读起来才是“从牌堆里抬出来”，且 p=1 精确落到顶卡姿态。
+     */
+    fun liftEase(p: Float): Float {
+        val t = p.coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
     }
 
     /** 进度归一化：行程占屏宽比例，0..1。 */
@@ -147,37 +159,51 @@ object EgEdgeDrawPose {
 
     /** 后卡抬升缩放：从深度基线缩放到 1。 */
     fun targetScale(p: Float, depth: Int): Float =
-        lerp(depthScale(depth), 1f, easeOut(p))
+        lerp(depthScale(depth), 1f, liftEase(p))
 
     /** 后卡抬升下移（dp）：从深度基线回到 0。 */
     fun targetY(p: Float, depth: Int): Float =
-        lerp(depthY(depth), 0f, easeOut(p))
+        lerp(depthY(depth), 0f, liftEase(p))
 
     /** 后卡抬升旋转（度）：从深度交错旋转回到 0。 */
     fun targetRotation(p: Float, depth: Int): Float =
-        lerp(depthRotation(depth), 0f, easeOut(p))
+        lerp(depthRotation(depth), 0f, liftEase(p))
 
     /** 后卡抬升压暗：从深度基线压暗回到 1（不压暗）。 */
     fun targetDim(p: Float, depth: Int): Float =
-        lerp(depthDim(depth), 1f, easeOut(p))
+        lerp(depthDim(depth), 1f, liftEase(p))
 
     /** 后卡抬升阴影（dp）：从深度基线阴影回到顶卡 26dp。 */
     fun targetShadow(p: Float, depth: Int): Float =
-        lerp(depthShadow(depth), 26f, easeOut(p))
+        lerp(depthShadow(depth), 26f, liftEase(p))
 
-    /** 后卡抬升水平位移（dp）：先收回深度交错，再随手势轻微向侧避让。 */
+    /**
+     * 后卡抬升水平位移（dp）：先收回深度交错，终点精确落在 0（与顶卡姿态一致）。
+     *
+     * 不再在 p=1 额外向侧偏移 4dp：否则提交瞬间扶正到 x=0 会产生肉眼可见的跳位。
+     * [dir] 保留作签名与历史兼容，抬升姿态本身不依赖手滑方向。
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun targetX(p: Float, depth: Int, dir: Int): Float =
-        lerp(depthStaggerX(depth), dir * 4f * p.coerceIn(0f, 1f), easeOut(p))
+        lerp(depthStaggerX(depth), 0f, liftEase(p))
 
     /** 栈内后卡全程不透明：本来就在牌堆里可见，不做淡入。 */
     fun targetAlpha(): Float = 1f
 
+    /** 深度卡整卡压暗强度：0.8 让 depth=1 约压暗 9.6%，与“压暗 12%/层”的视觉层级接近。 */
+    const val DepthTintStrength: Float = 0.8f
+
+    /** 后台深度卡（非顶卡 / 非目标卡）的整卡压暗 alpha，与抬升起点 p=0 严格一致，认领瞬间不跳变。 */
+    fun depthTintAlpha(depth: Int): Float =
+        (1f - depthDim(depth)) * DepthTintStrength
+
     /**
-     * 栈内后卡压暗遮罩 alpha（draw-phase black overlay）：
-     * p=0 与深度基线压暗一致，p=1 精确回到 0（与顶卡一致，提交同帧无跳变）。
+     * 栈内后卡压暗遮罩 alpha（draw-phase 整卡黑色叠层，覆盖文字与按钮）：
+     * p=0 与 [depthTintAlpha] 严格一致，随抬升单调回零，p=1 精确为 0；
+     * 前半段保持压暗、后半段提亮，避免两张卡同样亮而看起来像并排平铺。
      */
     fun targetTintAlpha(p: Float, depth: Int): Float =
-        (1f - targetDim(p, depth)) * 0.06f
+        (1f - targetDim(p, depth)) * DepthTintStrength
 
     // ---- 历史恢复卡出现过渡（HISTORY_RESTORE）----
 

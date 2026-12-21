@@ -43,33 +43,51 @@ class PopupExpandAdaptiveTest {
 
     @Test
     fun crossfade_beforeFadeStart_keepsOriginalScaledCard() {
-        for (p in listOf(0f, 0.2f, EgPopupExpandScale.FadeStart)) {
+        // 交接区前仍完整显示缩放态内容；背景开始铺底但自适应内容尚未出现，不会双字叠影。
+        for (p in listOf(0f, 0.2f, 0.35f, EgPopupExpandScale.FadeStart)) {
             assertEquals("p=$p 缩放态保持不透明", 1f, scaled(p), EPS)
             assertEquals("p=$p 自适应内容隐藏", 0f, adaptive(p), EPS)
+        }
+        for (p in listOf(0f, 0.2f, EgPopupExpandScale.AdaptiveBgStart)) {
+            assertEquals("p=$p 全屏背景尚未盖底", 0f, bg(p), EPS)
+        }
+        assertEquals("交接起点背景已完全铺底", 1f, bg(EgPopupExpandScale.FadeStart), EPS)
+    }
+
+    @Test
+    fun crossfade_midProgress_neverFallsIntoBlankGap() {
+        // 任意进度下两态内容 alpha 互补，总和恒为 1：慢拖到任何位置都不会出现“旧内容没了、新内容没来”。
+        for (i in 0..100) {
+            val p = i / 100f
+            assertEquals("p=$p 不得出现双低透明空窗", 1f, scaled(p) + adaptive(p), EPS)
+            assertTrue("p=$p 可见内容不为 0", scaled(p) + adaptive(p) > 0.99f)
         }
     }
 
     @Test
-    fun backgroundFillsBeforeContent() {
-        // 全屏背景先铺满：背景在 AdaptiveBgStart 后开始上升，内容仍隐藏；
-        // 内容在 AdaptiveFadeStart 之后才淡入，避免两套文字长时间叠在同一位置显脏。
-        for (p in listOf(0.35f, 0.45f, EgPopupExpandScale.AdaptiveBgEnd - 0.05f)) {
-            assertTrue("p=$p 背景已开始铺满", bg(p) > 0f)
-        }
-        for (p in listOf(0f, 0.4f, EgPopupExpandScale.AdaptiveFadeStart)) {
-            assertEquals("p=$p 内容尚未淡入", 0f, adaptive(p), EPS)
-        }
-        for (p in listOf(EgPopupExpandScale.AdaptiveBgEnd, 0.8f, 1f)) {
+    fun handoff_isComplementaryAndBackgroundLeads() {
+        // 提前把旧内容拖到 1.8 倍会裁切；太晚又会产生空屏。交接区收窄在中前段，
+        // 两态内容共用同一段 ramp 严格互补，且背景在交接开始前已完全铺底。
+        assertTrue(EgPopupExpandScale.FadeStart >= 0.38f)
+        assertTrue(EgPopupExpandScale.ScaledFadeEnd <= 0.65f)
+        assertEquals(EgPopupExpandScale.FadeStart, EgPopupExpandScale.AdaptiveFadeStart, EPS)
+        assertEquals(EgPopupExpandScale.ScaledFadeEnd, EgPopupExpandScale.AdaptiveFadeEnd, EPS)
+        assertTrue(EgPopupExpandScale.AdaptiveBgStart < EgPopupExpandScale.AdaptiveBgEnd)
+        assertTrue(EgPopupExpandScale.AdaptiveBgEnd <= EgPopupExpandScale.FadeStart + EPS)
+        for (p in listOf(EgPopupExpandScale.AdaptiveBgEnd, EgPopupExpandScale.FadeStart, 0.62f, 1f)) {
             assertEquals("p=$p 背景完全不透明", 1f, bg(p), EPS)
+        }
+        for (p in listOf(EgPopupExpandScale.AdaptiveFadeStart, 0.49f)) {
+            assertEquals("p=$p 自适应内容尚未淡入", 0f, adaptive(p), EPS)
         }
     }
 
     @Test
     fun crossfade_afterFadeEnds_adaptiveFullyOpaqueScaledGone() {
-        for (p in listOf(EgPopupExpandScale.AdaptiveFadeEnd, 0.9f, 1f)) {
+        for (p in listOf(EgPopupExpandScale.AdaptiveFadeEnd, 0.98f, 1f)) {
             assertEquals("p=$p 自适应内容完全不透明", 1f, adaptive(p), EPS)
         }
-        for (p in listOf(EgPopupExpandScale.ScaledFadeEnd, 0.8f, 1f)) {
+        for (p in listOf(EgPopupExpandScale.ScaledFadeEnd, 0.98f, 1f)) {
             assertEquals("p=$p 缩放态内容退场", 0f, scaled(p), EPS)
         }
     }
@@ -79,8 +97,8 @@ class PopupExpandAdaptiveTest {
         var prevScaled = 1f
         var prevAdaptive = 0f
         var prevBg = 0f
-        for (i in 0..20) {
-            val p = i / 20f
+        for (i in 0..100) {
+            val p = i / 100f
             val s = scaled(p)
             val a = adaptive(p)
             val b = bg(p)
@@ -101,8 +119,24 @@ class PopupExpandAdaptiveTest {
         assertEquals(0f, EgPopupExpandScale.adaptiveContentTranslateY(1f, hostH), EPS)
         assertEquals(0.98f, EgPopupExpandScale.adaptiveContentScale(0f), EPS)
         assertEquals(1f, EgPopupExpandScale.adaptiveContentScale(1f), EPS)
-        val mid = EgPopupExpandScale.adaptiveContentTranslateY(0.7f, hostH)
+        val midProgress = (EgPopupExpandScale.AdaptiveFadeStart + EgPopupExpandScale.AdaptiveFadeEnd) / 2f
+        val mid = EgPopupExpandScale.adaptiveContentTranslateY(midProgress, hostH)
         assertTrue(mid > 0f && mid < hostH * 0.03f)
+    }
+
+    @Test
+    fun stackToolbarAlpha_fadesOutEarlyAndReturnsOnCollapse() {
+        assertEquals(1f, EgPopupExpandScale.stackToolbarAlpha(0f), EPS)
+        assertEquals(0f, EgPopupExpandScale.stackToolbarAlpha(EgPopupExpandScale.ChromeFadeEnd), EPS)
+        assertEquals(0f, EgPopupExpandScale.stackToolbarAlpha(0.8f), EPS)
+        assertEquals(0f, EgPopupExpandScale.stackToolbarAlpha(1f), EPS)
+        var prev = 1f
+        for (i in 0..100) {
+            val v = EgPopupExpandScale.stackToolbarAlpha(i / 100f)
+            assertTrue(v <= prev + EPS)
+            assertTrue(v in 0f..1f)
+            prev = v
+        }
     }
 
     @Test

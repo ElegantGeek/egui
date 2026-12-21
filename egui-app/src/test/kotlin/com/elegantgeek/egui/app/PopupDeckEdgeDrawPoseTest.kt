@@ -106,8 +106,9 @@ class PopupDeckEdgeDrawPoseTest {
         assertEquals(0f, EgEdgeDrawPose.targetRotation(1f, DEPTH), 1e-4f)
         assertEquals(1f, EgEdgeDrawPose.targetDim(1f, DEPTH), 1e-4f)
         assertEquals(26f, EgEdgeDrawPose.targetShadow(1f, DEPTH), 1e-4f)
-        assertEquals(4f, EgEdgeDrawPose.targetX(1f, DEPTH, 1), 1e-4f)
-        assertEquals(-4f, EgEdgeDrawPose.targetX(1f, DEPTH, -1), 1e-4f)
+        // 终点水平位移必须精确回到 0，与提交后扶正到顶卡姿态同帧无缝衔接。
+        assertEquals(0f, EgEdgeDrawPose.targetX(1f, DEPTH, 1), 1e-4f)
+        assertEquals(0f, EgEdgeDrawPose.targetX(1f, DEPTH, -1), 1e-4f)
     }
 
     @Test
@@ -139,9 +140,18 @@ class PopupDeckEdgeDrawPoseTest {
 
     @Test
     fun stackTarget_tintAlpha_endpointsAndMonotonic() {
-        // p=0 与深度基线压暗一致（dim 0.88 → 0.0072 遮罩），p=1 精确为 0，随抬升单调回零。
-        val expectedRest = (1f - EgEdgeDrawPose.depthDim(DEPTH)) * 0.06f
-        assertEquals(expectedRest, EgEdgeDrawPose.targetTintAlpha(0f, DEPTH), 1e-4f)
+        // p=0 与后台深度卡整卡压暗严格同值（depth=1 约 9.6%），p=1 精确为 0，随抬升单调回零。
+        assertEquals(
+            EgEdgeDrawPose.depthTintAlpha(DEPTH),
+            EgEdgeDrawPose.targetTintAlpha(0f, DEPTH),
+            1e-4f,
+        )
+        assertEquals(
+            (1f - EgEdgeDrawPose.depthDim(DEPTH)) * EgEdgeDrawPose.DepthTintStrength,
+            EgEdgeDrawPose.targetTintAlpha(0f, DEPTH),
+            1e-4f,
+        )
+        assertTrue(EgEdgeDrawPose.targetTintAlpha(0f, DEPTH) > 0.05f)
         assertEquals(0f, EgEdgeDrawPose.targetTintAlpha(1f, DEPTH), 1e-4f)
         val tints = progresses.map { EgEdgeDrawPose.targetTintAlpha(it, DEPTH) }
         for (i in 1 until progresses.size) {
