@@ -1,8 +1,8 @@
 ---
 name: egui
-description: "V1.0.2 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI SDK 0.6.1（com.elegantgeek.egui:egui:0.6.1）的 Eg* 组件：Gradle 依赖、MiuixTheme 前置、EgPopupDeck 牌堆接线（状态 / LocalEgPopupDeck / Host / 返回键）、push 卡片与 EgCardRow、EgPopupDeckStrings 文案、手势原语与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgPopupDeckHost、EgPopupDeckState、EgCardRow、弹出卡片牌堆、牌堆组件、EGUI 弹窗。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于 Miuix 上游组件用法、EGLC 日志（用 eglc）、EGM MCP（用 egm）、EGUI 仓库发版打包（走 egr）、egui-native 原生 View 框架。"
+description: "V1.0.3 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI SDK 0.6.1（com.elegantgeek.egui:egui:0.6.1）的 Eg* 组件：Gradle 依赖、MiuixTheme 前置、EgPopupDeck 牌堆接线（状态 / LocalEgPopupDeck / Host / 返回键）、push 卡片与 EgCardRow、EgPopupDeckStrings 文案、手势原语与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgPopupDeckHost、EgPopupDeckState、EgCardRow、弹出卡片牌堆、牌堆组件、EGUI 弹窗。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于 Miuix 上游组件用法、EGLC 日志（用 eglc）、EGM MCP（用 egm）、EGUI 仓库发版打包（走 egr）、egui-native 原生 View 框架。"
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   category: "workflow"
   tags: "egui, sdk, android, compose, popupdeck, miuix"
   owner: "ElegantGeek"
@@ -21,15 +21,15 @@ metadata:
 ## 事实快照（EGUI SDK 0.6.1）
 
 - 坐标：`com.elegantgeek.egui:egui:0.6.1`（KMP 根；Gradle 经 `.module` 的 `available-at` 解析到 `egui-android:0.6.1`，含 `-sources.jar`）。
-- 获取：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.6.1> 或 `EGUI-0.6.1-maven.zip`（解压即本地 maven 仓库，只含 `com/elegantgeek/egui/**`）；本地产物 `<EGUI 构建产物目录>/EGUI-0.6.1-maven.zip`、`<R>/build/repository/local/com/elegantgeek/egui/`；源码仓重新发布：`./gradlew -Prelease :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain`。
-- 传递依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.5`（api）、`miuix-blur:0.9.5`（runtime）、`org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`；**maven.zip 不含 Miuix**，宿主须能解析 Miuix 0.9.5：配 Miuix 仓库，或在 `R` 执行 `./gradlew -Prelease :miuix-core:publishAllPublicationsToLocalRepository :miuix-squircle:publishAllPublicationsToLocalRepository :miuix-material:publishAllPublicationsToLocalRepository :miuix-ui:publishAllPublicationsToLocalRepository :miuix-blur:publishAllPublicationsToLocalRepository --no-daemon --console=plain`。
+- 获取：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.6.1> 或 `EGUI-0.6.1-maven.zip`（解压即本地 maven 仓库，只含 `com/elegantgeek/egui/**`，**不含 Miuix jar**）；本地产物 `<EGUI 构建产物目录>/EGUI-0.6.1-maven.zip`、`<R>/build/repository/local/com/elegantgeek/egui/`；源码仓重新发布：`./gradlew -Prelease :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain`。
+- 传递依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.5`（api）、`miuix-blur:0.9.5`（runtime）、`org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`。**Miuix 0.9.5 是 `R` 内 vendored 版本，Maven Central 只有 `0.9.5-rc06`，无法从 Central 解析**；消费者须在 `R` 执行 `./gradlew -Prelease :miuix-core:publishToMavenLocal :miuix-squircle:publishToMavenLocal :miuix-material:publishToMavenLocal :miuix-icons-symbol:publishToMavenLocal :miuix-ui:publishToMavenLocal :miuix-blur:publishToMavenLocal --no-daemon --console=plain`，把 Miuix 0.9.5 发布到本机 mavenLocal，宿主 repositories 加 `mavenLocal()`（或把上述模块各自 `build/repository/local` 合并进 EGUI maven 仓库目录，只配该本地仓）。这只是依赖来源仓库；宿主 dependencies **只声明 EGUI 坐标**，不单独引入 Miuix、不改其版本。
 - 环境：Kotlin 2.5.0 · Compose Multiplatform 1.13 · Miuix 0.9.5 · AGP 9.5.3 · JDK 21 · minSdk 26 / compileSdk·targetSdk 37；仅 Android 目标。
 
 ## 流程（接入线）
 
 1. **判边界**：目标是用 `V` 的 EGUI SDK 接入 / 使用 / 排障 → 第 2 步；改 SDK 源码或发版打包 → 转 egr；EGLC 日志 → eglc；EGM → egm；Miuix 上游组件用法 → 查 Miuix 文档；`egui-native` → 不属本 SDK。出口：场景确认。
 2. **取现状**：读 `H` 的 `settings.gradle.kts` / 根 `build.gradle.kts` / 目标模块 `build.gradle.kts`、主题入口（`MiuixTheme` 所在处）、Activity / 根 Composable、已有返回键接线；确认 SDK 来源（maven zip 路径、本地仓库、`~/m2` 或源码模块），缺的只问一次。出口：仓库路径、模块、主题入口、根 Composable、返回键方案齐。
-3. **加依赖**：repositories 加 `maven { url = uri("<EGUI-0.6.1-maven 解压目录>") }`；目标模块加 `implementation("com.elegantgeek.egui:egui:0.6.1")`；核对能解析 Miuix 0.9.5、foundation 1.13.0、kotlin-stdlib 2.5.0，minSdk ≥ 26，JDK 21，Kotlin 2.5.0 / Compose 1.13；用 `backdrop` 模糊时核对 `miuix-blur`（上游文档称 Android 需 minSdk 33，`backdrop = null` 自动走渐变遮罩）。出口：宿主 Gradle 构建通过。
+3. **加依赖**：repositories 加 `maven { url = uri("<EGUI-0.6.1-maven 解压目录>") }` 与 `mavenLocal()`（Miuix 0.9.5 已按事实快照发布到本机；或配合并后的单一本地仓）；目标模块**只加** `implementation("com.elegantgeek.egui:egui:0.6.1")`，不单独声明 Miuix；核对能解析 Miuix 0.9.5、foundation 1.13.0、kotlin-stdlib 2.5.0，minSdk ≥ 26，JDK 21，Kotlin 2.5.0 / Compose 1.13；用 `backdrop` 模糊时核对 `miuix-blur`（上游文档称 Android 需 minSdk 33，`backdrop = null` 自动走渐变遮罩）。出口：宿主 Gradle 构建通过。
 4. **前置主题**：含 `EgPopupDeckHost` 的子树必须在 `MiuixTheme { … }` 之下（组件颜色 / 文字层级读 `MiuixTheme.colorScheme` / `textStyles`，无独立兜底）；edge-to-edge 与系统栏由宿主 Activity 自行处理，SDK 不调。出口：主题层级就位。
 5. **接线牌堆**：根级 `rememberEgPopupDeckState()` 建一次 → `CompositionLocalProvider(LocalEgPopupDeck provides deck)` → 原有内容之后的覆盖 `Box` 挂 `EgPopupDeckHost(state = deck, modifier = …, backdrop = null|LayerBackdrop, strings = EgPopupDeckStrings(…))`（铺满父容器）→ 宿主自接返回键：`enabled / isBackEnabled = deck.canHandleBack`、`onBack / onBackCompleted = deck.handleBack()`（`BackHandler` / `NavigationBackHandler` 按宿主体系）。出口：空牌堆可编译启动。
 6. **弹卡与操作**：页面 `LocalEgPopupDeck.current`（可空）→ `push(title, subtitle, rows = listOf(EgCardRow(title, subtitle, status, dotColor, statusColor)), badge, cancelText, confirmText, onCancel, onConfirm)` 弹卡；`dismissTop()` / `dismissCard(id)` / `clear()` / `clearImmediately()` / `toggleHidden()` / `expandTop()` / `collapseExpanded()` / `handleBack()` / `goNext()` / `goPrevious()`；工具条「再叠一张」注册 `deck.addCardAction = { … }`（离开组合置 `null`）；审计接 `deck.onEvent = { action, phase, message, fields -> … }`。`onCancel` / `onConfirm` 只写业务，宿主随后自动 `dismissCard(card.id)`，回调里不要再 dismiss。出口：弹卡、按钮、工具条、上滑关闭、横滑切卡、横条上拉展开、点空白隐藏 / 恢复都走通。
@@ -143,7 +143,7 @@ fun DemoPage() {
 
 | 现象 | 根因 | 修法 |
 | --- | --- | --- |
-| 依赖解析失败：找不到 `top.yukonga.miuix.kmp:*` | maven.zip 不含 Miuix | 配 Miuix 0.9.5 仓库，或在 `R` 把 vendored Miuix 模块发布到本地仓 |
+| 依赖解析失败：找不到 `top.yukonga.miuix.kmp:*:0.9.5` | maven.zip 不含 Miuix；Central 只有 `0.9.5-rc06` | 在 `R` 把六个 vendored Miuix 模块 `publishToMavenLocal`，宿主加 `mavenLocal()`（或合并 `build/repository/local` 到 EGUI maven 目录）；宿主仍只声明 EGUI 坐标 |
 | 编译过但颜色 / 字体异常或 Host 崩 | 不在 `MiuixTheme` 下 | 把 Host 子树包进 `MiuixTheme { }` |
 | 返回键没反应 / 直接退出页面 | SDK 不注册系统返回 | 宿主用 `BackHandler` / `NavigationBackHandler` 接 `canHandleBack` 与 `handleBack()` |
 | `LocalEgPopupDeck.current` 为 null 或点了没反应 | Local 默认 null；页面各建了一份 state | 根级 `rememberEgPopupDeckState()` 一次并 `LocalEgPopupDeck provides deck`；页面 `?.` 安全调用 |
