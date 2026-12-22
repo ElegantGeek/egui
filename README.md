@@ -11,12 +11,12 @@ EGUI 是一个建立在 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apa
 - **单模块 EGUI SDK**：模块 `:egui`，artifact `com.elegantgeek.egui:egui:0.6.1`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`；组件按需 import，不拆分 egui-core / egui-popupdeck 等多模块。
 - **弹出式卡片牌堆（`EgPopupDeck`）**：多张叠放、卡片弹入/沉底/浮回、顶部横条上拉展开为完整全屏页（无横条、无收起按钮，返回键退出放大）、点击空白隐藏与恢复、关闭手势。
 - **牌堆横滑切卡（0.6.1 打磨）**：previous-from-stack 后卡从深度姿态连续抬升回顶卡（smoothstep 先稳后升、目标卡终点精确归中、整卡压暗连续变化）；顶卡跟手横移避让，后台视差只作用于非目标卡；forward / closed-restore 连续进入；`VelocityTracker` 读取速度并使用速度感知 spring 提交/回弹；提交期工具栏即时同步目标卡与张数。
-- **Demo 验证壳（非 EGUI 组件）**：`egui-app` 只通过 `:egui` 公共 API 组装牌堆演示与交互，兼作验收台；Demo 的底部导航 / 6 分页 / Navigation test 等来自 Miuix example 壳，不是 EGUI 能力；Demo 宿主另带 EGLC 应用内日志与内置 MCP 服务（不进入 SDK）。
+- **Demo 全组件 Showcase**：`egui-app` 只通过 `:egui` 公共 API 组装所有组件与交互，兼作验收台；Demo 宿主另带 EGLC 应用内日志与内置 MCP 服务（不进入 SDK）。
 
 ## SDK 与 Demo 的关系
 
 - **SDK**：`egui` 模块（`com.elegantgeek.egui:egui:0.6.1`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`）——唯一交付物，组件按需 import。
-- **Demo**：`egui-app` + `egui-app:shared`（版本同为 0.6.1 / versionCode 18，`applicationId = com.elegantgeek.egui.app`）。它是 **EGUI 当前唯一组件（牌堆）的组装示例 / 验收台**，不包含导航栏 / dock / 分页等组件：只通过 `:egui` 的公共 API 把 PopupDeck 全套交互（横滑切卡、展开 / 收起、再叠一张 / 关闭 / 清空、点空白隐藏与恢复等）拼在一起，用来证明把所有 SDK 组件组装起来就是 EGUI 的完整样子；日志页 / 内置 MCP / 生命周期等属于 Demo 宿主自身能力，不进入 SDK。Demo 不是第二套产品线或另一套牌堆代码；其底部导航 / 6 分页 / Navigation test 均属 Miuix example 验证壳，接入 EGUI 时不要复制或引入这些导航能力。
+- **Demo**：`egui-app` + `egui-app:shared`（版本同为 0.6.1 / versionCode 18，`applicationId = com.elegantgeek.egui.app`）。它是 **EGUI 全部组件的组装示例 / 验收台**：只通过 `:egui` 的公共 API 把 PopupDeck 全套交互（横滑切卡、展开 / 收起、再叠一张 / 关闭 / 清空、点空白隐藏与恢复等）拼在一起，用来证明把所有 SDK 组件组装起来就是 EGUI 的完整样子；日志页 / 内置 MCP / 生命周期等属于 Demo 宿主自身能力，不进入 SDK。Demo 不是第二套产品线或另一套牌堆代码，后续 SDK 新增组件时继续在 Demo 中拼入展示。
 - **SDK 边界**：`egui` 模块只依赖 `miuix-ui`（`api`）、`miuix-blur`（`implementation`）与 Compose foundation，**不包含也不依赖** App 外壳、EGLC、`egui-log-jni`、MCP、`LogPage`、`EgDebugTrace` 或任何 JNI。
 
 ## 技术栈 / 目录
@@ -41,7 +41,7 @@ EGUI 是一个建立在 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apa
 
 ### Agent Skill（接入开发文档）
 
-- [EGUI Skill 开发文档](docs/EGUI-SKILL.md)：面向接入方 AI 的 EGUI SDK 0.6.1 使用手册（Gradle 依赖、MiuixTheme 前置、宿主接线、`EgPopupDeck` 公共 API、手势参数、常见坑与验收）；可直接作为 Agent Skill `egui` 使用。
+- [EGUI Skill 开发文档](docs/EGUI-SKILL.md)：面向接入方 AI 的 EGUI SDK 0.6.1 使用手册（Gradle 依赖、MiuixTheme 前置、Demo/宿主接线、`EgPopupDeck` 公共 API、手势参数、常见坑与验收）；可直接作为 Agent Skill `egui` 使用。
 
 ### 坐标与依赖
 

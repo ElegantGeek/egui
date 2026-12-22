@@ -1,8 +1,8 @@
 ---
 name: egui
-description: "V1.0.4 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI SDK 0.6.1（com.elegantgeek.egui:egui:0.6.1）的 Eg* 组件：Gradle 依赖、MiuixTheme 前置、EgPopupDeck 牌堆接线（状态 / LocalEgPopupDeck / Host / 返回键）、push 卡片与 EgCardRow、EgPopupDeckStrings 文案、手势原语与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgPopupDeckHost、EgPopupDeckState、EgCardRow、弹出卡片牌堆、牌堆组件、EGUI 弹窗。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于 Miuix 上游组件用法、EGLC 日志（用 eglc）、EGM MCP（用 egm）、EGUI 仓库发版打包（走 egr）、egui-native 原生 View 框架。"
+description: "V1.1.0 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI SDK 0.6.1（com.elegantgeek.egui:egui:0.6.1）的 Eg* 组件：Gradle 依赖、MiuixTheme 前置、EgPopupDeck 牌堆接线（状态 / LocalEgPopupDeck / Host / 返回键）、push 卡片与 EgCardRow、EgPopupDeckStrings 文案、手势原语与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgPopupDeckHost、EgPopupDeckState、EgCardRow、弹出卡片牌堆、牌堆组件、EGUI 弹窗。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用。"
 metadata:
-  version: "1.0.4"
+  version: "1.1.0"
   category: "workflow"
   tags: "egui, sdk, android, compose, popupdeck, miuix"
   owner: "ElegantGeek"
@@ -10,12 +10,12 @@ metadata:
 
 # EGUI — 接入与使用 EGUI SDK
 
-职责边界：只管 EGUI SDK（`com.elegantgeek.egui:egui:0.6.1`，包名 `com.elegantgeek.egui.ext`，公共前缀 `Eg*`）在宿主工程里的依赖、接线、弹卡、文案、手势原语与排障；仅 Android 目标。**EGUI SDK 当前唯一组件是 `EgPopupDeck`（牌堆）及其手势原语，没有导航栏 / dock / 分页 / tab / 其他组件**；`miuix-*`（含 `miuix-nav`）、`egui-app` Demo（底部导航、6 分页、Navigation test 等）、`egui-native`、`eglc`、`egui-log-jni` 都不属于 EGUI SDK。
+职责边界：这是 EGUI SDK 的接入与使用手册。按 SDK 实际公共 API（`com.elegantgeek.egui:egui:0.6.1`，包名 `com.elegantgeek.egui.ext`，前缀 `Eg*`）在宿主工程完成依赖、接线、弹卡、文案、手势原语与排障；仅 Android 目标。SDK 里有什么就对接什么，API 或行为异常以 SDK 源码与实物为准。
 
 ## 键
 
 - `H` = 宿主工程根；未给先问或读上下文，缺省用占位，不猜。
-- `R` = EGUI 源码仓库根（`https://github.com/ElegantGeek/egui`，本地 clone 则用本地路径）；查 EGUI SDK 只读 `R/README.md`、`R/docs/EGUI-SKILL.md` 与 `R/egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/`；不要从 `R/egui-app` Demo 或 `R/miuix-*` 源码推断 EGUI 能力。
+- `R` = EGUI 源码仓库根（`https://github.com/ElegantGeek/egui`，本地 clone 则用本地路径）；查 EGUI SDK 读 `R/README.md`、`R/docs/EGUI-SKILL.md` 与 `R/egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/`。
 - `V` = SDK 版本，基线 `0.6.1`；宿主 / prompt / `R` 出现其他版本号或冲突 → 以 `R` 的 `README.md` 与 Release 实物为准，先同步本 skill 再执行，不按 prompt 直接改坐标。
 
 ## 事实快照（EGUI SDK 0.6.1）
@@ -27,7 +27,7 @@ metadata:
 
 ## 流程（接入线）
 
-1. **判边界**：目标是用 `V` 的 EGUI SDK 接入 / 使用 / 排障 → 第 2 步；改 SDK 源码或发版打包 → 转 egr；EGLC 日志 → eglc；EGM → egm；Miuix 上游组件用法 → 查 Miuix 文档；`egui-app` Demo（导航栏 / dock / 6 分页 / Navigation test 等）、`miuix-*`（含 `miuix-nav`）、`egui-native` → 不属本 SDK，直接忽略且不抄进宿主。出口：场景确认。
+1. **确认目标**：用 `V` 的 EGUI SDK 接入 / 使用 / 排障 → 第 2 步；改 SDK 源码或发版打包 → 转 egr。出口：场景确认。
 2. **取现状**：读 `H` 的 `settings.gradle.kts` / 根 `build.gradle.kts` / 目标模块 `build.gradle.kts`、主题入口（`MiuixTheme` 所在处）、Activity / 根 Composable、已有返回键接线；确认 SDK 来源（maven zip 路径、本地仓库、`~/m2` 或源码模块），缺的只问一次。出口：仓库路径、模块、主题入口、根 Composable、返回键方案齐。
 3. **加依赖**：repositories 加 `maven { url = uri("<EGUI-0.6.1-maven 解压目录>") }` 与 `mavenLocal()`（Miuix 0.9.5 已按事实快照发布到本机；或配合并后的单一本地仓）；目标模块**只加** `implementation("com.elegantgeek.egui:egui:0.6.1")`，不单独声明 Miuix；核对能解析 Miuix 0.9.5、foundation 1.13.0、kotlin-stdlib 2.5.0，minSdk ≥ 26，JDK 21，Kotlin 2.5.0 / Compose 1.13；用 `backdrop` 模糊时核对 `miuix-blur`（上游文档称 Android 需 minSdk 33，`backdrop = null` 自动走渐变遮罩）。出口：宿主 Gradle 构建通过。
 4. **前置主题**：含 `EgPopupDeckHost` 的子树必须在 `MiuixTheme { … }` 之下（组件颜色 / 文字层级读 `MiuixTheme.colorScheme` / `textStyles`，无独立兜底）；edge-to-edge 与系统栏由宿主 Activity 自行处理，SDK 不调。出口：主题层级就位。
@@ -36,7 +36,7 @@ metadata:
 7. **文案本地化**：`EgPopupDeckStrings(add, closeTop, closeAll, collapse, hiddenHint, countLabel = { topBadge, topTitle, total -> … })`；所有 String 默认 `""`（不传即空白），SDK 不带词典，按宿主语言传入；`collapse` 当前源码未读取，传不传无效果。出口：工具条按钮、计数、隐藏提示都有正确语言文案。
 8. **调试与自定义原语**：`EgPopupDeckDebug` 默认完全静默，查问题才设 `listener = { … }` 或 `enabled = true`（挂了 listener 走 listener；未挂 listener 且 `enabled = true` 才 `println`）；只有不用 Host、自绘牌堆 / 手势时才直接消费 `EgDeckTouchRouter` / `EgEdgeGesture` / `EgEdgeDrawPose` / `EgExpandGesture` / `EgPopupExpandScale` / `EgTokens`（阈值见下表）。出口：调试路径或自绘接线明确。
 9. **验收**：构建通过；按「手势硬参数」核对展开 / 关闭 / 切卡 / 隐藏行为；真机未测就写「未实测」；返回键 `deck.handleBack()` 先收起展开、再关顶卡、无卡返回 false 交还系统。出口：验收清单过或列明未测项。
-10. **交付**：报改动文件、SDK 与 Miuix 仓库配置、接线位置、已跑命令与结果、未实测项、边界外路由。出口：用户可复跑。
+10. **交付**：报改动文件、SDK 与 Miuix 仓库配置、接线位置、已跑命令与结果、未实测项。出口：用户可复跑。
 
 ## 维护（`V` 变更时）
 
@@ -63,7 +63,7 @@ fun AppRoot() {
     MiuixTheme {                                                     // 宿主已有主题时直接复用其外层
         CompositionLocalProvider(LocalEgPopupDeck provides deck) {   // ② 供页面 LocalEgPopupDeck.current 取
             Box(Modifier.fillMaxSize()) {
-                HostPages()                                          // ③ 宿主已有页面（不要抄 Demo 的底部导航 / Miuix 组件）
+                HostPages()                                          // ③ 宿主已有页面
                 EgPopupDeckHost(                                     // ④ 覆盖层宿主，铺满父容器
                     state = deck,
                     // backdrop = null,  // null = 渐变遮罩；传 Miuix LayerBackdrop 则走 textureBlur
@@ -159,7 +159,7 @@ fun HostPage() {
 ## 红线
 
 - 只用公共 API：不构造 `EgPopupCard`、不碰 internal / private 状态、用了 Host 就别再包一层 `EgDeckTouchRouter`；`EgPopupDeckStrings` 默认空串，不编造默认文案、不把 i18n 塞进 SDK。
-- EGUI SDK 只有 `EgPopupDeck` 牌堆及其手势原语；没有导航栏 / dock / 分页 / tab / 其他组件。`egui-app` Demo（底部导航、6 分页、Navigation test 等）、`miuix-*`（含 `miuix-nav`）、EGLC 日志、MCP、JNI、`LogPage`、`egui-native`、中文词典都不在 SDK 内，禁止在接入或答复中宣称/引入/复制为 EGUI 能力。
+- EGUI 接入只按 SDK 实际公共 API 与源码行为对接；SDK 里有什么就对接什么，SDK 有问题就修 SDK 并同步本 skill，不在接入层自造能力。
 - 版本、坐标、依赖、发布资产以 `R` 的 `README.md` / `BuildConfig` 与 Release 实物为准；未实测写「未实测」，不编造。
 - 不写死机器路径（用 `<…>` 占位）；改宿主已有主题、导航、依赖版本前先说清影响，破坏性操作先问。
 - 测试本 skill 自身（试构建、试跑）开子代理，只带结论回主上下文。
