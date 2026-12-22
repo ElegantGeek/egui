@@ -1,0 +1,165 @@
+---
+name: egui
+description: "V1.0.2 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI SDK 0.6.1（com.elegantgeek.egui:egui:0.6.1）的 Eg* 组件：Gradle 依赖、MiuixTheme 前置、EgPopupDeck 牌堆接线（状态 / LocalEgPopupDeck / Host / 返回键）、push 卡片与 EgCardRow、EgPopupDeckStrings 文案、手势原语与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgPopupDeckHost、EgPopupDeckState、EgCardRow、弹出卡片牌堆、牌堆组件、EGUI 弹窗。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于 Miuix 上游组件用法、EGLC 日志（用 eglc）、EGM MCP（用 egm）、EGUI 仓库发版打包（走 egr）、egui-native 原生 View 框架。"
+metadata:
+  version: "1.0.2"
+  category: "workflow"
+  tags: "egui, sdk, android, compose, popupdeck, miuix"
+  owner: "ElegantGeek"
+---
+
+# EGUI — 接入与使用 EGUI SDK
+
+职责边界：只管 EGUI SDK（`com.elegantgeek.egui:egui:0.6.1`，包名 `com.elegantgeek.egui.ext`，公共前缀 `Eg*`）在宿主工程里的依赖、接线、弹卡、文案、手势原语与排障；仅 Android 目标，SDK 只含牌堆 + 手势原语。
+
+## 键
+
+- `H` = 宿主工程根；未给先问或读上下文，缺省用占位，不猜。
+- `R` = EGUI 源码仓库根（`https://github.com/ElegantGeek/egui`，本地 clone 则用本地路径）；签名 / 行为存疑时读 `R/README.md` 与 `R/egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/`。
+- `V` = SDK 版本，基线 `0.6.1`；宿主 / prompt / `R` 出现其他版本号或冲突 → 以 `R` 的 `README.md` 与 Release 实物为准，先同步本 skill 再执行，不按 prompt 直接改坐标。
+
+## 事实快照（EGUI SDK 0.6.1）
+
+- 坐标：`com.elegantgeek.egui:egui:0.6.1`（KMP 根；Gradle 经 `.module` 的 `available-at` 解析到 `egui-android:0.6.1`，含 `-sources.jar`）。
+- 获取：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.6.1> 或 `EGUI-0.6.1-maven.zip`（解压即本地 maven 仓库，只含 `com/elegantgeek/egui/**`）；本地产物 `<EGUI 构建产物目录>/EGUI-0.6.1-maven.zip`、`<R>/build/repository/local/com/elegantgeek/egui/`；源码仓重新发布：`./gradlew -Prelease :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain`。
+- 传递依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.5`（api）、`miuix-blur:0.9.5`（runtime）、`org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`；**maven.zip 不含 Miuix**，宿主须能解析 Miuix 0.9.5：配 Miuix 仓库，或在 `R` 执行 `./gradlew -Prelease :miuix-core:publishAllPublicationsToLocalRepository :miuix-squircle:publishAllPublicationsToLocalRepository :miuix-material:publishAllPublicationsToLocalRepository :miuix-ui:publishAllPublicationsToLocalRepository :miuix-blur:publishAllPublicationsToLocalRepository --no-daemon --console=plain`。
+- 环境：Kotlin 2.5.0 · Compose Multiplatform 1.13 · Miuix 0.9.5 · AGP 9.5.3 · JDK 21 · minSdk 26 / compileSdk·targetSdk 37；仅 Android 目标。
+
+## 流程（接入线）
+
+1. **判边界**：目标是用 `V` 的 EGUI SDK 接入 / 使用 / 排障 → 第 2 步；改 SDK 源码或发版打包 → 转 egr；EGLC 日志 → eglc；EGM → egm；Miuix 上游组件用法 → 查 Miuix 文档；`egui-native` → 不属本 SDK。出口：场景确认。
+2. **取现状**：读 `H` 的 `settings.gradle.kts` / 根 `build.gradle.kts` / 目标模块 `build.gradle.kts`、主题入口（`MiuixTheme` 所在处）、Activity / 根 Composable、已有返回键接线；确认 SDK 来源（maven zip 路径、本地仓库、`~/m2` 或源码模块），缺的只问一次。出口：仓库路径、模块、主题入口、根 Composable、返回键方案齐。
+3. **加依赖**：repositories 加 `maven { url = uri("<EGUI-0.6.1-maven 解压目录>") }`；目标模块加 `implementation("com.elegantgeek.egui:egui:0.6.1")`；核对能解析 Miuix 0.9.5、foundation 1.13.0、kotlin-stdlib 2.5.0，minSdk ≥ 26，JDK 21，Kotlin 2.5.0 / Compose 1.13；用 `backdrop` 模糊时核对 `miuix-blur`（上游文档称 Android 需 minSdk 33，`backdrop = null` 自动走渐变遮罩）。出口：宿主 Gradle 构建通过。
+4. **前置主题**：含 `EgPopupDeckHost` 的子树必须在 `MiuixTheme { … }` 之下（组件颜色 / 文字层级读 `MiuixTheme.colorScheme` / `textStyles`，无独立兜底）；edge-to-edge 与系统栏由宿主 Activity 自行处理，SDK 不调。出口：主题层级就位。
+5. **接线牌堆**：根级 `rememberEgPopupDeckState()` 建一次 → `CompositionLocalProvider(LocalEgPopupDeck provides deck)` → 原有内容之后的覆盖 `Box` 挂 `EgPopupDeckHost(state = deck, modifier = …, backdrop = null|LayerBackdrop, strings = EgPopupDeckStrings(…))`（铺满父容器）→ 宿主自接返回键：`enabled / isBackEnabled = deck.canHandleBack`、`onBack / onBackCompleted = deck.handleBack()`（`BackHandler` / `NavigationBackHandler` 按宿主体系）。出口：空牌堆可编译启动。
+6. **弹卡与操作**：页面 `LocalEgPopupDeck.current`（可空）→ `push(title, subtitle, rows = listOf(EgCardRow(title, subtitle, status, dotColor, statusColor)), badge, cancelText, confirmText, onCancel, onConfirm)` 弹卡；`dismissTop()` / `dismissCard(id)` / `clear()` / `clearImmediately()` / `toggleHidden()` / `expandTop()` / `collapseExpanded()` / `handleBack()` / `goNext()` / `goPrevious()`；工具条「再叠一张」注册 `deck.addCardAction = { … }`（离开组合置 `null`）；审计接 `deck.onEvent = { action, phase, message, fields -> … }`。`onCancel` / `onConfirm` 只写业务，宿主随后自动 `dismissCard(card.id)`，回调里不要再 dismiss。出口：弹卡、按钮、工具条、上滑关闭、横滑切卡、横条上拉展开、点空白隐藏 / 恢复都走通。
+7. **文案本地化**：`EgPopupDeckStrings(add, closeTop, closeAll, collapse, hiddenHint, countLabel = { topBadge, topTitle, total -> … })`；所有 String 默认 `""`（不传即空白），SDK 不带词典，按宿主语言传入；`collapse` 当前源码未读取，传不传无效果。出口：工具条按钮、计数、隐藏提示都有正确语言文案。
+8. **调试与自定义原语**：`EgPopupDeckDebug` 默认完全静默，查问题才设 `listener = { … }` 或 `enabled = true`（挂了 listener 走 listener；未挂 listener 且 `enabled = true` 才 `println`）；只有不用 Host、自绘牌堆 / 手势时才直接消费 `EgDeckTouchRouter` / `EgEdgeGesture` / `EgEdgeDrawPose` / `EgExpandGesture` / `EgPopupExpandScale` / `EgTokens`（阈值见下表）。出口：调试路径或自绘接线明确。
+9. **验收**：构建通过；按「手势硬参数」核对展开 / 关闭 / 切卡 / 隐藏行为；真机未测就写「未实测」；返回键 `deck.handleBack()` 先收起展开、再关顶卡、无卡返回 false 交还系统。出口：验收清单过或列明未测项。
+10. **交付**：报改动文件、SDK 与 Miuix 仓库配置、接线位置、已跑命令与结果、未实测项、边界外路由。出口：用户可复跑。
+
+## 维护（`V` 变更时）
+
+1. 读 `R/README.md`、`R/egui/src/.../ext/` 与 Release 资产名，核对坐标、版本矩阵、传递依赖、公共符号、手势阈值是否变化。出口：核对完 → 第 2 步。
+2. 按 egs `EDIT` 只改相关处，不删既有规则与实测结论；升 frontmatter 的 `V` 与 `metadata.version`；发版 / 打包仍走 egr。出口：skill 与 SDK 一致。
+
+## 模板
+
+Gradle 接入：
+```kotlin
+// 根 build.gradle.kts 或 settings.gradle.kts（解压 EGUI-0.6.1-maven.zip 后的目录）
+repositories { maven { url = uri("/path/to/EGUI-0.6.1-maven") } }
+
+dependencies { implementation("com.elegantgeek.egui:egui:0.6.1") }
+```
+
+根级接线（宿主已有 `MiuixTheme` 与返回键体系时只需补 ①–⑤）：
+```kotlin
+import com.elegantgeek.egui.ext.*
+
+@Composable
+fun AppRoot() {
+    val deck = rememberEgPopupDeckState()                           // ① 根级只建一次
+    MiuixTheme {                                                     // 宿主已有主题时直接复用其外层
+        CompositionLocalProvider(LocalEgPopupDeck provides deck) {   // ② 供页面 LocalEgPopupDeck.current 取
+            Box(Modifier.fillMaxSize()) {
+                HostPages()                                          // ③ 原有页面 / Scaffold / 导航
+                EgPopupDeckHost(                                     // ④ 覆盖层宿主，铺满父容器
+                    state = deck,
+                    // backdrop = null,  // null = 渐变遮罩；传 Miuix LayerBackdrop 则走 textureBlur
+                    strings = EgPopupDeckStrings(
+                        add = "再叠一张", closeTop = "关闭最上", closeAll = "全部关闭",
+                        hiddenHint = "牌堆已收起 · 点击空白恢复",
+                        countLabel = { badge, title, total -> "牌堆 $total 张 · 顶卡 ${badge ?: title ?: "#$total"}" },
+                    ),
+                )
+                BackHandler(enabled = deck.canHandleBack) { deck.handleBack() } // ⑤ SDK 不接管系统返回
+            }
+        }
+    }
+}
+```
+
+页面内弹卡与操作：
+```kotlin
+@Composable
+fun DemoPage() {
+    val deck = LocalEgPopupDeck.current ?: return
+
+    DisposableEffect(deck) {
+        deck.addCardAction = { /* 工具条「再叠一张」 */ }
+        onDispose { deck.addCardAction = null }
+    }
+    Button(onClick = {
+        deck.push(
+            badge = "#1",
+            title = "删除设备？",
+            subtitle = "确认后不可恢复",
+            rows = listOf(EgCardRow(title = "EG-5G", subtitle = "Wi-Fi", status = "已连接")),
+            cancelText = "取消", confirmText = "确认",
+            onCancel = { /* 仅业务，Host 随后自动 dismissCard */ },
+            onConfirm = { /* 仅业务 */ },
+        )
+    }) { Text("开一张") }
+}
+```
+
+## 公共 API 速查（`com.elegantgeek.egui.ext`）
+
+| 符号 | 签名 / 要点 |
+| --- | --- |
+| `rememberEgPopupDeckState()` | `@Composable fun rememberEgPopupDeckState(): EgPopupDeckState = remember { EgPopupDeckState() }` |
+| `LocalEgPopupDeck` | `val LocalEgPopupDeck = staticCompositionLocalOf<EgPopupDeckState?> { null }`（默认 null，宿主自行 provide） |
+| `EgPopupDeckHost` | `@Composable fun EgPopupDeckHost(state: EgPopupDeckState, modifier: Modifier = Modifier, backdrop: LayerBackdrop? = null, strings: EgPopupDeckStrings = EgPopupDeckStrings())`；内部 `fillMaxSize()` + `AnimatedVisibility(state.isShowing)` |
+| `EgPopupDeckState.push` | `push(title: String, subtitle: String? = null, rows: List<EgCardRow> = emptyList(), badge: String? = null, cancelText: String = "", confirmText: String = "", onCancel: () -> Unit = {}, onConfirm: () -> Unit = {}): EgPopupCard`；会取消 hidden / expanded |
+| 状态读取 | `cards` `count` `isShowing` `topCard` `closedCount` `forwardCount` `canGoNext` `canGoPrevious` `leavingCards` `closedCards` `forwardCards` `nextPreviewCard` `previousPreviewCard` `expandedCard` `isExpanded` `hidden` `expanded` `canHandleBack` |
+| 状态方法 | `dismissTop()` `dismissCard(id: Long)` `clear()` `clearImmediately()` `toggleHidden()` `expandTop()` `collapseExpanded()` `handleBack(): Boolean` `goNext(): EgPopupNavResult` `goPrevious(): EgPopupNavResult` `finishLeaving(id, token)` `checkInvariants()` |
+| 状态钩子 | `var addCardAction: (() -> Unit)?`（非 null 才渲染工具条添加键）；`var onEvent: ((action: String, phase: String, message: String, fields: Map<String, Any?>) -> Unit)?`（异常被吞，不影响状态机；事件 `deck.card.push/dismiss/clear`、`deck.hide/restore`、`deck.expand/collapse`、`deck.switch`） |
+| `EgPopupCard` | `internal constructor`；字段 `id title subtitle rows badge cancelText confirmText onCancel onConfirm` + 只读 `isRestored/isSettledDirect/isParkedOffscreen`；**只能由 `push` 创建** |
+| `EgCardRow` | `data class EgCardRow(title: String, subtitle: String? = null, status: String? = null, dotColor: Color? = null, statusColor: Color? = null)`；正文只有数据行，不能塞 Composable |
+| `EgPopupDeckStrings` | `add / closeTop / closeAll / collapse`（String 均默认 `""`）、`hiddenHint: String = ""`、`countLabel: (topBadge: String?, topTitle: String?, total: Int) -> String = { badge, _, total -> badge ?: "#$total" }` |
+| `EgPopupNavResult` | `BOUNDARY` / `MOVED` / `RESTORED` |
+| `EgDeckTouchRouter` | 宿主级触摸纯状态机；方法 `classify/down/move/up/cancel`、`isClaimed`；回调 `onHandleClaim/onHandleProgress/onHandleRelease`、`onBodyClaim/onBodyDrag/onBodyRelease`、`onBlankTap`、`onEdgeClaim/onEdgeDrag/onEdgeRelease`、`edgeCanNavigate`；配套类型 `EgDeckMode` / `EgDeckTouchZone` / `EgDeckRect` / `EgDeckGeometry` / `EgDeckTouchConfig` / `EgDeckTouchDecision` / `EgEdgeRelease` / `EgDeckRelease`；Host 内部已接，宿主勿重复接线 |
+| `EgEdgeGesture` | `OverscrollDp = 34f`、`FlingVelocityPx = 900f`、`thresholdPx(minDp, widthPx, widthFraction)`、`commit(canNavigate, traveledPx, thresholdPx, velocityPx = 0f, dir = 0, flingVelocityPx = 900f): Boolean`、`overscrollPx(traveledPx, maxPx, damping = 0.16f)` |
+| `EgEdgeDrawPose` | 深度基线 `depthScale/Y/Rotation/Dim/Shadow/StaggerX(depth)`（depth 裁 0..4）；顶卡 `topOffsetX/backgroundOffsetX/topScale/topRotation/topY/progress`；目标卡 `targetScale/Y/Rotation/Dim/Shadow/X/Alpha/TintAlpha`；历史恢复 `historyScale/Y/Alpha/X/Rotation`、`commitTravel`、`easeOut/liftEase`；`EdgeTargetKind = NONE / STACK_PREVIOUS / HISTORY_RESTORE` |
+| `EgExpandGesture` | `FullDrag = 190.dp`、`CommitFraction = 0.30f`、`FlingVelocity = 900.dp`、`HandleTouchHeight = 44.dp`、`HandleVisualWidth = 36.dp`、`HandleVisualHeight = 4.dp`、`HitTarget = HANDLE/BODY/BACKDROP`、`progress/shouldExpand/inHandleZone/routeHit` |
+| `EgPopupExpandScale` | `AdaptiveInteractiveThreshold = 0.97f`；α 交接：旧内容 `FadeStart 0.50 → ScaledFadeEnd 0.62` 淡出，背景 `AdaptiveBgStart 0.38 → AdaptiveBgEnd 0.50`，自适应内容 `AdaptiveFadeStart 0.50 → AdaptiveFadeEnd 0.62`，工具条 `ChromeFadeEnd 0.32`；`scaledContentAlpha/adaptiveBackgroundAlpha/adaptiveContentAlpha/stackToolbarAlpha/adaptiveContentTranslateY/adaptiveContentScale/pose(progress, cardX, cardY, cardW, cardH, hostW, hostH, cornerPx): EgExpandPose/layoutSpec(hostW, hostH, safeTopPx, safeBottomPx, sideInsetPx, headerReservedPx, bottomBarReservedPx, scrollEnabled): EgExpandLayoutSpec` |
+| `EgTokens` | `PopupCorner = 28.dp`、`PopupButtonHeight = 50.dp`、`POPUP_ENTER_MS = 320`、`POPUP_EXIT_MS = 180` |
+| `EgPopupDeckDebug` | `enabled = false`、`listener: ((String) -> Unit)?`、`eventCount`、`lastEvent`、`emit(tag, detail = "")`、`reset()` |
+
+## 手势硬参数
+
+| 手势 | 阈值 / 行为 |
+| --- | --- |
+| 横条上拉展开 | 满拖 190dp；松手进度 ≥ 30% 或上甩速度 > 900dp/s 即展开；展开后无收起按钮，返回键先收起 |
+| 卡身上滑关闭 | 上移 ≥ `max(76dp, 顶卡高 × 0.12)` 关闭顶卡（down 不消费，卡内按钮可点） |
+| 卡身横滑切卡 | 越 touchSlop 后 `|dx| ≥ |dy|` 横向优先；阈值 `max(88dp, 屏宽 × 0.18)` 或同向速度 ≥ 900px/s；无目标边界按 34dp 阻尼回弹；无边缘热区 |
+| 点空白 | 收起整副（`hidden`）并保留数据与顺序，再点恢复；`expanded` 或空堆时 `toggleHidden()` 无效 |
+| 返回键 | `handleBack()`：展开态先 `collapseExpanded()` 再关顶卡；无卡返回 false 交还系统 |
+| 展开交互 | `expanded && 进度 ≥ 0.97` 才启用正文滚动与按钮；牌堆态正文不可滚动（把纵向手势让给上滑关闭） |
+| 多指 / 中断 | 第二指按下或取消 → 当前拖动回弹，不认领动作 |
+
+## 坑（现象 → 根因 → 修法）
+
+| 现象 | 根因 | 修法 |
+| --- | --- | --- |
+| 依赖解析失败：找不到 `top.yukonga.miuix.kmp:*` | maven.zip 不含 Miuix | 配 Miuix 0.9.5 仓库，或在 `R` 把 vendored Miuix 模块发布到本地仓 |
+| 编译过但颜色 / 字体异常或 Host 崩 | 不在 `MiuixTheme` 下 | 把 Host 子树包进 `MiuixTheme { }` |
+| 返回键没反应 / 直接退出页面 | SDK 不注册系统返回 | 宿主用 `BackHandler` / `NavigationBackHandler` 接 `canHandleBack` 与 `handleBack()` |
+| `LocalEgPopupDeck.current` 为 null 或点了没反应 | Local 默认 null；页面各建了一份 state | 根级 `rememberEgPopupDeckState()` 一次并 `LocalEgPopupDeck provides deck`；页面 `?.` 安全调用 |
+| 工具条按钮 / 隐藏提示空白 | `EgPopupDeckStrings` 默认全空串 | 必传 `add/closeTop/closeAll/hiddenHint/countLabel`，按语言切换 |
+| Confirm 后卡片闪或不关 | 回调里又调用 `dismissCard` | `onCancel/onConfirm` 只做业务，Host 已自动 `dismissCard(card.id)` |
+| 不能给卡片塞自定义内容 | `EgPopupCard` internal 构造，卡面由 `title/subtitle/badge/rows/cancelText/confirmText` 决定 | 改 `rows: List<EgCardRow>` 数据；要新卡面先改 SDK 并同步本 skill |
+| 牌堆态正文滚不动、按钮点不到 | 牌堆态禁用正文滚动；展开进度 < 0.97 不交互 | 展开后滚动；或减少 rows 行数 |
+| 点空白后卡片消失以为丢数据 | 隐藏 ≠ 清空 | `toggleHidden()` 保留历史；`clear()` 才清；恢复用空白点击或 `goPrevious()` |
+| 展开态找不到收起按钮 | 设计如此（返回键收起） | 用系统返回或 `deck.collapseExpanded()` |
+| 查不到调试日志 | `EgPopupDeckDebug` 默认静默 | 临时设 `listener = { log(it) }` 或 `enabled = true`，查完还原 |
+| 用了 blur 的低版本机崩 | 上游文档称 `miuix-blur` Android 需 minSdk 33 | `backdrop = null` 走渐变遮罩，或按 minSdk 分支 |
+
+## 红线
+
+- 只用公共 API：不构造 `EgPopupCard`、不碰 internal / private 状态、用了 Host 就别再包一层 `EgDeckTouchRouter`；`EgPopupDeckStrings` 默认空串，不编造默认文案、不把 i18n 塞进 SDK。
+- EGUI SDK 只承诺 `Eg*` 组件与手势原语；Demo 外壳、EGLC 日志、MCP、JNI、`LogPage`、`egui-native`、中文词典都不在 SDK 内，不向用户承诺这些是 SDK 能力。
+- 版本、坐标、依赖、发布资产以 `R` 的 `README.md` / `BuildConfig` 与 Release 实物为准；未实测写「未实测」，不编造。
+- 不写死机器路径（用 `<…>` 占位）；改宿主已有主题、导航、依赖版本前先说清影响，破坏性操作先问。
+- 测试本 skill 自身（试构建、试跑）开子代理，只带结论回主上下文。

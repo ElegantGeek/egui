@@ -39,6 +39,10 @@ EGUI 是一个建立在 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apa
 
 ## 使用
 
+### Agent Skill（接入开发文档）
+
+- [EGUI Skill 开发文档](docs/EGUI-SKILL.md)：面向接入方 AI 的 EGUI SDK 0.6.1 使用手册（Gradle 依赖、MiuixTheme 前置、Demo/宿主接线、`EgPopupDeck` 公共 API、手势参数、常见坑与验收）；可直接作为 Agent Skill `egui` 使用。
+
 ### 坐标与依赖
 
 ```kotlin
