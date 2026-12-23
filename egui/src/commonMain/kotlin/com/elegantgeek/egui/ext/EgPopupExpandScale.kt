@@ -51,11 +51,11 @@ object EgPopupExpandScale {
     /** 缩放态旧内容淡出终点：此后放大中的卡片只保留圆角表面，不再显示旧内容。 */
     const val ScaledFadeEnd: Float = 0.42f
 
-    /** 放大到接近全屏后，正常字号页面内容开始渐显的进度。 */
-    const val AdaptiveFadeStart: Float = 0.82f
+    /** 页面内容渐显时长（放大铺满完成后单独触发，不在放大进度中提前出现）。 */
+    const val PageRevealDurationMs: Int = 260
 
-    /** 页面内容完全显现的进度（与放大完成同步）。 */
-    const val AdaptiveFadeEnd: Float = 1.00f
+    /** 页面内容渐显进度达到该值后，正文滚动与底部按钮才可交互。 */
+    const val PageRevealInteractiveThreshold: Float = 0.90f
 
     /** 圆角开始向 0 收拢的进度：之前保持随卡片等比放大的圆角形态，接近铺满时才收成直角。 */
     const val CornerShrinkStart: Float = 0.72f
@@ -74,29 +74,23 @@ object EgPopupExpandScale {
     }
 
     /**
-     * 全屏自适应层（正常字号、重排布局）内容透明度。
-     *
-     * - `progress <= AdaptiveFadeStart`：0，放大完成前不显示页面内容；
-     * - `AdaptiveFadeStart .. AdaptiveFadeEnd`：smoothstep 0 → 1；
-     * - `progress >= AdaptiveFadeEnd`：1，完全不透明。
+     * 全屏自适应层（正常字号、重排布局）内容透明度，输入为独立的页面渐显进度 `reveal`（0..1）。
+     * 放大铺满完成后才从 0 开始渐显，避免缩放到一半就把正常字号页面文字叠出来。
      */
-    fun adaptiveContentAlpha(progress: Float): Float {
-        val p = progress.coerceIn(0f, 1f)
-        val t = ((p - AdaptiveFadeStart) / (AdaptiveFadeEnd - AdaptiveFadeStart)).coerceIn(0f, 1f)
-        return smoothstep(t)
+    fun pageContentAlpha(reveal: Float): Float {
+        val r = reveal.coerceIn(0f, 1f)
+        return smoothstep(r)
     }
 
     /** 页面内容淡入期间的轻微上升位移 px（自下而上进入），终点回到 0。 */
-    fun adaptiveContentTranslateY(progress: Float, hostHeight: Float): Float {
-        val p = progress.coerceIn(0f, 1f)
-        val ramp = smoothstep(((p - AdaptiveFadeStart) / (AdaptiveFadeEnd - AdaptiveFadeStart)).coerceIn(0f, 1f))
+    fun pageContentTranslateY(reveal: Float, hostHeight: Float): Float {
+        val ramp = smoothstep(reveal.coerceIn(0f, 1f))
         return (1f - ramp) * hostHeight.coerceAtLeast(1f) * 0.03f
     }
 
     /** 页面内容淡入期间的轻微缩放：0.985 → 1。 */
-    fun adaptiveContentScale(progress: Float): Float {
-        val p = progress.coerceIn(0f, 1f)
-        val ramp = smoothstep(((p - AdaptiveFadeStart) / (AdaptiveFadeEnd - AdaptiveFadeStart)).coerceIn(0f, 1f))
+    fun pageContentScale(reveal: Float): Float {
+        val ramp = smoothstep(reveal.coerceIn(0f, 1f))
         return 0.985f + 0.015f * ramp
     }
 

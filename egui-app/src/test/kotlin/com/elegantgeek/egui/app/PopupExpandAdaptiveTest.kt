@@ -14,7 +14,7 @@ import org.junit.Test
  * 上滑展开两阶段淡变曲线与全屏自适应布局规格的纯计算测试。
  *
  * 阶段 1：旧卡文字随放大早期淡出（只剩圆角空卡表面继续等比放大到铺满）；
- * 阶段 2：放大完成后，正常字号页面内容再渐显，两阶段不重叠、不出现双字叠影。
+ * 阶段 2：放大铺满完成后，正常字号页面内容按独立 reveal 进度自下而上渐显，两阶段不重叠。
  */
 class PopupExpandAdaptiveTest {
 
@@ -24,14 +24,14 @@ class PopupExpandAdaptiveTest {
     }
 
     private fun scaled(p: Float): Float = EgPopupExpandScale.scaledContentAlpha(p)
-    private fun adaptive(p: Float): Float = EgPopupExpandScale.adaptiveContentAlpha(p)
+    private fun page(reveal: Float): Float = EgPopupExpandScale.pageContentAlpha(reveal)
 
     @Test
     fun endpoints_zeroKeepsCardText_oneShowsPageContent() {
         assertEquals(1f, scaled(0f), EPS)
-        assertEquals(0f, adaptive(0f), EPS)
+        assertEquals(0f, page(0f), EPS)
         assertEquals(0f, scaled(1f), EPS)
-        assertEquals(1f, adaptive(1f), EPS)
+        assertEquals(1f, page(1f), EPS)
     }
 
     @Test
@@ -48,56 +48,53 @@ class PopupExpandAdaptiveTest {
     }
 
     @Test
-    fun pageContent_appearsOnlyNearFullscreen() {
-        for (p in listOf(0f, 0.3f, EgPopupExpandScale.ScaledFadeEnd, 0.7f, EgPopupExpandScale.AdaptiveFadeStart)) {
-            assertEquals("p=$p 页面内容尚未出现", 0f, adaptive(p), EPS)
-        }
-        val mid = (EgPopupExpandScale.AdaptiveFadeStart + EgPopupExpandScale.AdaptiveFadeEnd) / 2f
-        val midAlpha = adaptive(mid)
+    fun pageContent_usesIndependentRevealProgress() {
+        // 缩放进度到 1 时旧内容已完全消失；页面内容由独立 reveal 进度从 0 渐显，不再借用缩放进度。
+        assertEquals(0f, scaled(1f), EPS)
+        assertEquals(0f, page(0f), EPS)
+        val midAlpha = page(0.5f)
         assertTrue("淡入中段介于 0/1", midAlpha > 0f && midAlpha < 1f)
-        assertEquals("铺满后页面内容完整", 1f, adaptive(1f), EPS)
+        assertEquals("渐显完成页面内容完整", 1f, page(1f), EPS)
+        assertTrue("渐显需要单独的非零时长", EgPopupExpandScale.PageRevealDurationMs > 0)
     }
 
     @Test
-    fun phases_neverOverlap_noDoubleTextGhost() {
-        assertTrue(
-            "旧文字必须完全淡出后才允许页面文字出现",
-            EgPopupExpandScale.ScaledFadeEnd < EgPopupExpandScale.AdaptiveFadeStart,
-        )
+    fun phases_useSeparateProgress_noDoubleTextGhost() {
+        // 旧文字只依赖缩放进度，页面文字只依赖 reveal 进度；两阶段严格串行，不会同帧双字叠影。
+        assertEquals("放大铺满时旧文字必须为 0", 0f, scaled(1f), EPS)
+        assertEquals("reveal=0 时页面文字必须为 0", 0f, page(0f), EPS)
         for (i in 0..100) {
             val p = i / 100f
             val s = scaled(p)
-            val a = adaptive(p)
-            assertTrue("p=$p 两态文字不得同时可见", s * a <= EPS)
+            val a = page(p)
             assertTrue("alpha 在 0..1", s in 0f..1f && a in 0f..1f)
+            if (p >= EgPopupExpandScale.ScaledFadeEnd) assertEquals(s, 0f, EPS)
         }
     }
 
     @Test
     fun ramps_areMonotonic() {
         var prevScaled = 1f
-        var prevAdaptive = 0f
+        var prevReveal = 0f
         for (i in 0..100) {
             val p = i / 100f
             val s = scaled(p)
-            val a = adaptive(p)
+            val a = page(p)
             assertTrue("缩放态旧文字非增", s <= prevScaled + EPS)
-            assertTrue("页面内容非减", a >= prevAdaptive - EPS)
+            assertTrue("页面内容非减", a >= prevReveal - EPS)
             prevScaled = s
-            prevAdaptive = a
+            prevReveal = a
         }
     }
 
     @Test
     fun contentRiseAndScale_happenDuringPageReveal() {
         val hostH = 800f
-        assertEquals(hostH * 0.03f, EgPopupExpandScale.adaptiveContentTranslateY(0f, hostH), EPS)
-        assertEquals(0f, EgPopupExpandScale.adaptiveContentTranslateY(1f, hostH), EPS)
-        assertEquals(0.985f, EgPopupExpandScale.adaptiveContentScale(0f), EPS)
-        assertEquals(1f, EgPopupExpandScale.adaptiveContentScale(1f), EPS)
-        assertEquals(0.985f, EgPopupExpandScale.adaptiveContentScale(EgPopupExpandScale.AdaptiveFadeStart), EPS)
-        val midProgress = (EgPopupExpandScale.AdaptiveFadeStart + EgPopupExpandScale.AdaptiveFadeEnd) / 2f
-        val mid = EgPopupExpandScale.adaptiveContentTranslateY(midProgress, hostH)
+        assertEquals(hostH * 0.03f, EgPopupExpandScale.pageContentTranslateY(0f, hostH), EPS)
+        assertEquals(0f, EgPopupExpandScale.pageContentTranslateY(1f, hostH), EPS)
+        assertEquals(0.985f, EgPopupExpandScale.pageContentScale(0f), EPS)
+        assertEquals(1f, EgPopupExpandScale.pageContentScale(1f), EPS)
+        val mid = EgPopupExpandScale.pageContentTranslateY(0.5f, hostH)
         assertTrue(mid > 0f && mid < hostH * 0.03f)
     }
 

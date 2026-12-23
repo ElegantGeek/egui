@@ -93,7 +93,7 @@ private fun pushSampleCard(
             ),
             EgCardRow(
                 title = if (zh) "提示" else "Hint",
-                subtitle = if (zh) "顶卡任意位置左右滑切上一张/下一张；横条上拉展开；卡身上滑关闭；点空白收起/恢复" else "Swipe anywhere on the top card for previous/next; pull the handle up to expand; swipe up the body to dismiss; tap blank to hide/restore",
+                subtitle = if (zh) "顶卡任意位置左右滑切上一张/下一张；横条上拉展开；卡身上滑关闭；点空白直接收起回本页" else "Swipe anywhere on the top card for previous/next; pull the handle up to expand; swipe up the body to dismiss; tap blank to dismiss back to this page",
                 status = "↕",
             ),
         ),

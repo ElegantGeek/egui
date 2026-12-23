@@ -6,6 +6,7 @@ package com.elegantgeek.egui.ext
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -239,6 +240,19 @@ internal class ExpandHolder {
 
     /** 松手后的展开 / 回弹动画值。 */
     val anim = Animatable(0f)
+
+    /** 放大铺满后页面内容的独立渐显进度（0..1），不与缩放进度混用。 */
+    val reveal = Animatable(0f)
+
+    /** reveal 动画已经接管且页面内容可显示；收起 / 新拖动时立即置 false，防止读到上一次残留的 reveal 值。 */
+    var revealActive by mutableStateOf(false)
+        internal set
+
+    /** 松手后动画协程是否尚未接管（松手首帧先读 releaseStart，避免闪回 0 或预览层消失一帧）。 */
+    var releasing by mutableStateOf(false)
+        internal set
+    var releaseStart: Float = 0f
+    var releaseStarted: Boolean = false
 }
 
 /**
@@ -587,10 +601,10 @@ fun rememberEgPopupDeckState(): EgPopupDeckState = remember { EgPopupDeckState()
  * [PointerEventPass.Initial] pass 仲裁，子节点不再挂任何局部 drag / tap 检测器：
  * - 顶部横条上拉：跟随手势展开为完整窗口；松手超过 30% 或快速上拉（>900dp/s）完全展开；
  * - 展开态：正文正常滚动，返回键先收起展开回牌堆（不提供收起按钮）；调度器 PASSIVE；
- * - 点空白：收起整副牌堆 / 再次点击把同一批卡片按原顺序恢复（不销毁数据）；
+ * - 点空白：直接收起整副牌堆回宿主正常界面（不销毁数据）；再次 push 新卡重新展开；
  * - 除横条外的卡片区域上滑：关闭当前顶卡（位移 + 淡出 + 下一张浮回）；
  * - 卡身横滑：右滑看上一张 / 恢复已关闭卡片，左滑看下一张；
- *   两端无目标时阻尼 overscroll 回弹；卡身上滑交回卡身关闭，空白 tap 仍 toggle。
+ *   两端无目标时阻尼 overscroll 回弹；卡身上滑交回卡身关闭，空白 tap 调 hide()。
  */
 @Composable
 fun EgPopupDeckHost(
@@ -639,31 +653,95 @@ fun EgPopupDeckHost(
     // 跟手进度下沉到 draw-phase 容器：pointer move 只写 holder 字段，不重组 Host / 卡片列表 / 模糊子树。
     val expandHolder = remember { ExpandHolder() }
     val expandAnim = expandHolder.anim
+    val revealAnim = expandHolder.reveal
     val expandThresholdPx = with(density) { EgExpandGesture.FullDrag.toPx() }
     val expandCommitFraction = EgExpandGesture.CommitFraction
     val expandFlingVelocity = with(density) { EgExpandGesture.FlingVelocity.toPx() }
     // 进度只在 draw lambda / 动画协程中读取（pointer move 不重组 Host）；
     // 这里只暴露一个延迟读取函数，并只在「是否展开可见 / 是否可交互」翻牌点触发重组。
-    val expandProgress = { if (expandHolder.active) expandHolder.handProgress else expandAnim.value }
-    // 仅已提交且接近全屏时，自适应层正文滚动 / 按钮才可交互；拖动未提交期间不误触。
-    val interactive by remember {
-        derivedStateOf {
-            state.expanded && expandProgress() >= EgPopupExpandScale.AdaptiveInteractiveThreshold
+    val expandProgress = {
+        when {
+            expandHolder.active -> expandHolder.handProgress
+            expandHolder.releasing && !expandHolder.releaseStarted -> expandHolder.releaseStart
+            else -> expandAnim.value
         }
     }
-    val expansionVisible = state.expanded || expandHolder.active || expandAnim.value > 0.001f
+    // 页面正文只在「已提交展开 + 卡片铺满 + 独立渐显进度」后才可交互，避免透明内容被误触。
+    val revealProgress = { if (state.expanded && expandHolder.revealActive) revealAnim.value else 0f }
+    val interactive by remember {
+        derivedStateOf {
+            state.expanded &&
+                expandProgress() >= EgPopupExpandScale.AdaptiveInteractiveThreshold &&
+                revealProgress() >= EgPopupExpandScale.PageRevealInteractiveThreshold
+        }
+    }
+    // 不在 composition 读取 anim.value，避免展开 / 收起动画每帧重组整个 Host；用显式翻牌标志控制展开层挂载。
+    val expansionVisible = state.expanded || expandHolder.active || expandHolder.releasing
+    var expandJob by remember { mutableStateOf<Job?>(null) }
+    var expandGeneration by remember { mutableIntStateOf(0) }
+    var revealJob by remember { mutableStateOf<Job?>(null) }
+
+    fun cancelExpandAnimation() {
+        expandJob?.cancel()
+        expandJob = null
+        expandGeneration++
+        expandHolder.releasing = false
+        expandHolder.releaseStarted = false
+    }
+
+    fun cancelRevealAnimation() {
+        revealJob?.cancel()
+        revealJob = null
+        expandHolder.revealActive = false
+    }
+
+    /** 中止当前展开动画并把进度归零；新会话认领 / 收起时调用，避免残留中途进度污染下一次程序化展开。 */
+    fun resetExpandAnimation() {
+        cancelExpandAnimation()
+        val gen = expandGeneration
+        expandJob = scope.launch {
+            if (gen == expandGeneration) expandAnim.snapTo(0f)
+        }
+    }
+
+    /** 铺满完成后单独渐显页面内容：从 0 重新开始，不与缩放进度赛跑。 */
+    fun startRevealAnimation() {
+        cancelRevealAnimation()
+        revealJob = scope.launch {
+            revealAnim.snapTo(0f)
+            expandHolder.revealActive = true
+            revealAnim.animateTo(
+                1f,
+                tween(EgPopupExpandScale.PageRevealDurationMs, easing = LinearOutSlowInEasing),
+            )
+        }
+    }
 
     LaunchedEffect(state.expanded) {
         if (state.expanded) {
             // 程序化直接展开（非拖动提交）：动画起点接近 0 时直接就位满屏；
             // 拖动提交的平滑放大由 onHandleRelease 协程 animateTo(1f) 负责，这里不抢先 snapTo(1) 取消它。
-            if (!expandHolder.active && expandAnim.value < 0.01f) {
+            if (!expandHolder.active && !expandHolder.releasing && expandAnim.value < 0.01f) {
+                cancelExpandAnimation()
                 expandAnim.snapTo(1f)
+                startRevealAnimation()
             }
-        } else if (!expandHolder.active) {
-            if (expandAnim.value > 0f) {
-                // 反向收起：弹簧平滑回到原卡位置与牌堆态，工具条 / 卡片自然显现。
-                expandAnim.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = 240f))
+        } else {
+            // 收起 / 切回牌堆：页面内容立即退场，卡片按进度缩回。
+            cancelRevealAnimation()
+            if (!expandHolder.active && !expandHolder.releasing && expandAnim.value > 0f) {
+                // 反向收起：弹簧平滑回到原卡位置与牌堆态，卡片自然显现。
+                cancelExpandAnimation()
+                expandHolder.releasing = true
+                expandHolder.releaseStarted = true // 收起阶段进度直接读 anim.value
+                val gen = ++expandGeneration
+                expandJob = scope.launch {
+                    expandAnim.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = 240f))
+                    if (gen == expandGeneration) {
+                        expandHolder.releasing = false
+                        expandHolder.releaseStarted = false
+                    }
+                }
             }
         }
     }
@@ -721,6 +799,8 @@ fun EgPopupDeckHost(
     // 调度器回调 → 状态 / 动画接线。
     router.onHandleClaim = {
         cancelEdgeGesture()
+        resetExpandAnimation()
+        cancelRevealAnimation()
         if (!state.expanded) {
             expandHolder.active = true
             expandHolder.handProgress = 0f
@@ -731,9 +811,17 @@ fun EgPopupDeckHost(
         val start = progress
         // 手指向上速度（屏幕坐标 velocityY<0）换算成归一化展开进度速度，喂给弹簧做无缝衔接。
         val releaseVelocity = (-velocityY / expandThresholdPx.coerceAtLeast(1f)).coerceIn(-12f, 12f)
+        expandJob?.cancel()
+        cancelRevealAnimation()
+        expandGeneration++
+        val gen = expandGeneration
         expandHolder.active = false
-        scope.launch {
+        expandHolder.releaseStart = start
+        expandHolder.releaseStarted = false
+        expandHolder.releasing = true
+        expandJob = scope.launch {
             expandAnim.snapTo(start)
+            expandHolder.releaseStarted = true
             if (committed) {
                 // 先提交展开态，再用自然弹簧补升到全屏（约 280-360ms，沿用手势进度与抬手速度），
                 // 避免生硬 220ms 线性跳帧。
@@ -750,12 +838,21 @@ fun EgPopupDeckHost(
                     initialVelocity = releaseVelocity,
                 )
             }
+            if (gen == expandGeneration) {
+                expandHolder.releasing = false
+                expandHolder.releaseStarted = false
+                // 协议：先等比放大铺满，确认仍是本次提交后才渐显页面内容。
+                if (committed && state.expanded) startRevealAnimation()
+            }
         }
         // 单次抬手打点：不在每个 move 上刷屏。
         EgPopupDeckDebug.emit("handle-release", "p=$start v=$releaseVelocity c=$committed")
     }
     router.onBodyClaim = {
         cancelEdgeGesture()
+        // 收起回弹期间若立刻上滑卡身，先结束展开层动画 / 页面渐显，避免 zIndex=400 的缩小层压在关闭手势上方。
+        resetExpandAnimation()
+        cancelRevealAnimation()
         bodyActive = true
         bodyDragUpPx = 0f
         bodyDragCardId = state.topCard?.id
@@ -791,11 +888,20 @@ fun EgPopupDeckHost(
             if (bodyDragCardId == draggingId) bodyDragCardId = null
         }
     }
-    router.onBlankTap = { state.hide() }
+    router.onBlankTap = {
+        resetExpandAnimation()
+        cancelRevealAnimation()
+        expandHolder.active = false
+        state.hide()
+    }
 
     router.edgeCanNavigate = { dir -> if (dir < 0) state.canGoNext else state.canGoPrevious }
     router.onEdgeClaim = { dir ->
         cancelEdgeGesture()
+        // 横条横向滑动会先触发 onHandleRelease 回弹；转入横滑时必须取消该展开动画，避免两套动画并发 / 预览层残留。
+        resetExpandAnimation()
+        cancelRevealAnimation()
+        expandHolder.active = false
         // 摘下候选目标的退场旁路并复位视觉标记，避免预览层与退场副本同卡叠绘。
         state.releaseEdgeTarget(dir)
         val preview = if (dir < 0) state.nextPreviewCard else state.previousPreviewCard
@@ -835,8 +941,8 @@ fun EgPopupDeckHost(
                 )
                 if (generation == edgeGeneration) {
                     if (dir < 0) state.goNext() else state.goPrevious()
+                    edgeHolder.settle.snapTo(0f)
                 }
-                edgeHolder.settle.snapTo(0f)
             } else {
                 // 取消：速度感知弹性回位；边界无目标时阻尼更低，回弹更软。
                 edgeHolder.settle.animateTo(
@@ -1072,7 +1178,9 @@ fun EgPopupDeckHost(
                 }
 
             // 放大层：同一张卡片连续等比放大到铺满宿主平面；展开后可滚动正文，返回键收起回牌堆。
-            val expandedCard = state.expandedCard
+            // 拖动预览 / 松手回弹期间 state.expanded 还没提交，用当前顶卡作为展开层卡片，
+            // 否则上拉时画面完全不跟手，松手取消时预览层也会瞬间消失一帧。
+            val expandedCard = state.expandedCard ?: state.topCard
             val topCardLocal = rootToHost(topCardRect)
             val fallbackW = min(hostWidthPx * 0.94f, with(density) { 420.dp.toPx() })
             val fallbackH = min(hostHeightPx * 0.72f, with(density) { 590.dp.toPx() })
@@ -1089,6 +1197,7 @@ fun EgPopupDeckHost(
                     hostWidthPx = hostWidthPx,
                     hostHeightPx = hostHeightPx,
                     progress = expandProgress,
+                    reveal = revealProgress,
                     interactive = interactive,
                     onCancel = {
                         expandedCard.onCancel()
@@ -1133,7 +1242,8 @@ private fun EgPopupCardItem(
     val sinkSpec = spring<Float>(dampingRatio = 0.62f, stiffness = 240f)
     val exiting = isLeaving && card.closing
     // 边缘切卡提交后扶正的新顶卡：深度姿态直接就位，不再从旧深度缩放 / 位移弹一下。
-    val direct = card.settledDirect && !exiting
+    // 仅在「恢复 / 横滑扶正后的顶卡」这一帧直接吸附到顶卡姿态；一旦沉到后台必须让深度动画从 1 连续过渡。
+    val direct = card.settledDirect && !exiting && isTop
 
     val depthScaleTarget = if (exiting) 0.88f else (1f - clampedDepth * 0.065f)
     val depthOffsetTarget = if (exiting) 0.dp else (clampedDepth * 24).dp
@@ -1147,32 +1257,37 @@ private fun EgPopupCardItem(
         else -> 1.7f * clampedDepth
     }
 
-    val depthScale = if (direct) depthScaleTarget else animateFloatAsState(
-        targetValue = depthScaleTarget, animationSpec = sinkSpec, label = "egui-card-depth-scale",
-    ).value
-    val depthOffset = if (direct) depthOffsetTarget else animateDpAsState(
+    // 始终保留动画状态；direct 时用 0ms tween 吸附到顶卡目标，后续沉底才会从 1 平滑过渡而不是从旧值跳变。
+    val depthScale by animateFloatAsState(
+        targetValue = depthScaleTarget,
+        animationSpec = if (direct) tween(0) else sinkSpec,
+        label = "egui-card-depth-scale",
+    )
+    val depthOffset by animateDpAsState(
         targetValue = depthOffsetTarget,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 240f),
+        animationSpec = if (direct) tween(0) else spring(dampingRatio = 0.62f, stiffness = 240f),
         label = "egui-card-depth-offset",
-    ).value
-    val depthOffsetX = if (direct) depthOffsetXTarget else animateDpAsState(
+    )
+    val depthOffsetX by animateDpAsState(
         targetValue = depthOffsetXTarget,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 240f),
+        animationSpec = if (direct) tween(0) else spring(dampingRatio = 0.62f, stiffness = 240f),
         label = "egui-card-depth-x",
-    ).value
-    val depthDim = if (direct) depthDimTarget else animateFloatAsState(
+    )
+    val depthDim by animateFloatAsState(
         targetValue = depthDimTarget,
-        animationSpec = spring(dampingRatio = 0.70f, stiffness = 260f),
+        animationSpec = if (direct) tween(0) else spring(dampingRatio = 0.70f, stiffness = 260f),
         label = "egui-card-depth-dim",
-    ).value
-    val depthShadow = if (direct) depthShadowTarget else animateDpAsState(
+    )
+    val depthShadow by animateDpAsState(
         targetValue = depthShadowTarget,
-        animationSpec = spring(dampingRatio = 0.70f, stiffness = 260f),
+        animationSpec = if (direct) tween(0) else spring(dampingRatio = 0.70f, stiffness = 260f),
         label = "egui-card-depth-shadow",
-    ).value
-    val depthRotation = if (direct) depthRotationTarget else animateFloatAsState(
-        targetValue = depthRotationTarget, animationSpec = sinkSpec, label = "egui-card-depth-rotation",
-    ).value
+    )
+    val depthRotation by animateFloatAsState(
+        targetValue = depthRotationTarget,
+        animationSpec = if (direct) tween(0) else sinkSpec,
+        label = "egui-card-depth-rotation",
+    )
 
     // 恢复卡直接就位：不走进场弹簧 / 位移，避免从 0 透明度或缩放下淡入闪烁。
     val enterProgress = if (card.restored) 1f else animateFloatAsState(
@@ -1189,7 +1304,13 @@ private fun EgPopupCardItem(
             appeared -> 1f
             else -> 0f
         },
-        animationSpec = tween(if (exiting) EgTokens.POPUP_EXIT_MS else 220),
+        animationSpec = tween(
+            when {
+                exiting -> EgTokens.POPUP_EXIT_MS
+                card.restored && direct -> 0 // 恢复 / 扶正顶卡立即不透明，禁止从退场半透明状态淡回
+                else -> 220
+            },
+        ),
         label = "egui-card-alpha",
     )
     val enterScale = 0.82f + 0.18f * enterProgress
@@ -1575,8 +1696,8 @@ private fun EgPopupCardContent(
  * 展开层：外层框架随进度严格等比放大（scaleX == scaleY、中心插值、圆角随卡片等比放大并在
  * 接近铺满时平滑收 0、不透明 `surfaceContainer`）。阶段：
  * 1) 放大初期旧卡文字淡出，只留圆角空卡表面继续等比铺满；
- * 2) 放大完成后，正常字号的全屏页面内容（[EgPopupExpandScale.AdaptiveFadeStart,
- *    AdaptiveFadeEnd]）自下而上渐显。自适应层不乘 `pose.scale`，字号恒为 Miuix 主题正常字号；
+ * 2) 放大完成后，正常字号的全屏页面内容按独立 reveal 进度（[EgPopupExpandScale.pageContentAlpha]）
+ *    自下而上渐显，不与缩放进度混用。自适应层不乘 `pose.scale`，字号恒为 Miuix 主题正常字号；
  * 展开态不提供收起按钮，返回键由宿主 `handleBack` 先收起回牌堆。
  */
 @Composable
@@ -1586,6 +1707,7 @@ private fun EgPopupExpandLayer(
     hostWidthPx: Float,
     hostHeightPx: Float,
     progress: () -> Float,
+    reveal: () -> Float,
     interactive: Boolean,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
@@ -1678,10 +1800,10 @@ private fun EgPopupExpandLayer(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val p = progress().coerceIn(0f, 1f)
-                    alpha = EgPopupExpandScale.adaptiveContentAlpha(p)
-                    translationY = EgPopupExpandScale.adaptiveContentTranslateY(p, hostHeightPx)
-                    val s = EgPopupExpandScale.adaptiveContentScale(p)
+                    val r = reveal().coerceIn(0f, 1f)
+                    alpha = EgPopupExpandScale.pageContentAlpha(r)
+                    translationY = EgPopupExpandScale.pageContentTranslateY(r, hostHeightPx)
+                    val s = EgPopupExpandScale.pageContentScale(r)
                     scaleX = s
                     scaleY = s
                 }
