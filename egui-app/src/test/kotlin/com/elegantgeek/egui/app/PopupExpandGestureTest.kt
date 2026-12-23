@@ -175,7 +175,7 @@ class PopupExpandGestureTest {
         val tappedY = 60f
         val target = EgExpandGesture.routeHit(tappedY, CARD_HEIGHT_PX, HANDLE_HEIGHT_PX)
         if (target == EgExpandGesture.HitTarget.BACKDROP) {
-            deck.toggleHidden()
+            deck.hide()
         }
 
         assertTrue(target == EgExpandGesture.HitTarget.HANDLE)
@@ -217,7 +217,7 @@ class PopupExpandGestureTest {
         assertFalse(deck.isExpanded)
 
         deck.push(title = "One", badge = "#1")
-        deck.toggleHidden()
+        deck.hide()
         assertTrue(deck.hidden)
         deck.expandTop()
         assertFalse(deck.isExpanded)

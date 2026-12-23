@@ -75,7 +75,7 @@ class PopupDeckEdgeRouterTest {
         router.onBodyRelease = { _, dismissed ->
             if (dismissed) state.topCard?.let { state.dismissCard(it.id) }
         }
-        router.onBlankTap = { state.toggleHidden() }
+        router.onBlankTap = { state.hide() }
         router.edgeCanNavigate = { dir -> if (dir < 0) state.canGoNext else state.canGoPrevious }
         router.onEdgeRelease = { _, dir, committed, _ ->
             if (committed) {
@@ -400,20 +400,55 @@ class PopupDeckEdgeRouterTest {
     }
 
     @Test
-    fun hiddenMode_blankTapStillToggles() {
+    fun hiddenMode_blankTapDoesNotToggleAndPushReopens() {
         val deck = EgPopupDeckState()
         deck.pushThree()
-        deck.toggleHidden()
+        deck.hide()
         assertTrue(deck.hidden)
 
+        // 旧 HIDDEN 模式兼容分支：空白抬手只调用 hide()（幂等），不会把牌堆恢复显示。
         val router = wiredRouter(deck)
         val down = router.down(1L, 540f, 300f, EgDeckMode.HIDDEN, geometry, config)
         assertEquals(EgDeckTouchZone.BLANK, down.zone)
         val release = router.up(1L, 0f, geometry, config)
-
         assertTrue(release.blankToggle)
+        assertTrue(deck.hidden)
+        assertFalse(deck.isShowing)
+
+        deck.push(title = "Four", badge = "#4")
         assertFalse(deck.hidden)
-        assertEquals(3, deck.count)
+        assertTrue(deck.isShowing)
+        assertEquals(4, deck.count)
+    }
+
+    @Test
+    fun swipeReversesAcrossStart_switchesTargetDirection() {
+        val deck = EgPopupDeckState()
+        deck.pushThree()
+        deck.goPrevious() // cards [#1,#2], forward [#3]，左右都有目标。
+        assertTrue(deck.canGoPrevious)
+        assertTrue(deck.canGoNext)
+
+        val router = wiredRouter(deck)
+        router.down(1L, 540f, CARD_Y + 500f, EgDeckMode.STACK, geometry, config)
+        // 先向右拖 40px 认领 dir=+1，再反向越过起点 260px → 切到 dir=-1 并提交下一张。
+        router.move(1L, 580f, CARD_Y + 500f, geometry, config)
+        assertTrue(router.isClaimed)
+        router.move(1L, 280f, CARD_Y + 500f, geometry, config)
+        val release = router.up(1L, 0f, geometry, config)
+
+        assertNotNull(release.edge)
+        assertEquals(-1, release.edge!!.direction)
+        assertTrue(release.edge!!.committed)
+        assertEquals(listOf("#1", "#2", "#3"), deck.cards.map { it.badge })
+    }
+
+    @Test
+    fun velocityProjection_isPositiveAlongSwipeDirection() {
+        assertEquals(1500f, com.elegantgeek.egui.ext.EgEdgeGesture.projectedVelocity(1500f, 1), 1e-4f)
+        assertEquals(1500f, com.elegantgeek.egui.ext.EgEdgeGesture.projectedVelocity(-1500f, -1), 1e-4f)
+        assertEquals(-1500f, com.elegantgeek.egui.ext.EgEdgeGesture.projectedVelocity(-1500f, 1), 1e-4f)
+        assertEquals(0f, com.elegantgeek.egui.ext.EgEdgeGesture.projectedVelocity(1500f, 0), 1e-4f)
     }
 
     // ---- 调试打点 ----

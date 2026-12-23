@@ -142,12 +142,17 @@ class PopupDeckHistoryConsistencyTest {
         val prevFlag = deck.canGoPrevious
         val nextFlag = deck.canGoNext
 
-        deck.toggleHidden()
+        deck.hide()
         assertTrue(deck.hidden)
-        deck.toggleHidden()
-        assertFalse(deck.hidden)
-
+        assertFalse(deck.isShowing)
         assertEquals(cardsIds, deck.cards.map { it.id })
+        assertEquals(closedIds, deck.closedCards.map { it.id })
+
+        // 再次「新加」重开排队窗口：旧卡 / 历史 / 可切标记都保留。
+        deck.push(title = "Reopen", badge = "#R")
+        assertFalse(deck.hidden)
+        assertTrue(deck.isShowing)
+        assertTrue(deck.cards.map { it.id }.containsAll(cardsIds))
         assertEquals(closedIds, deck.closedCards.map { it.id })
         assertEquals(prevFlag, deck.canGoPrevious)
         assertEquals(nextFlag, deck.canGoNext)

@@ -73,7 +73,7 @@ class PopupDeckTouchRouterTest {
         router.onBodyRelease = { _, dismissed ->
             if (dismissed) state.topCard?.let { state.dismissCard(it.id) }
         }
-        router.onBlankTap = { state.toggleHidden() }
+        router.onBlankTap = { state.hide() }
         return router
     }
 
@@ -131,7 +131,7 @@ class PopupDeckTouchRouterTest {
     }
 
     @Test
-    fun blankTap_togglesHiddenAndRestoresOnSecondTap() {
+    fun blankTap_hidesAndNextPushReopensDeck() {
         val deck = EgPopupDeckState()
         deck.pushThree()
         val router = wiredRouter(deck)
@@ -142,15 +142,14 @@ class PopupDeckTouchRouterTest {
         val firstRelease = router.up(1L, 0f, geometry, config)
         assertTrue(firstRelease.blankToggle)
         assertTrue(deck.hidden)
+        assertFalse(deck.isShowing)
         assertEquals(3, deck.count)
 
-        // 再次点击空白恢复，不销毁卡片与顺序。
-        val second = router.down(2L, 500f, 300f, EgDeckMode.HIDDEN, geometry, config)
-        assertEquals(EgDeckTouchZone.BLANK, second.zone)
-        val secondRelease = router.up(2L, 0f, geometry, config)
-        assertTrue(secondRelease.blankToggle)
+        // 隐藏后不再有整屏隐藏界面：再次 push 新卡即重新唤出，旧卡顺序保留。
+        deck.push(title = "Four", badge = "#4")
         assertFalse(deck.hidden)
-        assertEquals(listOf("#1", "#2", "#3"), deck.cards.map { it.badge })
+        assertTrue(deck.isShowing)
+        assertEquals(listOf("#1", "#2", "#3", "#4"), deck.cards.map { it.badge })
     }
 
     @Test

@@ -153,7 +153,6 @@ import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import com.elegantgeek.egui.app.debug.EgDebugTrace
 import com.elegantgeek.egui.ext.EgPopupDeckHost
-import com.elegantgeek.egui.ext.EgPopupDeckStrings
 import com.elegantgeek.egui.ext.LocalEgPopupDeck
 import com.elegantgeek.egui.ext.rememberEgPopupDeckState
 import com.elegantgeek.egui.i18n.tr
@@ -456,16 +455,6 @@ fun AppContent(
                     EgPopupDeckHost(
                         state = egPopupDeck,
                         backdrop = popupBackdrop,
-                        strings = EgPopupDeckStrings(
-                            add = tr("Stack another", "再叠一张"),
-                            closeTop = tr("Close top", "关闭最上"),
-                            closeAll = tr("Close all", "全部关闭"),
-                            hiddenHint = tr("Deck hidden · Tap blank to restore", "牌堆已收起 · 点击空白恢复"),
-                            countLabel = { badge, title, total ->
-                                val topLabel = badge ?: title?.takeIf { it.isNotBlank() } ?: "#$total"
-                                tr("Deck $total · top $topLabel", "牌堆 $total 张 · 顶卡 $topLabel")
-                            },
-                        ),
                     )
                     // 牌堆返回键：放在内容之后注册以优先消费。展开态先收起完整窗口；普通态只关闭最上卡片；无卡片时交还下层/系统返回。
                     val popupBackEnabled by remember { computedStateOf { egPopupDeck.canHandleBack } }

@@ -46,6 +46,17 @@ object EgEdgeGesture {
     /** 边界 overscroll 行程：按阻尼系数折算并夹在 [maxPx] 内。 */
     fun overscrollPx(traveledPx: Float, maxPx: Float, damping: Float = 0.16f): Float =
         (traveledPx * damping).coerceIn(-maxPx, maxPx)
+
+    /** 把带符号的抬手 x 速度投影到「沿语义方向的非负行程」速度，供提交 / 回弹弹簧使用。 */
+    fun projectedVelocity(velocityXPx: Float, dir: Int): Float =
+        velocityXPx * when {
+            dir > 0 -> 1f
+            dir < 0 -> -1f
+            else -> 0f
+        }
+
+    /** 提交切卡时顶卡滑出屏外的目标行程：完整屏宽。 */
+    fun commitTravel(hostWidth: Float): Float = hostWidth.coerceAtLeast(1f)
 }
 
 /** 横滑目标来源类型，决定后卡 / 恢复卡的连续抬升姿态。 */

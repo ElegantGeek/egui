@@ -86,36 +86,35 @@ class PopupDeckTest {
         assertFalse(deck.isExpanded)
 
         deck.pushThree()
-        deck.toggleHidden()
+        deck.hide()
         assertTrue(deck.hidden)
         deck.expandTop()
         assertFalse(deck.isExpanded)
     }
 
     @Test
-    fun blankTap_togglesWholeStackWithoutDestroyingDataOrOrder() {
+    fun blankTap_hidesToHostAndNextPushReopensWithoutDestroyingDataOrOrder() {
         val deck = EgPopupDeckState()
         deck.pushThree()
         val idsBefore = deck.cards.map { it.id }
 
-        deck.toggleHidden()
+        deck.hide()
         assertTrue(deck.hidden)
-        assertTrue(deck.isShowing)
+        assertFalse("隐藏后宿主不再拦截页面", deck.isShowing)
+        assertFalse("隐藏态不消费返回键", deck.canHandleBack)
+        assertFalse(deck.handleBack())
         assertEquals(idsBefore, deck.cards.map { it.id })
         assertEquals("#3", deck.topCard?.badge)
 
-        deck.toggleHidden()
-        assertFalse(deck.hidden)
-        assertEquals(idsBefore, deck.cards.map { it.id })
-        assertEquals(listOf("#1", "#2", "#3"), deck.cards.map { it.badge })
-
-        // Hide again, then pushing a new card reveals the updated stack.
-        deck.toggleHidden()
-        assertTrue(deck.hidden)
+        // 再次「新加」：push 一张并重新唤出排队窗口，旧卡与顺序保留。
         deck.push(title = "Four", badge = "#4")
         assertFalse(deck.hidden)
+        assertTrue(deck.isShowing)
+        assertTrue(deck.canHandleBack)
         assertEquals(4, deck.count)
+        assertEquals(listOf("#1", "#2", "#3", "#4"), deck.cards.map { it.badge })
         assertEquals("#4", deck.topCard?.badge)
+        deck.checkInvariants()
     }
 
     @Test

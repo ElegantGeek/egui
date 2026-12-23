@@ -370,6 +370,20 @@ class EgDeckTouchRouter {
                 }
             }
             EgDeckSession.EDGE -> {
+                // 同一手势内反向越过 slop 时切换方向并重新认领目标，避免回拖时卡在 0 行程。
+                val newDir = when {
+                    totalDx > slop -> 1
+                    totalDx < -slop -> -1
+                    else -> edgeDir
+                }
+                if (newDir != edgeDir) {
+                    edgeDir = newDir
+                    edgeTraveled = projectedTravel(totalDx)
+                    onEdgeClaim(edgeDir)
+                    onEdgeDrag(edgeTraveled, edgeDir)
+                    EgPopupDeckDebug.emit("switch-swipe", "d=$edgeDir")
+                    return
+                }
                 edgeTraveled = projectedTravel(totalDx)
                 onEdgeDrag(edgeTraveled, edgeDir)
             }

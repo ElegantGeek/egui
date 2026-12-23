@@ -158,9 +158,6 @@ enum class EgPopupNavResult {
 /** 一条退场动画旁路记录：卡片 + 单调递增代次 token。旧 token 的计时器晚到不得改动新状态。 */
 internal data class LeaveRecord(val card: EgPopupCard, val token: Long)
 
-/** 横滑抬手已承诺提交后的工具栏预览状态：提交动画结束前先同步目标卡与张数，避免长时间旧状态。 */
-private data class EdgePendingUi(val card: EgPopupCard, val total: Int)
-
 /**
  * 横滑跟手值的 draw-phase 容器。
  *
@@ -200,9 +197,16 @@ internal class EdgeDragHolder {
     /** 松手回弹 / 滑出过渡动画值；拖动期由手指行程接管。 */
     val settle = Animatable(0f)
 
-    /** 带符号行程：拖动读手指行程，回弹 / 过渡读 settle 动画值。 */
-    fun signedPx(): Float =
-        (if (active) dragPx else settle.value) * direction
+    /** 松手后动画协程是否已把 settle 同步到抬手行程；同步前继续读 dragPx，避免松手首帧闪回 0。 */
+    var settleStarted by mutableStateOf(false)
+        internal set
+
+    /** 带符号行程：拖动期 / 松手首帧读手指行程，回弹 / 过渡读 settle 动画值。 */
+    fun signedPx(): Float = when {
+        active -> dragPx
+        settling && !settleStarted -> dragPx
+        else -> settle.value
+    } * direction
 
     /** 归一化进度（0..1）：行程占屏宽比例。 */
     fun progress(hostWidthPx: Float): Float =
@@ -258,7 +262,7 @@ class EgPopupDeckState {
     /** 当前仍在牌堆中的卡片（底 → 顶，不包含正在退场的历史卡片）。 */
     val cards: List<EgPopupCard> get() = _cards
     val count: Int get() = _cards.size
-    val isShowing: Boolean get() = _cards.isNotEmpty() || _leaving.isNotEmpty()
+    val isShowing: Boolean get() = !hidden && (_cards.isNotEmpty() || _leaving.isNotEmpty())
     /** 当前最上层卡片。 */
     val topCard: EgPopupCard? get() = _cards.lastOrNull()
     val closedCount: Int get() = _closed.size
@@ -283,9 +287,6 @@ class EgPopupDeckState {
 
     /** 该卡退场记录的代次 token；不在退场旁路时返回 null。 */
     fun leavingTokenFor(id: Long): Long? = _leaving.firstOrNull { it.card.id == id }?.token
-
-    /** 由演示页注册：点击浮层工具条的「再叠一张」时调用。 */
-    var addCardAction: (() -> Unit)? by mutableStateOf(null)
 
     /** 宿主可注册的牌堆事件钩子（用于 EGLC 审计日志）；回调异常不影响牌堆状态机。 */
     var onEvent: ((action: String, phase: String, message: String, fields: Map<String, Any?>) -> Unit)? = null
@@ -317,8 +318,8 @@ class EgPopupDeckState {
                 ?: _closed.firstOrNull { it.id == id }
         } ?: _cards.lastOrNull()
 
-    /** 返回键是否应由牌堆消费：展开态先收起，普通态只关闭最上层一张。 */
-    val canHandleBack: Boolean get() = expanded || _cards.isNotEmpty()
+    /** 返回键是否应由牌堆消费：隐藏态不消费；展开态先收起，普通态只关闭最上层一张。 */
+    val canHandleBack: Boolean get() = !hidden && (expanded || _cards.isNotEmpty())
 
     private var nextId = 1L
 
@@ -394,17 +395,11 @@ class EgPopupDeckState {
         logEvent("deck.card.clear", "end", "clear", mapOf("removed" to removed))
     }
 
-    /** 点击空白：收起整副牌堆；再次点击恢复原卡片内容与顺序。不销毁任何数据。 */
-    fun toggleHidden() {
-        if (expanded) return
-        if (_cards.isEmpty()) return
-        hidden = !hidden
-        logEvent(
-            if (hidden) "deck.hide" else "deck.restore",
-            "info",
-            if (hidden) "hide" else "restore",
-            mapOf("count" to _cards.size),
-        )
+    /** 点击空白：收起整副牌堆回宿主正常界面（保留卡片数据与顺序）；再次 push 会重新展开。 */
+    fun hide() {
+        if (expanded || _cards.isEmpty() || hidden) return
+        hidden = true
+        logEvent("deck.hide", "info", "hide", mapOf("count" to _cards.size))
     }
 
     /** 横条上拉满足阈值：展开为完整窗口。 */
@@ -425,8 +420,9 @@ class EgPopupDeckState {
         }
     }
 
-    /** 返回键：展开态先收起窗口；否则只关闭最上层一张；没有可关闭卡片时交还系统。 */
+    /** 返回键：隐藏态交还系统；展开态先收起窗口；否则只关闭最上层一张。 */
     fun handleBack(): Boolean {
+        if (hidden) return false
         if (expanded) {
             collapseExpanded()
             return true
@@ -577,18 +573,6 @@ class EgPopupDeckState {
     }
 }
 
-/** 浮层工具条、展开窗口与隐藏提示的本地化文案（由 app 层按当前语言传入）。 */
-data class EgPopupDeckStrings(
-    val add: String = "",
-    val closeTop: String = "",
-    val closeAll: String = "",
-    val collapse: String = "",
-    val hiddenHint: String = "",
-    val countLabel: (topBadge: String?, topTitle: String?, total: Int) -> String = { badge, _, total ->
-        badge ?: "#$total"
-    },
-)
-
 /** 全局牌堆状态槽位：由应用根提供，任意页面可 push 卡片。 */
 val LocalEgPopupDeck = staticCompositionLocalOf<EgPopupDeckState?> { null }
 
@@ -613,7 +597,6 @@ fun EgPopupDeckHost(
     state: EgPopupDeckState,
     modifier: Modifier = Modifier,
     backdrop: LayerBackdrop? = null,
-    strings: EgPopupDeckStrings = EgPopupDeckStrings(),
 ) {
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
@@ -631,7 +614,6 @@ fun EgPopupDeckHost(
     // 子组件 onGloballyPositioned 记录 root 坐标；构建 geometry 时再换算到宿主局部坐标。
     var topCardRect by remember { mutableStateOf<EgDeckRect?>(null) }
     var handleRect by remember { mutableStateOf<EgDeckRect?>(null) }
-    var toolbarRect by remember { mutableStateOf<EgDeckRect?>(null) }
     fun rootToHost(rect: EgDeckRect?): EgDeckRect? = rect?.let {
         EgDeckRect(it.x - hostOrigin.x, it.y - hostOrigin.y, it.w, it.h)
     }
@@ -645,7 +627,7 @@ fun EgPopupDeckHost(
         hostHeight = hostHeightPx,
         topCard = rootToHost(topCardRect),
         handle = rootToHost(handleRect),
-        toolbar = rootToHost(toolbarRect),
+        toolbar = null,
         edgeStripPx = edgeStripPx,
         edgeBandPx = edgeBandPx,
     )
@@ -703,7 +685,6 @@ fun EgPopupDeckHost(
     var edgeJob by remember { mutableStateOf<Job?>(null) }
     // 横滑会话代次：每次认领 +1，旧回弹/提交协程凭代次校验，不能在新手势后再次 commit 切卡。
     var edgeGeneration by remember { mutableIntStateOf(0) }
-    var pendingEdgeUi by remember { mutableStateOf<EdgePendingUi?>(null) }
     val edgeThresholdPx = EgEdgeGesture.thresholdPx(
         with(density) { 88.dp.toPx() },
         hostWidthPx,
@@ -731,10 +712,10 @@ fun EgPopupDeckHost(
         edgeHolder.direction = 0
         edgeHolder.hasTarget = false
         edgeHolder.settling = false
+        edgeHolder.settleStarted = false
         edgeHolder.dragPx = 0f
         edgeHolder.targetKind = EdgeTargetKind.NONE
         edgeHolder.releaseVelocityXPx = 0f
-        pendingEdgeUi = null
     }
 
     // 调度器回调 → 状态 / 动画接线。
@@ -810,7 +791,7 @@ fun EgPopupDeckHost(
             if (bodyDragCardId == draggingId) bodyDragCardId = null
         }
     }
-    router.onBlankTap = { state.toggleHidden() }
+    router.onBlankTap = { state.hide() }
 
     router.edgeCanNavigate = { dir -> if (dir < 0) state.canGoNext else state.canGoPrevious }
     router.onEdgeClaim = { dir ->
@@ -834,35 +815,26 @@ fun EgPopupDeckHost(
     router.onEdgeRelease = { traveled, dir, committed, velocityX ->
         edgeHolder.active = false
         edgeHolder.releaseVelocityXPx = velocityX
+        edgeHolder.settleStarted = false
         edgeJob?.cancel()
         edgeJob = null
         val generation = edgeGeneration
         val canNav = edgeHolder.hasTarget
-        // 抬手已承诺提交时立刻把工具栏切到目标卡 / 目标张数；状态提交本身仍在弹簧到位瞬间执行，
-        // 避免 0.5~0.8s 的提交动画期间顶卡已经换面、工具栏还停在旧状态。
-        val committedPreview = if (dir < 0) state.nextPreviewCard else state.previousPreviewCard
-        pendingEdgeUi = if (committed && canNav && committedPreview != null) {
-            val addsCard = dir < 0 || state.closedCount > 0
-            EdgePendingUi(
-                card = committedPreview,
-                total = state.count + if (addsCard) 1 else -1,
-            )
-        } else {
-            null
-        }
+        // settle 坐标是「沿语义方向的非负行程」，抬手速度要投影到同一坐标系再喂给弹簧；
+        // 否则左滑（dir=-1、velocityX<0）会以反方向初速度先缩回再前进，造成提交顿挫。
+        val projectedVelocity = EgEdgeGesture.projectedVelocity(velocityX, dir)
         edgeJob = scope.launch {
             edgeHolder.settle.snapTo(traveled)
+            edgeHolder.settleStarted = true
             if (committed && canNav) {
-                // 提交：速度感知弹簧平滑滑到完整屏宽（高阻尼、较高刚度，保留抬手初速度），
-                // 到位瞬间再切换状态；目标卡在 0 位与新顶卡在 0 位同帧衔接，旧顶卡已在屏外不再重播退场。
+                // 提交：速度感知弹簧平滑滑到完整屏宽；到位瞬间切换状态，目标卡在 0 位同帧衔接。
                 edgeHolder.settle.animateTo(
-                    EgEdgeDrawPose.commitTravel(hostWidthPx),
+                    EgEdgeGesture.commitTravel(hostWidthPx),
                     spring(dampingRatio = 0.88f, stiffness = 460f),
-                    initialVelocity = velocityX,
+                    initialVelocity = projectedVelocity,
                 )
                 if (generation == edgeGeneration) {
                     if (dir < 0) state.goNext() else state.goPrevious()
-                    pendingEdgeUi = null
                 }
                 edgeHolder.settle.snapTo(0f)
             } else {
@@ -870,7 +842,7 @@ fun EgPopupDeckHost(
                 edgeHolder.settle.animateTo(
                     0f,
                     spring(dampingRatio = if (canNav) 0.6f else 0.38f, stiffness = 280f),
-                    initialVelocity = velocityX,
+                    initialVelocity = projectedVelocity,
                 )
             }
             if (generation == edgeGeneration) {
@@ -878,9 +850,9 @@ fun EgPopupDeckHost(
                 edgeHolder.direction = 0
                 edgeHolder.hasTarget = false
                 edgeHolder.settling = false
+                edgeHolder.settleStarted = false
                 edgeHolder.targetKind = EdgeTargetKind.NONE
                 edgeHolder.releaseVelocityXPx = 0f
-                pendingEdgeUi = null
             }
         }
     }
@@ -1006,28 +978,8 @@ fun EgPopupDeckHost(
                 )
             }
 
-            if (state.hidden && strings.hiddenHint.isNotBlank()) {
-                Text(
-                    text = strings.hiddenHint,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .zIndex(5f)
-                        .shadow(8.dp, RoundedCornerShape(18.dp))
-                        .background(colors.surfaceContainer.copy(alpha = 0.94f), RoundedCornerShape(18.dp))
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = colors.onSurface,
-                    style = MiuixTheme.textStyles.footnote2,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            // 牌堆 + 工具条：隐藏时淡出/下滑，恢复时淡入/上滑。
-            AnimatedVisibility(
-                visible = !state.hidden,
-                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 5 },
-                exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { it / 5 },
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
+            // 牌堆：点击空白直接隐藏整个宿主，返回正常界面。
+            Box(modifier = Modifier.fillMaxSize()) {
                     // 卡身上滑位移：跟随手指 / 回弹动画，由宿主统一维护后传给顶卡。
                     val bodyUpOffsetPx = if (bodyActive) -bodyDragUpPx else -bodySettle.value
                     // 展开过程中底层牌堆保持原位 / 原 alpha：被不透明的放大卡片自然盖住，不再上移缩小淡出。
@@ -1117,27 +1069,7 @@ fun EgPopupDeckHost(
                         }
                     }
 
-                    val toolbarLocked = pendingEdgeUi != null || expansionVisible
-                    DeckToolbar(
-                        topCard = pendingEdgeUi?.card ?: state.topCard,
-                        total = pendingEdgeUi?.total ?: state.cards.size,
-                        strings = strings,
-                        onAddCard = state.addCardAction,
-                        onCloseTop = { state.dismissTop() },
-                        onCloseAll = { state.clear() },
-                        actionsEnabled = !toolbarLocked,
-                        suppressDisabledTint = toolbarLocked,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .zIndex(110f)
-                            .graphicsLayer {
-                                // 展开一开始工具条就平滑退场，收起时随进度恢复；避免被放大层半透明盖出残影。
-                                alpha = EgPopupExpandScale.stackToolbarAlpha(expandProgress())
-                            }
-                            .onGloballyPositioned { coords -> toHostRect(coords)?.let { toolbarRect = it } },
-                    )
                 }
-            }
 
             // 放大层：同一张卡片连续等比放大到铺满宿主平面；展开后可滚动正文，返回键收起回牌堆。
             val expandedCard = state.expandedCard
@@ -1170,112 +1102,6 @@ fun EgPopupDeckHost(
             }
         }
     }
-}
-
-@Composable
-private fun DeckToolbar(
-    topCard: EgPopupCard?,
-    total: Int,
-    strings: EgPopupDeckStrings,
-    onAddCard: (() -> Unit)?,
-    onCloseTop: () -> Unit,
-    onCloseAll: () -> Unit,
-    actionsEnabled: Boolean = true,
-    suppressDisabledTint: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MiuixTheme.colorScheme
-    val closeEnabled = actionsEnabled && total > 0
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = strings.countLabel(topCard?.badge, topCard?.title, total),
-            modifier = Modifier
-                .shadow(8.dp, RoundedCornerShape(18.dp))
-                .background(colors.surfaceContainer.copy(alpha = 0.94f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            color = colors.onSurface,
-            style = MiuixTheme.textStyles.footnote2,
-            fontWeight = FontWeight.Bold,
-        )
-        Row(
-            modifier = Modifier
-                .shadow(12.dp, RoundedCornerShape(26.dp))
-                .background(colors.surfaceContainer.copy(alpha = 0.92f), RoundedCornerShape(26.dp))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onAddCard != null) {
-                DeckToolbarButton(
-                    text = strings.add,
-                    primary = true,
-                    onClick = onAddCard,
-                    enabled = actionsEnabled,
-                    suppressDisabledTint = suppressDisabledTint,
-                )
-            }
-            DeckToolbarButton(
-                text = strings.closeTop,
-                primary = false,
-                enabled = closeEnabled,
-                onClick = onCloseTop,
-                suppressDisabledTint = suppressDisabledTint,
-            )
-            DeckToolbarButton(
-                text = strings.closeAll,
-                primary = false,
-                enabled = closeEnabled,
-                onClick = onCloseAll,
-                suppressDisabledTint = suppressDisabledTint,
-            )
-        }
-    }
-}
-
-@Composable
-private fun DeckToolbarButton(
-    text: String,
-    primary: Boolean,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    suppressDisabledTint: Boolean = false,
-) {
-    val colors = MiuixTheme.colorScheme
-    val baseColors = if (primary) {
-        ButtonDefaults.textButtonColorsPrimary()
-    } else {
-        ButtonDefaults.textButtonColors(
-            color = colors.secondaryContainer,
-            textColor = colors.onSecondaryContainer,
-        )
-    }
-    // 过渡期锁定按钮交互时保持启用态配色，只禁用点击，避免整条工具栏突然发灰。
-    val buttonColors = if (suppressDisabledTint) {
-        baseColors.copy(
-            disabledColor = baseColors.color,
-            disabledTextColor = baseColors.textColor,
-        )
-    } else {
-        baseColors
-    }
-    TextButton(
-        text = text,
-        onClick = onClick,
-        modifier = Modifier.height(36.dp),
-        enabled = enabled,
-        minHeight = 36.dp,
-        minWidth = 0.dp,
-        cornerRadius = 18.dp,
-        colors = buttonColors,
-        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-    )
 }
 
 @Composable
@@ -1746,12 +1572,12 @@ private fun EgPopupCardContent(
 }
 
 /**
- * 展开层：外层框架随进度严格等比放大（scaleX == scaleY、中心插值、圆角收 0、不透明
- * `surfaceContainer`）；全屏背景铺在缩放外框之下，避免背景色洗掉仍在显示的缩放内容。
- * 缩放态旧卡内容与正常字号的全屏自适应内容在 [EgPopupExpandScale.FadeStart,
- * EgPopupExpandScale.ScaledFadeEnd] 以互补 alpha 交接：任意进度下可见内容总和恒为 1，
- * 既有连续放大的旧内容，也避免长时间双字叠影 / 空屏平台。自适应层不乘 `pose.scale`，字号恒为
- * Miuix 主题正常字号；展开态不提供收起按钮，返回键由宿主 `handleBack` 先收起回牌堆。
+ * 展开层：外层框架随进度严格等比放大（scaleX == scaleY、中心插值、圆角随卡片等比放大并在
+ * 接近铺满时平滑收 0、不透明 `surfaceContainer`）。阶段：
+ * 1) 放大初期旧卡文字淡出，只留圆角空卡表面继续等比铺满；
+ * 2) 放大完成后，正常字号的全屏页面内容（[EgPopupExpandScale.AdaptiveFadeStart,
+ *    AdaptiveFadeEnd]）自下而上渐显。自适应层不乘 `pose.scale`，字号恒为 Miuix 主题正常字号；
+ * 展开态不提供收起按钮，返回键由宿主 `handleBack` 先收起回牌堆。
  */
 @Composable
 private fun EgPopupExpandLayer(
@@ -1785,25 +1611,11 @@ private fun EgPopupExpandLayer(
     }
 
     Box(modifier = Modifier.fillMaxSize().zIndex(400f)) {
-        // 全屏自适应背景放在缩放外框之下：先把屏幕铺成同一 surfaceContainer，再由不透明的缩放外框自然盖住，
-        // 不能画在外框之上（否则会用背景色把仍在显示的缩放态内容洗掉，重新制造半透明空窗）。
-        // 背景延伸到状态栏 / 导航栏之下；圆角随进度收到 0。
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val p = progress().coerceIn(0f, 1f)
-                    alpha = EgPopupExpandScale.adaptiveBackgroundAlpha(p)
-                    val cornerVisualPx = cornerBasePx * (1f - p)
-                    val cornerVisualDp = with(density) { cornerVisualPx.coerceAtLeast(0f).toDp() }
-                    shape = RoundedCornerShape(cornerVisualDp)
-                    clip = true
-                }
-                .background(colors.surfaceContainer),
-        )
+        // 不再铺全屏背景层：缩放全程就是这一张不透明圆角卡片本身，卡片外的暗遮罩保留可见，
+        // 圆角不会被方形底色提前“补平”；到 p=1 等比铺满宿主后自然成为整页。
 
         // 外层等比放大框架：固定布局尺寸为原卡，offset 静态定位到原卡左上角；
-        // 缩放、中心平移、圆角收 0 全在 graphicsLayer draw lambda 中按进度求值。
+        // 缩放、中心平移、圆角收拢全在 graphicsLayer draw lambda 中按进度求值。
         Box(
             modifier = Modifier
                 .offset {

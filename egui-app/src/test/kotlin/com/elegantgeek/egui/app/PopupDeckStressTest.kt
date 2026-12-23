@@ -148,7 +148,7 @@ class PopupDeckStressTest {
                 2 -> if (deck.canGoNext) deck.goNext()
                 3 -> if (deck.canGoPrevious) deck.goPrevious()
                 4 -> deck.handleBack()
-                5 -> deck.toggleHidden()
+                5 -> deck.hide()
                 6 -> {
                     deck.expandTop()
                     deck.collapseExpanded()

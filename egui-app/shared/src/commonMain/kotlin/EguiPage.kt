@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -125,19 +123,6 @@ fun EguiPage(
     val count = deck?.count ?: 0
     val zh = EgLocale.isChinese
 
-    // 浮层工具条的「再叠一张」与本页本卡生成同一类示例卡片。
-    SideEffect {
-        if (deck != null) {
-            deck.addCardAction = {
-                pushSampleCard(deck, nextNumber) { lastAction = it }
-                nextNumber++
-            }
-        }
-    }
-    DisposableEffect(deck) {
-        onDispose { deck?.addCardAction = null }
-    }
-
     val backdrop = rememberBlurBackdrop()
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
@@ -181,8 +166,8 @@ fun EguiPage(
                         ) {
                             Text(
                                 text = tr(
-                                    "Open sample cards from the deck. Later cards sink back with scale, offset and dim; use the buttons below to stack another, dismiss the top card, or close all.",
-                                    "从牌堆弹出示例卡片：后层卡片缩放、下移并压暗沉到后台；可用下方按钮再叠一张、关闭最上或全部关闭。",
+                                    "Tap New to add a card and open the queue window. Tap blank to dismiss it back to this page; tap New again to bring the deck back with one more card.",
+                                    "点击「新加」新增一张卡并打开排队窗口；点击空白处直接收起回本页；再次点击「新加」会重新唤出牌堆并新增一张。",
                                 ),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 style = MiuixTheme.textStyles.body2,
@@ -194,50 +179,14 @@ fun EguiPage(
                                 fontWeight = FontWeight.Bold,
                                 style = MiuixTheme.textStyles.body2,
                             )
-                            Row(
+                            TextButton(
+                                text = tr("New", "新加"),
+                                onClick = {
+                                    deck?.let { pushSampleCard(it, nextNumber) { lastAction = it } }
+                                    nextNumber++
+                                },
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                TextButton(
-                                    text = tr("Open popup card", "开一张弹出卡片"),
-                                    onClick = {
-                                        deck?.let { pushSampleCard(it, nextNumber) { lastAction = it } }
-                                        nextNumber++
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(
-                                    text = tr("Add another card", "再叠一张"),
-                                    onClick = {
-                                        deck?.let { pushSampleCard(it, nextNumber) { lastAction = it } }
-                                        nextNumber++
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                TextButton(
-                                    text = tr("Dismiss top", "关闭最上"),
-                                    onClick = {
-                                        deck?.dismissTop()
-                                        lastAction = tr("Dismissed the top card", "已关闭最上卡片")
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    enabled = count > 0,
-                                )
-                                TextButton(
-                                    text = tr("Close all", "全部关闭"),
-                                    onClick = {
-                                        deck?.clear()
-                                        lastAction = tr("Closed all cards", "已全部关闭")
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    enabled = count > 0,
-                                )
-                            }
+                            )
                         }
                     }
                 }
@@ -256,23 +205,23 @@ fun EguiPage(
                             Text(
                                 text = tr(
                                     "· Swipe left/right anywhere on the current top card (outside the top handle) to switch between the previous/next card; both ends bounce back with overscroll.",
-                                    "· 在当前顶卡（除顶部横条外）任意位置左右滑切换上一张/下一张，两端 overscroll 回弹。",
+                                    "· 在当前顶卡（除顶部横条外）任意位置左右滑切换上一张/下一张，两端 overscroll 回弹；同一手势反向拖动会切换目标。",
                                 ),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 style = MiuixTheme.textStyles.body2,
                             )
                             Text(
                                 text = tr(
-                                    "· Pull the top handle up: the top card scales up proportionally to fill the screen, then cross-fades to normal-size adaptive full-screen content.",
-                                    "· 顶部横条上拉：当前牌堆顶卡等比放大铺满屏幕，随后交叉淡变到正常字号自适应全屏内容。",
+                                    "· Pull the top handle up: the rounded top card scales up proportionally to fill the screen while old text fades out; after fullscreen, page content fades in at normal size.",
+                                    "· 顶部横条上拉：圆角顶卡等比放大铺满屏幕，放大时旧文字淡出，铺满后页面内容以正常字号渐显。",
                                 ),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 style = MiuixTheme.textStyles.body2,
                             )
                             Text(
                                 text = tr(
-                                    "· Back closes only the top card, or collapses the expanded card first; swipe up on the card body to dismiss; tap blank to hide the deck, and tap again to restore.",
-                                    "· 返回键只关闭最上一张（展开态先收起展开）；卡身上滑关闭；点空白收起整副牌、再点恢复。",
+                                    "· Back closes only the top card, or collapses the expanded card first; swipe up on the card body to dismiss; tap blank to dismiss the deck back to this page.",
+                                    "· 返回键只关闭最上一张（展开态先收起展开）；卡身上滑关闭；点空白直接收起排队窗口回本页。",
                                 ),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 style = MiuixTheme.textStyles.body2,

@@ -64,6 +64,35 @@ class PopupExpandScaleTest {
     }
 
     @Test
+    fun cornerRadius_scalesWithCardAndOnlyShrinksNearFullscreen() {
+        val mid = EgPopupExpandScale.pose(
+            progress = 0.5f,
+            cardX = 120f, cardY = 300f, cardW = 360f, cardH = 500f,
+            hostW = 1080f, hostH = 2400f, cornerPx = CORNER,
+        )
+        // 中段仍保持圆形圆角：视觉圆角随整张卡片等比放大（圆角/卡片宽比例保持不变）。
+        assertEquals("中段圆角随卡片等比放大", CORNER * mid.scale, mid.cornerPx, EPS)
+        val nearEnd = EgPopupExpandScale.pose(
+            progress = EgPopupExpandScale.CornerShrinkStart,
+            cardX = 120f, cardY = 300f, cardW = 360f, cardH = 500f,
+            hostW = 1080f, hostH = 2400f, cornerPx = CORNER,
+        )
+        assertEquals("收圆角起点仍保留完整圆角", CORNER * nearEnd.scale, nearEnd.cornerPx, EPS)
+        val shrinkMid = EgPopupExpandScale.pose(
+            progress = 0.88f,
+            cardX = 120f, cardY = 300f, cardW = 360f, cardH = 500f,
+            hostW = 1080f, hostH = 2400f, cornerPx = CORNER,
+        )
+        assertTrue("接近铺满时圆角收拢", shrinkMid.cornerPx > 0f && shrinkMid.cornerPx < CORNER * shrinkMid.scale)
+        val end = EgPopupExpandScale.pose(
+            progress = 1f,
+            cardX = 120f, cardY = 300f, cardW = 360f, cardH = 500f,
+            hostW = 1080f, hostH = 2400f, cornerPx = CORNER,
+        )
+        assertEquals(0f, end.cornerPx, EPS)
+    }
+
+    @Test
     fun progression_isMonotonicIncreasing() {
         val samples = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
         var prevScale = 0f

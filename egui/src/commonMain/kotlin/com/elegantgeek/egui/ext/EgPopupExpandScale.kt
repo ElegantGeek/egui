@@ -43,90 +43,61 @@ object EgPopupExpandScale {
     const val AdaptiveInteractiveThreshold: Float = 0.97f
 
     /**
-     * 缩放态旧内容与全屏自适应内容的交接起点。
-     *
-     * 卡片等比放大到约 1.3 倍、内容仍基本完整落在屏内时开始交接，既不在 0.40..0.60
-     * 留下双低透明度的空屏平台，也不把旧字号内容拖到 1.8 倍再裁切；
-     * 交接区两态 alpha 严格互补，任意进度下可见内容总和恒为 1。
+     * 缩放态旧内容开始淡出的进度：卡片一开始放大，原文字先淡出只留圆角空卡表面，
+     * 不在放大过程中把旧字号文字拖到裁切 / 与新页面重叠。
      */
-    const val FadeStart: Float = 0.50f
+    const val FadeStart: Float = 0.04f
 
-    /** 缩放态内容淡出终点：此后被放大的旧字号内容不再可见。 */
-    const val ScaledFadeEnd: Float = 0.62f
+    /** 缩放态旧内容淡出终点：此后放大中的卡片只保留圆角表面，不再显示旧内容。 */
+    const val ScaledFadeEnd: Float = 0.42f
 
-    /** 全屏自适应背景开始铺满的进度（背景先于内容完成铺底，且绘制在缩放外框之下）。 */
-    const val AdaptiveBgStart: Float = 0.38f
+    /** 放大到接近全屏后，正常字号页面内容开始渐显的进度。 */
+    const val AdaptiveFadeStart: Float = 0.82f
 
-    /** 全屏自适应背景完全不透明的进度（早于内容交接起点，避免新内容悬在卡片外）。 */
-    const val AdaptiveBgEnd: Float = 0.50f
+    /** 页面内容完全显现的进度（与放大完成同步）。 */
+    const val AdaptiveFadeEnd: Float = 1.00f
 
-    /** 全屏自适应内容开始上升 / 淡入的进度（与旧内容淡出严格互补，避免空窗与长时间双字叠影）。 */
-    const val AdaptiveFadeStart: Float = 0.50f
-
-    /** 自适应层内容淡入终点：此后全屏自适应内容完全不透明。 */
-    const val AdaptiveFadeEnd: Float = 0.62f
-
-    /** 展开 / 收起时底层工具条的淡出终点进度：优先让工具条退场，避免被放大卡片半透明盖出残影。 */
-    const val ChromeFadeEnd: Float = 0.32f
+    /** 圆角开始向 0 收拢的进度：之前保持随卡片等比放大的圆角形态，接近铺满时才收成直角。 */
+    const val CornerShrinkStart: Float = 0.72f
 
     /**
      * 缩放态（随外框等比放大的旧卡内容）透明度。
      *
      * - `progress <= FadeStart`：1，保持与牌堆态一致；
-     * - `FadeStart .. ScaledFadeEnd`：线性 1 → 0；
-     * - `progress >= ScaledFadeEnd`：0，旧放大字号内容彻底退场。
+     * - `FadeStart .. ScaledFadeEnd`：smoothstep 1 → 0；
+     * - `progress >= ScaledFadeEnd`：0，旧内容淡出，只剩圆角空卡继续放大。
      */
     fun scaledContentAlpha(progress: Float): Float {
         val p = progress.coerceIn(0f, 1f)
         val t = ((p - FadeStart) / (ScaledFadeEnd - FadeStart)).coerceIn(0f, 1f)
-        return 1f - t
-    }
-
-    /**
-     * 全屏自适应背景透明度：先于内容铺满，背景位于缩放外框之下，只填补外框以外的区域，
-     * 不覆盖 / 不洗掉仍在显示的缩放态内容。
-     */
-    fun adaptiveBackgroundAlpha(progress: Float): Float {
-        val p = progress.coerceIn(0f, 1f)
-        return ((p - AdaptiveBgStart) / (AdaptiveBgEnd - AdaptiveBgStart)).coerceIn(0f, 1f)
+        return 1f - smoothstep(t)
     }
 
     /**
      * 全屏自适应层（正常字号、重排布局）内容透明度。
      *
-     * - `progress <= AdaptiveFadeStart`：0，不可见；
-     * - `AdaptiveFadeStart .. AdaptiveFadeEnd`：线性 0 → 1；
+     * - `progress <= AdaptiveFadeStart`：0，放大完成前不显示页面内容；
+     * - `AdaptiveFadeStart .. AdaptiveFadeEnd`：smoothstep 0 → 1；
      * - `progress >= AdaptiveFadeEnd`：1，完全不透明。
      */
     fun adaptiveContentAlpha(progress: Float): Float {
         val p = progress.coerceIn(0f, 1f)
-        return ((p - AdaptiveFadeStart) / (AdaptiveFadeEnd - AdaptiveFadeStart)).coerceIn(0f, 1f)
+        val t = ((p - AdaptiveFadeStart) / (AdaptiveFadeEnd - AdaptiveFadeStart)).coerceIn(0f, 1f)
+        return smoothstep(t)
     }
 
-    /**
-     * 底层牌堆工具条透明度：展开一开始就平滑退场，收起时随进度回到 1。
-     *
-     * 工具条位于放大层之下；若保持不透明会被半透明全屏背景盖成残影，或与卡片形态不匹配。
-     */
-    fun stackToolbarAlpha(progress: Float): Float {
-        val p = progress.coerceIn(0f, 1f)
-        val t = (p / ChromeFadeEnd).coerceIn(0f, 1f)
-        val eased = t * t * (3f - 2f * t)
-        return 1f - eased
-    }
-
-    /** 自适应内容淡入期间的轻微上升位移 px（自下而上进入），终点回到 0。 */
+    /** 页面内容淡入期间的轻微上升位移 px（自下而上进入），终点回到 0。 */
     fun adaptiveContentTranslateY(progress: Float, hostHeight: Float): Float {
         val p = progress.coerceIn(0f, 1f)
-        val ramp = ((p - AdaptiveFadeStart) / (AdaptiveFadeEnd - AdaptiveFadeStart)).coerceIn(0f, 1f)
+        val ramp = smoothstep(((p - AdaptiveFadeStart) / (AdaptiveFadeEnd - AdaptiveFadeStart)).coerceIn(0f, 1f))
         return (1f - ramp) * hostHeight.coerceAtLeast(1f) * 0.03f
     }
 
-    /** 自适应内容淡入期间的轻微缩放：0.98 → 1。 */
+    /** 页面内容淡入期间的轻微缩放：0.985 → 1。 */
     fun adaptiveContentScale(progress: Float): Float {
         val p = progress.coerceIn(0f, 1f)
-        val ramp = ((p - AdaptiveFadeStart) / (AdaptiveFadeEnd - AdaptiveFadeStart)).coerceIn(0f, 1f)
-        return 0.98f + 0.02f * ramp
+        val ramp = smoothstep(((p - AdaptiveFadeStart) / (AdaptiveFadeEnd - AdaptiveFadeStart)).coerceIn(0f, 1f))
+        return 0.985f + 0.015f * ramp
     }
 
     /**
@@ -171,7 +142,12 @@ object EgPopupExpandScale {
 
         val scaledWidth = cw * scale
         val scaledHeight = ch * scale
-        val corner = cornerPx.coerceAtLeast(0f) * (1f - p)
+        // 视觉圆角随卡片等比放大，像整张圆角卡片一起 scale；接近铺满（CornerShrinkStart 之后）
+        // 才平滑收到 0，保留“缩放中始终是圆角卡”的形态。
+        val cornerT = smoothstep(
+            ((p - CornerShrinkStart) / (1f - CornerShrinkStart)).coerceIn(0f, 1f),
+        )
+        val corner = cornerPx.coerceAtLeast(0f) * scale * (1f - cornerT)
 
         return EgExpandPose(
             progress = p,
@@ -264,3 +240,5 @@ object EgPopupExpandScale {
         )
     }
 }
+
+private fun smoothstep(t: Float): Float = t * t * (3f - 2f * t)
