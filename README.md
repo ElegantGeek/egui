@@ -1,14 +1,17 @@
 # EGUI — Elegant Geek UI
 
-> 建立在 Miuix 之上的单模块 Compose Multiplatform SDK（Android 目标）：唯一坐标 `com.elegantgeek.egui:egui:0.6.1`，以 `Eg*` 公共 API 提供 PopupDeck 等增强组件。
+> Miuix 的固定上游硬分叉分支：在 Miuix 基线上只增加两处 EGUI 自有能力——`EgPopupDeck` 牌堆与固定主题色（默认绿 `#36D167`，无默认系统壁纸取色）。
 
-EGUI 是一个建立在 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）之上的 **单模块 Compose Multiplatform SDK**（Android 目标）：
-唯一产品 / 唯一 Maven artifact 是 `com.elegantgeek.egui:egui:0.6.1`，对外以 `Eg*` 公共 API 提供 PopupDeck 等增强组件。
-本仓库同时保留 Miuix 源码（包名 `top.yukonga.miuix.*` 不变，遵守 Apache-2.0 版权与许可声明）以及一个只通过 SDK 公共 API 组装的 Demo / Showcase 验证壳。
+EGUI 是 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）的 fork 分支，上游始终固定为 Miuix；Miuix 源码保留原包名与许可声明。在此基础上 EGUI 目前只增加两处自有能力：
+- **PopupDeck 牌堆**：唯一 Maven artifact `com.elegantgeek.egui:egui:0.6.1`，以 `Eg*` 公共 API 提供牌堆与手势原语；
+- **固定主题色**：默认绿色 `#36D167`，可在绿 / 蓝 / 紫 / 黄 / 橙 / 粉 / 青 7 套预设色间切换，默认/系统壁纸动态取色已移除；亮 / 暗 / 跟随系统仍走 MiuixTheme。
+
+本仓库同时保留 Miuix 源码以及一个只通过 SDK 公共 API 组装的 Demo / Showcase 验证壳。
 
 ## 功能
 
 - **单模块 EGUI SDK**：模块 `:egui`，artifact `com.elegantgeek.egui:egui:0.6.1`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`；组件按需 import，不拆分 egui-core / egui-popupdeck 等多模块。
+- **固定主题色**：默认绿 `#36D167`，7 套预设色（绿 / 蓝 / 紫 / 黄 / 橙 / 粉 / 青），无 Default / 系统壁纸动态取色；亮 / 暗 / 跟随系统用 `ThemeController` + `MiuixTheme` 派生。
 - **弹出式卡片牌堆（`EgPopupDeck`）**：多张叠放、卡片弹入/沉底/浮回、顶部横条上拉展开为完整全屏页（无横条、无收起按钮，返回键退出放大）、点击空白隐藏与恢复、关闭手势。
 - **牌堆横滑切卡（0.6.1 打磨）**：previous-from-stack 后卡从深度姿态连续抬升回顶卡（smoothstep 先稳后升、目标卡终点精确归中、整卡压暗连续变化）；顶卡跟手横移避让，后台视差只作用于非目标卡；forward / closed-restore 连续进入；`VelocityTracker` 读取速度并使用速度感知 spring 提交/回弹；提交期工具栏即时同步目标卡与张数。
 - **Demo 全组件 Showcase**：`egui-app` 只通过 `:egui` 公共 API 组装所有组件与交互，兼作验收台；Demo 宿主另带 EGLC 应用内日志与内置 MCP 服务（不进入 SDK）。
@@ -100,7 +103,7 @@ Demo 独立成页：底部导航第 5 页（EGUI）承载 `EgPopupDeck` 演示�
   - **内置 MCP 服务**：依赖 `rmcp =3.16.0`，Streamable HTTP 单端点 `/mcp`，只绑 `127.0.0.1`（AndroidManifest 增加 `INTERNET` 权限仅供 localhost 监听），不使用 stdio、不绑 `0.0.0.0`。`initEgLog` 初始化日志 core 后在后台 tokio runtime 启动，`MainActivity.onDestroy` 停止。首选端口默认常量 `17321`，可用环境变量 `EGUI_MCP_PORT` 覆盖（`0` 表示让系统分配）；端口被占用或绑定失败时自动回退到 `127.0.0.1:0` 取系统端口，实际端口由 `nativeStartMcp` 返回、`EgLog.mcpStatus()`/LogPage 展示，并记录 `mcp.start` 事件（fields 含 `port`/`host`/`preferred_port`）；停止记录 `mcp.stop`。启动失败不影响 App 日志。
   - **MCP 工具**（server name `egui-log-mcp`，进程内 EGLC `Core` clone，只读、不写/不清理日志目录）：`triage`、`query_logs`、`sessions`、`stats`、`share_logs`（内存生成 JSONL 并按 `max_bytes` 在 UTF-8 边界整行截断）。
   - **客户端接入**：LogPage 显示当前 `http://127.0.0.1:<设备端口>/mcp` 及 ADB 转发提示。先转发：`adb forward tcp:17321 tcp:<设备端口>`（以 LogPage 显示的实际设备端口为准），然后客户端连接 `http://127.0.0.1:17321/mcp`。
-- **主题**：默认 Miuix 绿色主题色（`#36D167`），设置页可在绿 / 蓝 / 紫 / 黄 / 橙 / 粉 / 青之间切换；亮 / 暗 / 跟随系统模式均走 Miuix 主题系统，无 Monet / Material You 动态取色开关。
+- **主题**：EGUI 固定主题色默认绿（`#36D167`），设置页可在绿 / 蓝 / 紫 / 黄 / 橙 / 粉 / 青之间切换；亮 / 暗 / 跟随系统模式均走 Miuix 主题系统，无 Default / 系统壁纸动态取色。
 - **EGUI 独立页**：牌堆演示（开一张 / 再叠一张 / 关闭最上 / 全部关闭）与交互说明，以及原主页 Other 区的 EGUI 导航/滚动测试页入口。
 - **中英双语**：`i18n/I18n.kt` 内置 `tr(en, zh)` 与完整中英词典/模板规则；`App(...)` 组合最前通过 `applyAppLanguage(appState.language)` 写入 `EgLocale.isChinese`，设置页提供「跟随系统 / 简体中文 / English」切换，立即生效并持久化（SharedPreferences）。
 - **自动化校验（0.6.1）**：`python3 tools/check_i18n.py` 审计全部 `tr(...)` 词典覆盖（859 调用 / 574 词条 + 23 模板规则；0 缺失 / 0 空 zh / 0 残留硬编码中文 / 0 裸英文 UI 字面量）；`egui-app` JVM 单测 **123 测**（`I18nTest` 7、`PopupDeckTest` 9、`PopupExpandGestureTest` 8、`PopupEdgeGestureTest` 10、`PopupDeckTouchRouterTest` 12、`PopupDeckEdgeRouterTest` 18、`PopupDeckStressTest` 9、`PopupExpandScaleTest` 6、`PopupDeckEdgeDrawPoseTest` 17、`PopupDeckHistoryConsistencyTest` 9、`PopupExpandAdaptiveTest` 13、`PopupDeckEdgeCommitTest` 5）；`egui-native` 保留 **55 测**；`egui-log-jni` 含 12 个 Rust 单测 + 1 个真实 HTTP 集成冒烟（MCP 127.0.0.1）。
