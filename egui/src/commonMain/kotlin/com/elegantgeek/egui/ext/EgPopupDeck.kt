@@ -129,7 +129,11 @@ class EgPopupCard internal constructor(
     /** 最近一次是否由历史恢复：恢复卡直接以不透明 / 就位位移出现，不再走 0→1 淡入。 */
     internal var restored by mutableStateOf(false)
 
-    /** 边缘切卡提交后直接扶正为新顶卡：深度缩放 / 位移 / 旋转 / 压暗 / 阴影按目标值直出，不再从旧深度弹一下。 */
+    /**
+     * 边缘切卡提交 / 历史恢复扶正的一次性直就位标记（`settledDirect`）：
+     * **仅在该卡仍处于顶位期间有效**——被新卡压顶、被恢复卡盖住或进入退场旁路都会立即清除；
+     * 之后经普通路径（关闭上卡浮回、栈内变化）重新成为顶卡时不得跳过深度浮回动画，否则会直接吸附跳帧。
+     */
     internal var settledDirect by mutableStateOf(false)
 
     /** 退场副本已在屏外（边缘切卡旧顶卡已滑出）：不再重播侧滑退场，保持屏外 + 零透明度等待清理。 */
@@ -255,6 +259,134 @@ internal class ExpandHolder {
         internal set
     var releaseStart: Float = 0f
     var releaseStarted: Boolean = false
+
+    /** 当前松手动画的目标：true = 提交展开（anim → 1），false = 回弹回牌堆（anim → 0）。供程序化展开判断是否已在展开途中。 */
+    var expandTarget: Boolean = false
+}
+
+/**
+ * 展开层与状态机之间的同步交接桥（0.6.8）。
+ *
+ * 背景：`expanded` 是状态机字段，而展开层是否挂载、收起动画何时启动由宿主维护。
+ * 若宿主只在 `LaunchedEffect(state.expanded)` 里响应（上一版做法），返回键把 `expanded` 置 false 后、
+ * effect 尚未来得及把 `releasing` 置 true 的那一帧重组就会把展开层直接卸载 → 露出牌堆「闪一下」；
+ * 展开窗口里 Cancel / Confirm 直接 `dismissCard` 也会让全屏窗口一帧跳成牌堆里的小卡片。
+ *
+ * 协议：状态机在 `expanded` 翻转的**同一调用栈**里先回调本桥，宿主据此先把展开层置于正确的挂载 / 动画状态，
+ * 状态机再翻转字段；同一帧重组时展开层保持连续挂载。
+ */
+interface EgExpandBridge {
+    /**
+     * `expanded` 即将由 false → true：宿主确保展开层已挂载；若当前不在拖动提交会话中（程序化展开），
+     * 直接就位到满屏并渐显页面内容。
+     */
+    fun onExpandRequested(cardId: Long)
+
+    /**
+     * `expanded` 即将由 true → false（返回键收起 / 入栈新卡等）：宿主**保持展开层挂载**并启动收起动画，
+     * 直到弹簧回到 0 才卸载。返回 true 表示宿主已接管收起（状态机保留展开卡标记供收起内容使用）；
+     * false 表示当前没有挂载的展开层（无宿主 / 测试环境），状态机直接清掉展开卡标记。
+     */
+    fun onCollapseRequested(): Boolean
+
+    /**
+     * 展开态下展开卡被关闭（展开窗口 Cancel / Confirm / 返回键关顶卡）：宿主把展开层连续收回到卡片位，
+     * 收回到位后再调用 [EgPopupDeckState.dismissCard] 走正常退场动画。返回 true 表示已接管（状态机延后真正退场）；
+     * false 表示未挂载（无宿主 / 测试环境），状态机立即退场。
+     */
+    fun onExpandedDismissRequested(cardId: Long): Boolean
+
+    /** 展开被强制中止（[EgPopupDeckState.clear] / [EgPopupDeckState.clearImmediately]）：宿主取消动画、复位进度并立刻卸载展开层。 */
+    fun onExpansionAborted()
+}
+
+/**
+ * 展开层挂载连续性状态机（0.6.8，纯逻辑，无 Compose UI 依赖）。
+ *
+ * 不变量：**展开层一旦挂载，只会在以下三种「已回到牌堆 / 已明确结束」的时刻卸载**：
+ * 1. 松手回弹动画回到 0（[onDragCancelled]）；2. 收起动画回到 0（[onCollapseFinished]）；3. 强制中止（[abort]）。
+ * 收起请求（[onCollapse] / [onDismissExpanded]）本身绝不卸载——这正是 `expanded` 翻 false 那一帧不再闪的关键。
+ *
+ * 宿主按如下顺序驱动：
+ * - 横条上拉认领 → [onDragStart]（拖动期间 mounted = true）；
+ * - 拖动提交 / 程序化展开 → 状态机经 [EgExpandBridge.onExpandRequested] → [onExpanded]；
+ * - 收起 → 状态机经 [EgExpandBridge.onCollapseRequested] → [onCollapse] → 弹簧回 0 后 [onCollapseFinished]；
+ * - 展开卡关闭 → [EgExpandBridge.onExpandedDismissRequested] → [onDismissExpanded] → 弹簧回 0 后
+ *   [onCollapseFinished] 返回待退场卡 id；
+ * - 新会话抢占 / 清空 → [abort] / [onDragCancelled]。
+ */
+class EgExpandLayerController {
+    // 快照状态支撑：宿主在 composition 读取 mounted / collapsing，变化时触发同帧重组。
+    private var mountedState by mutableStateOf(false)
+    private var collapsingState by mutableStateOf(false)
+    private var pendingDismissState by mutableStateOf<Long?>(null)
+
+    /** 展开层是否保持挂载（宿主据此决定是否组合 [EgPopupDeckHost] 内的展开层及是否拦截下层输入）。 */
+    val mounted: Boolean get() = mountedState
+
+    /** 当前是否处于「向回收起」动画（全屏页面内容按进度平滑淡出，而不是直接归零）。 */
+    val collapsing: Boolean get() = collapsingState
+
+    /** 收起到位后需要退场的卡片 id（展开窗口 Cancel / Confirm 触发）；普通收起为 null。 */
+    val pendingDismissId: Long? get() = pendingDismissState
+
+    /** 横条上拉认领（拖动展开开始）：立即挂载展开层，清掉上一轮可能残留的收起 / 退场待办。 */
+    fun onDragStart() {
+        mountedState = true
+        collapsingState = false
+        pendingDismissState = null
+    }
+
+    /**
+     * 状态机 `expanded` 变为 true：确保展开层已挂载并退出收起态。
+     * @return true 表示本次之前展开层未挂载（程序化冷展开），宿主需直接就位到满屏并渐显页面内容。
+     */
+    fun onExpanded(): Boolean {
+        val cold = !mountedState
+        mountedState = true
+        collapsingState = false
+        pendingDismissState = null
+        return cold
+    }
+
+    /**
+     * 状态机 `expanded` 变为 false（收起回牌堆）：**保持挂载**并进入收起态。
+     * @return false 表示当前未挂载（无展开层可收），宿主无需播收起动画。
+     */
+    fun onCollapse(): Boolean {
+        if (!mountedState) return false
+        collapsingState = true
+        return true
+    }
+
+    /**
+     * 展开卡被关闭：挂载中则保持挂载、进入收起态并记下退场卡；未挂载返回 false（状态机直接退场）。
+     */
+    fun onDismissExpanded(cardId: Long): Boolean {
+        if (!mountedState) return false
+        collapsingState = true
+        pendingDismissState = cardId
+        return true
+    }
+
+    /**
+     * 收起 / 回弹弹簧回到 0：卸载展开层，返回待退场卡 id（若有，宿主此时再调 `dismissCard`）。
+     * 收起途中的普通 [onCollapse] 不吞掉已登记的待退场卡；只有新的拖动 / 展开会话（[onDragStart] / [onExpanded]）或 [abort] 才清空待办。
+     */
+    fun onCollapseFinished(): Long? {
+        val dismissId = pendingDismissState
+        pendingDismissState = null
+        collapsingState = false
+        mountedState = false
+        return dismissId
+    }
+
+    /** 强制中止（clear / 新会话抢占）：立即卸载并清空待办。 */
+    fun abort() {
+        mountedState = false
+        collapsingState = false
+        pendingDismissState = null
+    }
 }
 
 /**
@@ -347,6 +479,48 @@ class EgPopupDeckState {
 
     private var nextId = 1L
 
+    // ---- 展开层交接桥（0.6.8）----
+
+    /** 展开层交接桥：由 [EgPopupDeckHost] 在 composition 期间注册（测试可注入假实现验证同步交接顺序）。 */
+    private var expandBridge: EgExpandBridge? = null
+
+    /** 注册 / 注销展开层交接桥；null 表示无宿主（纯状态机 / 测试环境）。 */
+    fun attachExpandBridge(bridge: EgExpandBridge?) {
+        expandBridge = bridge
+    }
+
+    /**
+     * 安全调用展开桥：回调异常只记事件日志，绝不破坏牌堆状态机（例如外部 UI 回调抛错不能卡住 `expanded` 翻转）。
+     */
+    private inline fun withExpandBridge(action: String, block: (EgExpandBridge) -> Boolean): Boolean {
+        val bridge = expandBridge ?: return false
+        return try {
+            block(bridge)
+        } catch (t: Throwable) {
+            logEvent("deck.expand.bridge", "error", action, mapOf("error" to (t.message ?: t.toString())))
+            false
+        }
+    }
+
+    /** 展开层已卸载（收起动画到位 / 回弹到位 / 中止）后由宿主调用：清掉展开卡标记，[expandedCard] 回落到当前顶卡。 */
+    fun endExpansion() {
+        expandedCardId = null
+    }
+
+    /**
+     * 强制中止展开（[clear] / [clearImmediately]）：通知宿主立刻卸载展开层（不播收起动画），再清标记。
+     */
+    private fun abortExpansion() {
+        val wasExpanded = expanded
+        val cardId = expandedCardId
+        withExpandBridge("abort") { it.onExpansionAborted(); true }
+        expanded = false
+        expandedCardId = null
+        if (wasExpanded) {
+            logEvent("deck.collapse", "end", "collapse-abort", mapOf("cardId" to cardId, "count" to _cards.size))
+        }
+    }
+
     fun push(
         title: String,
         subtitle: String? = null,
@@ -362,10 +536,12 @@ class EgPopupDeckState {
         card.settledDirect = false
         card.parkedOffscreen = false
         card.restoreGeneration = 0
+        // 新卡压顶：原顶卡离开顶位 → 清掉它的一次性 direct 标记（防止以后经普通路径回到顶位时直接吸附跳帧）。
+        _cards.lastOrNull()?.settledDirect = false
         _cards.add(card)
         hidden = false
-        expanded = false
-        expandedCardId = null
+        // 展开态下入栈新卡：先把当前展开卡平滑收回牌堆（同步交接宿主保持展开层连续），新卡照常成为新顶卡。
+        if (expanded) collapseExpanded()
         logEvent("deck.card.push", "start", "push", mapOf("cardId" to card.id, "count" to _cards.size))
         return card
     }
@@ -375,47 +551,94 @@ class EgPopupDeckState {
         _cards.lastOrNull()?.let { dismissCard(it.id) }
     }
 
-    /** 关闭指定卡片（仅当前牌堆中的卡有效），保留在关闭历史中。 */
+    /**
+     * 关闭指定卡片（仅当前牌堆中的卡有效），保留在关闭历史中。
+     *
+     * 展开态下关闭的若是当前展开卡（展开窗口 Cancel / Confirm / 返回键关顶卡）：先同步通知宿主把展开层
+     * 连续收回到卡片位并保持挂载，`expanded` 立即置 false；收回到位后宿主会再次调用本方法（此时走正常退场）。
+     * 宿主没有挂载展开层时（无宿主 / 测试环境）直接退场。
+     */
     fun dismissCard(id: Long) {
         val card = _cards.firstOrNull { it.id == id } ?: return
+        if (expanded && card.id == expandedCardId) {
+            val tookOver = withExpandBridge("dismiss") { it.onExpandedDismissRequested(card.id) }
+            expanded = false
+            logEvent(
+                "deck.card.dismiss",
+                if (tookOver) "defer" else "end",
+                if (tookOver) "dismiss-deferred" else "dismiss",
+                mapOf("cardId" to id, "count" to _cards.size, "closed" to _closed.size, "deferred" to tookOver),
+            )
+            if (tookOver) return
+        }
+        dismissCardNow(card)
+    }
+
+    /** 真正把卡片移出牌堆并送进退场旁路 + 关闭历史（dismissCard 的下半段）。 */
+    private fun dismissCardNow(card: EgPopupCard) {
+        val id = card.id
+        val wasTop = _cards.lastOrNull()?.id == id
         _cards.remove(card)
         // 新代次进入退场旁路：旧计时器持有的旧 token 将被 finishLeaving 拒绝。
         parkLeaving(card, exitToSide = 0)
+        if (card.id == expandedCardId) {
+            // 无宿主接管（无桥 / 展开层未挂载）直接退场：同时清掉展开卡标记，避免标记粘在已进 closed 的旧卡上。
+            expanded = false
+            expandedCardId = null
+        }
+        if (wasTop) {
+            // 顶卡经普通关闭路径让位：新顶卡是被「浮回」暴露出来的，不是边缘扶正 —— 清掉可能残留的一次性 direct 标记。
+            _cards.lastOrNull()?.settledDirect = false
+        }
+        // 关闭的卡一律进关闭历史（可经左缘右滑拉回）。
         _closed.add(card)
-        if (card.id == expandedCardId) expanded = false
-        if (_cards.isEmpty()) hidden = false
-        logEvent(
-            "deck.card.dismiss",
-            "end",
-            "dismiss",
-            mapOf("cardId" to id, "count" to _cards.size, "closed" to _closed.size),
-        )
+        if (_cards.isEmpty()) {
+            // 最后一张牌关闭＝这一副牌结束：`_forward` 里暂存的「前方卡」属于旧牌堆血脉（关闭路径不该留下它们），
+            // 不清掉会在下一次 push 后右缘左滑（goNext）把它们当「下一张」恢复出来 —— 上一副牌堆的幽灵卡。
+            // `_closed` 仍保留为可拉回的关闭历史（与既有语义 / 测试一致）。
+            val droppedForward = _forward.size
+            if (droppedForward > 0) _forward.clear()
+            hidden = false
+            expanded = false
+            expandedCardId = null
+            logEvent(
+                "deck.card.dismiss",
+                "end",
+                "dismiss",
+                mapOf("cardId" to id, "count" to 0, "closed" to _closed.size, "droppedForward" to droppedForward),
+            )
+        } else {
+            logEvent(
+                "deck.card.dismiss",
+                "end",
+                "dismiss",
+                mapOf("cardId" to id, "count" to _cards.size, "closed" to _closed.size),
+            )
+        }
     }
 
     /** 显式「全部关闭」：所有卡片退场且清空历史（与点空白隐藏不同，不保留数据）。 */
     fun clear() {
         val active = _cards.toList()
+        abortExpansion()
         _cards.clear()
         active.forEach { parkLeaving(it, exitToSide = 0) }
         _closed.clear()
         _forward.clear()
         hidden = false
-        expanded = false
-        expandedCardId = null
         logEvent("deck.card.clear", "end", "clear", mapOf("removed" to active.size))
     }
 
     /** 立刻清空（不带动画）。 */
     fun clearImmediately() {
         val removed = _cards.size
+        abortExpansion()
         leaveToken++
         _cards.clear()
         _leaving.clear()
         _closed.clear()
         _forward.clear()
         hidden = false
-        expanded = false
-        expandedCardId = null
         logEvent("deck.card.clear", "end", "clear", mapOf("removed" to removed))
     }
 
@@ -431,16 +654,30 @@ class EgPopupDeckState {
         val top = _cards.lastOrNull() ?: return
         if (hidden) return
         expandedCardId = top.id
+        // 先同步通知宿主挂载展开层（程序化展开由宿主直接就位到满屏并渐显；拖动提交时宿主已在场，不抢跑），
+        // 再翻 expanded —— 顺序不能反，否则宿主首次读到的 expanded 与挂载状态不同步。
+        withExpandBridge("expand") { it.onExpandRequested(top.id); true }
         expanded = true
         logEvent("deck.expand", "start", "expand", mapOf("cardId" to top.id, "count" to _cards.size))
     }
 
-    /** 收起完整窗口回到牌堆。 */
+    /**
+     * 收起完整窗口回到牌堆。
+     *
+     * 同步交接：先在 `expanded` 仍为 true 时回调宿主进入「保持展开层挂载 + 收起动画」，再把 `expanded` 置 false；
+     * 同一帧重组时展开层不会因为 `releasing` 尚未置位而被卸载（否则会露出牌堆闪一帧）。
+     */
     fun collapseExpanded() {
         val wasExpanded = expanded
-        expanded = false
         if (wasExpanded) {
-            logEvent("deck.collapse", "end", "collapse", mapOf("cardId" to expandedCardId, "count" to _cards.size))
+            val cardId = expandedCardId
+            val tookOver = withExpandBridge("collapse") { it.onCollapseRequested() }
+            expanded = false
+            // 无宿主 / 展开层未挂载（纯状态机 / 测试环境）：收起没有动画可播，直接清掉展开卡标记。
+            if (!tookOver) expandedCardId = null
+            logEvent("deck.collapse", "end", "collapse", mapOf("cardId" to cardId, "count" to _cards.size))
+        } else {
+            expanded = false
         }
     }
 
@@ -513,8 +750,12 @@ class EgPopupDeckState {
         _leaving.removeAt(index)
         if (_cards.isEmpty() && _leaving.isEmpty()) {
             hidden = false
-            expanded = false
-            expandedCardId = null
+            // 牌堆彻底空了：若还残留展开态 / 展开卡标记（正常路径不会，防御），按中止处理，避免展开层挂在空牌堆上。
+            if (expanded || expandedCardId != null) {
+                abortExpansion()
+            } else {
+                expanded = false
+            }
         }
     }
 
@@ -563,11 +804,16 @@ class EgPopupDeckState {
         card.settledDirect = true
         card.parkedOffscreen = false
         card.restoreGeneration++
+        // 恢复卡成为新顶卡：原顶卡离开顶位 → 清掉它的一次性 direct 标记（否则它以后经普通路径回到顶位会直接吸附跳帧）。
+        _cards.lastOrNull()?.settledDirect = false
         _cards.add(card)
         hidden = false
     }
 
-    /** 边缘切卡提交后，把栈内新顶卡直接扶正：跳过深度回弹簧，以预览最终姿态就位。 */
+    /**
+     * 边缘切卡提交后，把栈内新顶卡直接扶正：跳过深度回弹簧，以预览最终姿态就位。
+     * 该一次性 direct 标记只在新顶卡仍处顶位期间有效，离开顶位（新卡压顶 / 退场 / 被恢复卡盖住）即被清除。
+     */
     internal fun promoteTopAfterEdge() {
         val top = _cards.lastOrNull() ?: return
         top.restored = true
@@ -580,7 +826,9 @@ class EgPopupDeckState {
      * 不变量校验（测试 / 调试用）：
      * - `cards` / `closed` / `forward` 两两互斥，每张卡只归属其一；
      * - `cards` 与退场旁路不重叠；
-     * - 渲染集合（cards + leaving）id 唯一，无重复 key / 重复绘制。
+     * - 渲染集合（cards + leaving）id 唯一，无重复 key / 重复绘制；
+     * - 牌堆为空时 `forward` 必须为空（否则下一次 push 后左滑会把上一副牌堆的未关闭卡当「下一张」复活成幽灵卡）；
+     * - 一次性 direct 标记（`settledDirect`）至多落在一张卡上，且只能是当前顶卡。
      */
     fun checkInvariants() {
         val cardIds = _cards.map { it.id }.toSet()
@@ -592,6 +840,9 @@ class EgPopupDeckState {
         val leavingIds = _leaving.map { it.card.id }.toSet()
         if (cardIds.intersect(leavingIds).isNotEmpty()) error("popup-deck: card/leaving overlap")
         if (_cards.size != cardIds.size) error("popup-deck: duplicate card id")
+        if (_cards.isEmpty() && _forward.isNotEmpty()) error("popup-deck: forward without live card")
+        if (_cards.count { it.settledDirect } > 1) error("popup-deck: multiple settledDirect cards")
+        if (_cards.dropLast(1).any { it.settledDirect }) error("popup-deck: settledDirect on non-top card")
         val renderIds = (_cards + _leaving.map { it.card }).map { it.id }
         if (renderIds.distinct().size != renderIds.size) error("popup-deck: duplicate render id")
     }
@@ -678,21 +929,32 @@ fun EgPopupDeckHost(
             else -> expandAnim.value
         }
     }
+    // 展开层挂载由 [EgExpandLayerController] 维护（0.6.8）：状态机在 expanded 翻转前经 [EgExpandBridge]
+    // 同步回调宿主先保持挂载 / 进入收起动画，不再用「state.expanded || releasing」派生 —— 那会在
+    // expanded 已 false、releasing 尚未置位的那一帧把展开层卸载，露出牌堆闪一下。
+    val expandSession = remember { EgExpandLayerController() }
+    val expandVisible = expandSession.mounted
     // 页面正文只在「已提交展开 + 卡片铺满 + 独立渐显进度」后才可交互，避免透明内容被误触。
-    val revealProgress = { if (state.expanded && expandHolder.revealActive) revealAnim.value else 0f }
+    val revealProgress = {
+        when {
+            state.expanded && expandHolder.revealActive -> revealAnim.value
+            // 收起阶段：全屏页面内容随展开进度平滑淡出（不再瞬间归零成空白卡），缩放态旧内容随 p 回落淡回。
+            expandSession.collapsing -> EgPopupExpandScale.collapseReveal(expandProgress())
+            else -> 0f
+        }
+    }
     val interactive by remember {
         derivedStateOf {
             state.expanded &&
+                !expandSession.collapsing &&
                 expandProgress() >= EgPopupExpandScale.AdaptiveInteractiveThreshold &&
                 revealProgress() >= EgPopupExpandScale.PageRevealInteractiveThreshold
         }
     }
-    // 不在 composition 读取 anim.value，避免展开 / 收起动画每帧重组整个 Host；用显式翻牌标志控制展开层挂载。
-    val expansionVisible = state.expanded || expandHolder.active || expandHolder.releasing
-    // 把展开层可见性同步到可观察状态 [EgPopupDeckState.isExpansionActive]：拖动展开 / 松手展开 /
-    // 展开态保持 / 收起回牌堆的全过渡期都为 true，彻底回到牌堆才恢复 false，宿主据此隐藏仅悬浮态显示的浮层。
+    // 把展开层可见性（挂载期）同步到可观察状态 [EgPopupDeckState.isExpansionActive]：拖动展开 / 松手展开 /
+    // 展开态保持 / 收起回牌堆 / 展开卡关闭收起的全过渡期都为 true，展开层彻底卸载才恢复 false。
     val expansionActiveSink = state
-    SideEffect { expansionActiveSink.isExpansionActive = expansionVisible }
+    SideEffect { expansionActiveSink.isExpansionActive = expandVisible }
     DisposableEffect(expansionActiveSink) {
         onDispose { expansionActiveSink.isExpansionActive = false }
     }
@@ -714,13 +976,56 @@ fun EgPopupDeckHost(
         expandHolder.revealActive = false
     }
 
-    /** 中止当前展开动画并把进度归零；新会话认领 / 收起时调用，避免残留中途进度污染下一次程序化展开。 */
-    fun resetExpandAnimation() {
+    /** 收起 / 回弹弹簧回到 0 后的收尾：卸载展开层、清展开卡标记；若是展开卡关闭引发的收起，再让该卡走正常退场。 */
+    fun finishExpandCollapse() {
+        val dismissId = expandSession.onCollapseFinished()
+        state.endExpansion()
+        if (dismissId != null) state.dismissCard(dismissId)
+    }
+
+    /** 从指定进度平滑收起展开层（返回键收起 / 展开卡关闭）：保持展开层挂载，弹簧回到 0 后才卸载。 */
+    fun beginCollapseFrom(startProgress: Float) {
+        cancelRevealAnimation()
+        expandJob?.cancel()
+        expandJob = null
+        expandGeneration++
+        val gen = expandGeneration
+        expandHolder.active = false
+        expandHolder.expandTarget = false
+        expandHolder.releaseStart = startProgress
+        expandHolder.releaseStarted = false
+        expandHolder.releasing = true
+        expandJob = scope.launch {
+            expandAnim.snapTo(startProgress)
+            expandHolder.releaseStarted = true
+            expandAnim.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = 240f))
+            if (gen == expandGeneration) {
+                expandHolder.releasing = false
+                expandHolder.releaseStarted = false
+                finishExpandCollapse()
+            }
+        }
+    }
+
+    /** 立刻中止展开层（强制清空 / 新会话抢占）：取消动画与渐显，进度归零，卸载展开层。 */
+    fun abortExpandNow() {
+        cancelRevealAnimation()
         cancelExpandAnimation()
+        expandSession.abort()
+        expandHolder.active = false
+        expandHolder.handProgress = 0f
+        expandHolder.expandTarget = false
+        // 从状态机回调（clear / 清空）进来时 expanded 尚未翻转，展开卡标记由状态机自己清；其余路径在此清掉。
+        if (!state.expanded) state.endExpansion()
         val gen = expandGeneration
         expandJob = scope.launch {
             if (gen == expandGeneration) expandAnim.snapTo(0f)
         }
+    }
+
+    /** 中止当前展开动画并把进度归零；新会话认领 / 收起时调用，避免残留中途进度污染下一次程序化展开。 */
+    fun resetExpandAnimation() {
+        abortExpandNow()
     }
 
     /** 铺满完成后单独渐显页面内容：从 0 重新开始，不与缩放进度赛跑。 */
@@ -736,32 +1041,56 @@ fun EgPopupDeckHost(
         }
     }
 
-    LaunchedEffect(state.expanded) {
-        if (state.expanded) {
-            // 程序化直接展开（非拖动提交）：动画起点接近 0 时直接就位满屏；
-            // 拖动提交的平滑放大由 onHandleRelease 协程 animateTo(1f) 负责，这里不抢先 snapTo(1) 取消它。
-            if (!expandHolder.active && !expandHolder.releasing && expandAnim.value < 0.01f) {
-                cancelExpandAnimation()
-                expandAnim.snapTo(1f)
-                startRevealAnimation()
-            }
-        } else {
-            // 收起 / 切回牌堆：页面内容立即退场，卡片按进度缩回。
-            cancelRevealAnimation()
-            if (!expandHolder.active && !expandHolder.releasing && expandAnim.value > 0f) {
-                // 反向收起：弹簧平滑回到原卡位置与牌堆态，卡片自然显现。
-                cancelExpandAnimation()
-                expandHolder.releasing = true
-                expandHolder.releaseStarted = true // 收起阶段进度直接读 anim.value
-                val gen = ++expandGeneration
-                expandJob = scope.launch {
-                    expandAnim.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = 240f))
-                    if (gen == expandGeneration) {
-                        expandHolder.releasing = false
-                        expandHolder.releaseStarted = false
+    // ---- 展开层与状态机的同步交接桥（0.6.8）：state 在 expanded 翻转前同步回调，保证展开层连续挂载 ----
+    val expandBridge = remember(state) {
+        object : EgExpandBridge {
+            override fun onExpandRequested(cardId: Long) {
+                expandSession.onExpanded()
+                val headingToFull = expandHolder.active ||
+                    (expandHolder.releasing && expandHolder.expandTarget)
+                if (!headingToFull) {
+                    // 程序化展开（或收起 / 回弹动画中途再次展开）：取消旧动画，直接就位到满屏并渐显页面内容。
+                    cancelExpandAnimation()
+                    cancelRevealAnimation()
+                    expandHolder.active = false
+                    expandHolder.releasing = false
+                    expandHolder.releaseStarted = false
+                    expandHolder.expandTarget = true
+                    val gen = ++expandGeneration
+                    expandJob = scope.launch {
+                        expandAnim.snapTo(1f)
+                        if (gen == expandGeneration && state.expanded) startRevealAnimation()
                     }
                 }
             }
+
+            override fun onCollapseRequested(): Boolean {
+                if (!expandSession.onCollapse()) return false
+                // 从当前进度（拖动中 / 松手展开途中 / 满屏稳态）平滑收回到 0；展开层保持挂载直到弹簧到位。
+                beginCollapseFrom(expandProgress())
+                return true
+            }
+
+            override fun onExpandedDismissRequested(cardId: Long): Boolean {
+                if (!expandSession.onDismissExpanded(cardId)) return false
+                // Cancel / Confirm：先把全屏窗口连续收回到卡片位，到位后再由 finishExpandCollapse 让该卡走正常退场。
+                beginCollapseFrom(expandProgress())
+                return true
+            }
+
+            override fun onExpansionAborted() {
+                abortExpandNow()
+            }
+        }
+    }
+
+    DisposableEffect(state) {
+        state.attachExpandBridge(expandBridge)
+        // 宿主重新进场时若状态机已处于展开态（例如离屏期间程序化 expandTop）：补齐挂载与满屏就位。
+        if (state.expanded) expandBridge.onExpandRequested(state.expandedCard?.id ?: 0L)
+        onDispose {
+            state.attachExpandBridge(null)
+            state.isExpansionActive = false
         }
     }
 
@@ -846,11 +1175,14 @@ fun EgPopupDeckHost(
     // 调度器回调 → 状态 / 动画接线。
     router.onHandleClaim = {
         cancelEdgeGesture()
+        // 新展开会话认领：先原子中止上一个展开层（可能正处于收起 / 回弹动画），进度归零、展开层卸载。
         resetExpandAnimation()
         cancelRevealAnimation()
         if (!state.expanded) {
             expandHolder.active = true
             expandHolder.handProgress = 0f
+            // 从按下这一刻起保持展开层挂载（拖起进度 ~0 时层就在场，跟手缩放渲染其内），直到本次会话收起到底才卸载。
+            expandSession.onDragStart()
         }
     }
     router.onHandleProgress = { expandHolder.handProgress = it }
@@ -866,30 +1198,41 @@ fun EgPopupDeckHost(
         expandHolder.releaseStart = start
         expandHolder.releaseStarted = false
         expandHolder.releasing = true
+        expandHolder.expandTarget = committed
         expandJob = scope.launch {
             expandAnim.snapTo(start)
             expandHolder.releaseStarted = true
             if (committed) {
                 // 先提交展开态，再用自然弹簧补升到全屏（约 280-360ms，沿用手势进度与抬手速度），
-                // 避免生硬 220ms 线性跳帧。
+                // 避免生硬 220ms 线性跳帧。提交瞬间 state.expandTop 经桥回调 onExpandRequested，
+                // 桥识别到「正在朝满屏去」(releasing && expandTarget)，不抢跑重挂，动画无缝续播。
                 state.expandTop()
                 expandAnim.animateTo(
                     1f,
                     spring(dampingRatio = 0.72f, stiffness = 220f),
                     initialVelocity = releaseVelocity,
                 )
+                if (gen == expandGeneration) {
+                    expandHolder.releasing = false
+                    expandHolder.releaseStarted = false
+                    expandHolder.expandTarget = false
+                    // 协议：先等比放大铺满，确认仍是本次提交后才渐显页面内容。
+                    if (state.expanded) startRevealAnimation()
+                }
             } else {
                 expandAnim.animateTo(
                     0f,
                     spring(dampingRatio = 0.62f, stiffness = 300f),
                     initialVelocity = releaseVelocity,
                 )
-            }
-            if (gen == expandGeneration) {
-                expandHolder.releasing = false
-                expandHolder.releaseStarted = false
-                // 协议：先等比放大铺满，确认仍是本次提交后才渐显页面内容。
-                if (committed && state.expanded) startRevealAnimation()
+                if (gen == expandGeneration) {
+                    expandHolder.releasing = false
+                    expandHolder.releaseStarted = false
+                    expandHolder.expandTarget = false
+                    // 拖动未达阈值 / 回弹到底：本次会话结束，卸载展开层并清展开卡标记。
+                    // 防御：若状态机此刻仍处展开态（例如拖动途中被外部程序化 expandTop），走正常收起交接，不留悬空展开态。
+                    if (state.expanded) state.collapseExpanded() else finishExpandCollapse()
+                }
             }
         }
         // 单次抬手打点：不在每个 move 上刷屏。
@@ -1044,6 +1387,9 @@ fun EgPopupDeckHost(
                 state.expanded -> EgDeckMode.EXPANDED
                 !state.isShowing -> EgDeckMode.EMPTY
                 state.hidden -> EgDeckMode.HIDDEN
+                // 展开层过渡期（拖起 / 松手回弹 / 收起动画 / 展开卡关闭收起）：展开层仍挂载盖在牌堆上，
+                // 调度器保持 PASSIVE —— 否则收起动画中点空白会把整副牌堆 hide 掉，或点击穿透误触下方卡片。
+                expandSession.mounted -> EgDeckMode.EXPANDED
                 else -> EgDeckMode.STACK
             }
             val decision = router.down(down.id.value, down.position.x, down.position.y, mode, geom, cfg)
@@ -1180,10 +1526,6 @@ fun EgPopupDeckHost(
                                 val edgeIsTarget = edgeTargetId != null &&
                                     card.id == edgeTargetId &&
                                     edgeKind == EdgeTargetKind.STACK_PREVIOUS
-                                // 目标手势期间隐藏普通背景后卡：HISTORY_RESTORE 的恢复卡走预览层、STACK_PREVIOUS 的目标卡
-                                // 原地抬升，其余后卡既不需要视差也不该从缝隙里露出卡边 / 绿色按钮条。
-                                // 只 alpha=0 不跳过渲染，避免销毁 remember 导致回弹到 p=0 时进场动画重播。
-                                val hiddenUnderEdge = edgeHasTarget && !isLeaving && !isTop && !edgeIsTarget
                                 EgPopupCardItem(
                                     card = card,
                                     depth = depth,
@@ -1205,7 +1547,6 @@ fun EgPopupDeckHost(
                                     edgeCardWidthPx = edgeCardWidthPx,
                                     edgeIsTarget = edgeIsTarget,
                                     edgeTargetKind = edgeKind,
-                                    hiddenUnderEdge = hiddenUnderEdge,
                                 )
                             }
                         }
@@ -1265,7 +1606,7 @@ fun EgPopupDeckHost(
                 w = fallbackW,
                 h = fallbackH,
             )
-            if (expandedCard != null && expansionVisible) {
+            if (expandedCard != null && expandVisible) {
                 EgPopupExpandLayer(
                     card = expandedCard,
                     cardRect = expandCardRect,
@@ -1306,8 +1647,6 @@ private fun EgPopupCardItem(
     edgeCardWidthPx: Float,
     edgeIsTarget: Boolean = false,
     edgeTargetKind: EdgeTargetKind = EdgeTargetKind.NONE,
-    /** 目标手势期间隐藏的普通背景后卡：只把整卡 alpha 置 0，不销毁节点。 */
-    hiddenUnderEdge: Boolean = false,
 ) {
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
@@ -1492,8 +1831,18 @@ private fun EgPopupCardItem(
                     isEdgeTarget -> with(density) {
                         EgEdgeDrawPose.targetX(p, depth, edgeHolder.direction).dp.toPx()
                     }
+                    // 多卡横滑（0.6.8）：更深层背景卡全程可见，不再整卡 alpha=0 隐藏。姿态 = 当前离散 depth 的
+                    // 连续动画值 + 随 p 衰减到 0 的轻量视差（backgroundParallaxX；HISTORY_RESTORE 恒 0）。
+                    // p=1（提交帧）处视差为 0，与提交后背景卡从当前动画值出发的新 depth 弹簧严格衔接；
+                    // 取消时视差随 p→0 连续退回 0，不会先「弹出旧 depth」再追新 depth。
                     else -> with(density) { poseOffsetX.toPx() } +
-                        EgEdgeDrawPose.backgroundOffsetX(topOffsetX, edgeHolder.hasTarget, edgeMaxOverscrollPx)
+                        EgEdgeDrawPose.backgroundParallaxX(
+                            topOffsetX = topOffsetX,
+                            hasTarget = edgeHolder.hasTarget,
+                            targetKind = edgeHolder.targetKind,
+                            maxOverscrollPx = edgeMaxOverscrollPx,
+                            progress = p,
+                        )
                 }
                 val edgeY = when {
                     isHistoryEdge -> 0f
@@ -1518,10 +1867,10 @@ private fun EgPopupCardItem(
                 rotationZ = edgeRotation
                 scaleX = edgeScale * enterScale
                 scaleY = edgeScale * enterScale
-                // 整卡 layer alpha 只服务于真正的退场动画；后台压暗走卡面颜色混合，不再让整卡透出背景。
-                // 目标手势期间普通后卡整卡隐藏（alpha=0），取消回弹到 p=0 时会被回位的顶卡完全遮住，不闪。
+                // 整卡 layer alpha 只服务于真正的退场 / 进场动画；后台压暗走卡面颜色混合，不再让整卡透出背景。
+                // 多卡横滑期间背景卡保持整卡可见（alpha 不变），姿态连续由 depth 弹簧 + 衰减视差保证。
                 val baseAlpha = if (direct) 1f else alpha
-                this.alpha = if (hiddenUnderEdge) 0f else baseAlpha * (1f - upFadeFraction * 0.7f)
+                this.alpha = baseAlpha * (1f - upFadeFraction * 0.7f)
             },
     )
 }
@@ -1922,6 +2271,25 @@ private fun EgPopupExpandLayer(
                     interactive = interactive,
                 )
             }
+        }
+
+        // 过渡期输入拦截（0.6.8）：拖起 / 松手回弹 / 收起动画期间展开层仍挂载盖在牌堆上但不可交互，
+        // 这里消费全部指针事件，避免点击穿透到下方牌堆顶卡的 Cancel / Confirm 按钮再次触发 dismiss。
+        if (!interactive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).consume()
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                event.changes.forEach { it.consume() }
+                                if (event.changes.none { it.pressed }) break
+                            }
+                        }
+                    },
+            )
         }
     }
 }

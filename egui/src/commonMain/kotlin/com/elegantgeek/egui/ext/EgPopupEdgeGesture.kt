@@ -251,10 +251,43 @@ object EgEdgeDrawPose {
         if (hasTarget) signedPx
         else EgEdgeGesture.overscrollPx(signedPx, maxOverscrollPx)
 
-    /** 后台其余卡的视差位移 px：轻量跟随顶卡；边界时同样按阻尼折算。 */
-    fun backgroundOffsetX(topOffsetX: Float, hasTarget: Boolean, maxOverscrollPx: Float): Float =
-        if (hasTarget) topOffsetX * ParallaxRatio
-        else EgEdgeGesture.overscrollPx(topOffsetX, maxOverscrollPx) * ParallaxRatio
+    /**
+     * 后台其余卡的视差位移 px：轻量跟随顶卡；边界时同样按阻尼折算。
+     *
+     * 0.6.8 起带提交进度衰减 `(1 - progress)`：提交瞬间手势会话被清空（`topOffsetX` 直接归 0），
+     * 若视差仍残留 `0.12 × 行程`（屏宽行程下可达 ~86px），后台整叠会在提交那一帧横向跳回，
+     * 肉眼看就是「整叠抖一下」。`progress = 1` 时视差精确为 0，与提交后各卡按离散深度姿态的
+     * 弹簧过渡无缝衔接；`progress = 0`（认领瞬间 / 取消回到原位）与旧值一致，取消路径由 settle 弹簧连续收敛。
+     *
+     * @param progress 横滑进度 `p`（0..1），默认 0 保持旧的无衰减语义（便于只关心静态端点的调用方与旧测试）。
+     */
+    fun backgroundOffsetX(
+        topOffsetX: Float,
+        hasTarget: Boolean,
+        maxOverscrollPx: Float,
+        progress: Float = 0f,
+    ): Float {
+        val decay = 1f - progress.coerceIn(0f, 1f)
+        val raw = if (hasTarget) topOffsetX else EgEdgeGesture.overscrollPx(topOffsetX, maxOverscrollPx)
+        return raw * ParallaxRatio * decay
+    }
+
+    /**
+     * 后台深度卡（非顶卡 / 非目标卡，且非预览层）的最终视差位移 px —— 宿主 draw lambda 的唯一入口：
+     * - `STACK_PREVIOUS` / 边界 overscroll：顶卡跟手横移，后台轻量视差并在 `p → 1` 收敛到 0（见 [backgroundOffsetX]）；
+     * - `HISTORY_RESTORE`（覆盖语义）：顶卡原地不动、恢复卡自屏外滑入，后台卡不参与任何视差，恒为 0
+     *   （否则后台会先逆着恢复卡方向轻晃一下再收回，多卡时很明显）。
+     */
+    fun backgroundParallaxX(
+        topOffsetX: Float,
+        hasTarget: Boolean,
+        targetKind: EdgeTargetKind,
+        maxOverscrollPx: Float,
+        progress: Float,
+    ): Float {
+        if (targetKind == EdgeTargetKind.HISTORY_RESTORE) return 0f
+        return backgroundOffsetX(topOffsetX, hasTarget, maxOverscrollPx, progress)
+    }
 
     /** 顶卡跟手缩放：行程占屏宽越大缩得越小，下限 1 - [TopScaleDrop]。 */
     fun topScale(p: Float): Float = 1f - TopScaleDrop * p.coerceIn(0f, 1f)

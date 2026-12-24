@@ -88,6 +88,26 @@ object EgPopupExpandScale {
         return (1f - ramp) * hostHeight.coerceAtLeast(1f) * 0.03f
     }
 
+    /**
+     * 收起阶段全屏页面内容的淡出起点进度：`progress >= CollapseRevealStart` 时页面内容仍按
+     * [collapseReveal] 从 1 开始随进度回落，`progress <= CollapseRevealStart` 已完全淡出。
+     * 与展开方向的 [ScaledFadeEnd]（0.42）留出间隔：中间区间只有空白圆角卡面在缩放，不出现两套内容重叠。
+     */
+    const val CollapseRevealStart: Float = 0.55f
+
+    /**
+     * 收起阶段全屏自适应页面内容的透明度（由展开进度 `progress` 反推，不再用独立 reveal 动画）。
+     *
+     * - `progress >= 1`：1，与展开态完全渐显（reveal = 1）对齐，收起第一帧不跳变；
+     * - `1 → CollapseRevealStart`：smoothstep 1 → 0，页面文字随卡片开始缩小而平滑淡出，不再瞬间消失一片空白；
+     * - `progress <= CollapseRevealStart`：0，随后缩放态旧卡内容按 [scaledContentAlpha] 在 0.42 → 0.04 淡回。
+     */
+    fun collapseReveal(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        val span = (1f - CollapseRevealStart).coerceAtLeast(1e-4f)
+        return smoothstep(((p - CollapseRevealStart) / span).coerceIn(0f, 1f))
+    }
+
     /** 页面内容淡入期间的轻微缩放：0.985 → 1。 */
     fun pageContentScale(reveal: Float): Float {
         val ramp = smoothstep(reveal.coerceIn(0f, 1f))
