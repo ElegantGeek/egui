@@ -456,6 +456,35 @@ fun AppContent(
                         state = egPopupDeck,
                         backdrop = popupBackdrop,
                     )
+                    // 牌堆与底部导航栏同层：牌堆覆盖页面时，紧凑布局的底部导航栏仍作为同级浮层显示在最上方，
+                    // 可正常点击切页，不会被牌堆遮罩 / 模糊盖住。仅牌堆显示期间渲染这层副本，
+                    // 平时仍由页面 Scaffold 的 bottomBar 承担，保持页面内容区原有底部留白不变。
+                    if (
+                        !isWideScreen &&
+                        backStack.lastOrNull() is Route.Main &&
+                        appState.showNavigationBar &&
+                        egPopupDeck.isShowing
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                // 整个导航栏条带（含悬浮胶囊两侧留白）都由同级导航层接管触摸，
+                                // 避免点在胶囊边缘漏给下方牌堆而被当成“点空白收起”。
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {},
+                                ),
+                        ) {
+                            // 传 null backdrop：这层位于牌堆遮罩之上，使用稳定的实色导航栏底，不依赖底层页面模糊采样。
+                            NavigationBar(
+                                navigationItems = navigationItems,
+                                mainPagerState = mainPagerState,
+                                backdrop = null,
+                            )
+                        }
+                    }
                     // 牌堆返回键：放在内容之后注册以优先消费。展开态先收起完整窗口；普通态只关闭最上卡片；无卡片时交还下层/系统返回。
                     val popupBackEnabled by remember { computedStateOf { egPopupDeck.canHandleBack } }
                     val popupBackEventState = rememberNavigationEventState(NavigationEventInfo.None)

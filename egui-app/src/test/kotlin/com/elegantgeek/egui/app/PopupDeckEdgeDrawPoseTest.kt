@@ -13,8 +13,8 @@ import kotlin.math.abs
  * 0.6.0 横滑连续深度抬升姿态纯函数测试。
  *
  * 覆盖：顶卡跟手姿态、栈内后卡原地抬升（STACK_PREVIOUS，p=0 与栈内深度姿态一致、
- * p=1 与顶卡姿态一致、全程不从屏外平推）、历史恢复卡出现过渡（HISTORY_RESTORE），
- * 以及关键进度 0 / 0.25 / 0.5 / 0.75 / 1 的单调性与端点精确性。
+ * p=1 与顶卡姿态一致、全程不从屏外平推）、历史恢复卡拉回（HISTORY_RESTORE，
+ * 与顶卡共用线性 p、全程不透明整卡滑入），以及关键进度 0 / 0.25 / 0.5 / 0.75 / 1 的端点精确性。
  */
 class PopupDeckEdgeDrawPoseTest {
 
@@ -167,17 +167,17 @@ class PopupDeckEdgeDrawPoseTest {
         assertTrue(EgEdgeDrawPose.targetDim(p, DEPTH) in EgEdgeDrawPose.depthDim(DEPTH)..1f)
     }
 
-    // ---- HISTORY_RESTORE：历史恢复卡出现过渡 ----
+    // ---- HISTORY_RESTORE：历史恢复卡 1:1 跟手拉回 ----
 
     @Test
-    fun historyTarget_atRest_appearsFromDepth() {
-        // p=0：略小、偏下、半透明、位于手势反方向屏外。
-        assertEquals(0.86f, EgEdgeDrawPose.historyScale(0f), 1e-4f)
+    fun historyTarget_atRest_sitsOffscreenAtFullSize() {
+        // p=0：整卡恰好停在手势反方向的屏外并隐藏（避免阴影从屏边渗出）；不做缩小、淡入、下沉或旋转。
+        assertEquals(1f, EgEdgeDrawPose.historyScale(0f), 1e-4f)
         assertEquals(0f, EgEdgeDrawPose.historyAlpha(0f), 1e-4f)
         assertEquals(-HOST_W, EgEdgeDrawPose.historyX(0f, 1, HOST_W), 1e-4f)
         assertEquals(HOST_W, EgEdgeDrawPose.historyX(0f, -1, HOST_W), 1e-4f)
-        assertEquals(HOST_H * 0.06f, EgEdgeDrawPose.historyY(0f, HOST_H), 1e-4f)
-        assertEquals(-2f, EgEdgeDrawPose.historyRotation(0f, 1), 1e-4f)
+        assertEquals(0f, EgEdgeDrawPose.historyY(0f, HOST_H), 1e-4f)
+        assertEquals(0f, EgEdgeDrawPose.historyRotation(0f, 1), 1e-4f)
     }
 
     @Test
@@ -185,20 +185,44 @@ class PopupDeckEdgeDrawPoseTest {
         assertEquals(1f, EgEdgeDrawPose.historyScale(1f), 1e-4f)
         assertEquals(1f, EgEdgeDrawPose.historyAlpha(1f), 1e-4f)
         assertEquals(0f, EgEdgeDrawPose.historyX(1f, 1, HOST_W), 1e-4f)
+        assertEquals(0f, EgEdgeDrawPose.historyX(1f, -1, HOST_W), 1e-4f)
         assertEquals(0f, EgEdgeDrawPose.historyY(1f, HOST_H), 1e-4f)
         assertEquals(0f, EgEdgeDrawPose.historyRotation(1f, 1), 1e-4f)
     }
 
     @Test
-    fun historyTarget_appearanceMonotonicAcrossProgress() {
-        val alphas = progresses.map { EgEdgeDrawPose.historyAlpha(it) }
-        val scales = progresses.map { EgEdgeDrawPose.historyScale(it) }
-        val xs = progresses.map { EgEdgeDrawPose.historyX(it, -1, HOST_W) }
-        for (i in 1 until progresses.size) {
-            assertTrue(alphas[i] > alphas[i - 1])
-            assertTrue(scales[i] > scales[i - 1])
-            assertTrue(xs[i] < xs[i - 1])
+    fun historyX_followsFingerLinearlyAtEveryProgress() {
+        // 与顶卡 1:1 线性位移同步：p=0.25 还剩 75% 屏宽、p=0.5 还剩 50%、p=0.75 还剩 25%。
+        // 回归保护：若改回 easeOut，p=0.25 会冲进来 57.8%，p=0.5 已到 87.5%，两张卡中央互盖。
+        val samples = listOf(0f to 1000f, 0.25f to 750f, 0.5f to 500f, 0.75f to 250f, 1f to 0f)
+        for ((p, expected) in samples) {
+            assertEquals(expected, EgEdgeDrawPose.historyX(p, -1, HOST_W), 1e-4f)
+            assertEquals(-expected, EgEdgeDrawPose.historyX(p, 1, HOST_W), 1e-4f)
         }
+    }
+
+    @Test
+    fun historyTarget_staysOpaqueAndFullSizeThroughoutPullBack() {
+        // 恢复卡是被手指拉回来的整页：全程不透明、不缩放、不下沉、不旋转，只做横向位移。
+        for (p in progresses) {
+            assertEquals(1f, EgEdgeDrawPose.historyScale(p), 1e-4f)
+            assertEquals(if (p <= 0f) 0f else 1f, EgEdgeDrawPose.historyAlpha(p), 1e-4f)
+            assertEquals(0f, EgEdgeDrawPose.historyY(p, HOST_H), 1e-4f)
+            assertEquals(0f, EgEdgeDrawPose.historyRotation(p, -1), 1e-4f)
+        }
+    }
+
+    // ---- 历史恢复预览层级：后卡之上、顶卡之下 ----
+
+    @Test
+    fun historyPreviewLayer_sitsAboveBackCardsAndBelowTopCard() {
+        // 左滑拉回时恢复卡必须在离场顶卡下方、普通后卡上方；
+        // 若层级反了（盖在顶卡上），拖动前半段就会变成“划走的卡突然从右侧盖出来”。
+        assertTrue(EgEdgeDrawPose.LayerEdgePreview < EgEdgeDrawPose.LayerTop)
+        for (depth in 1..4) {
+            assertTrue(EgEdgeDrawPose.LayerEdgePreview > EgEdgeDrawPose.layerDepth(depth))
+        }
+        assertTrue(EgEdgeDrawPose.LayerLeaving > EgEdgeDrawPose.LayerTop)
     }
 
     // ---- 深度基线与卡片层常量一致 ----

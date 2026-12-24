@@ -83,6 +83,14 @@ enum class EdgeTargetKind {
  * 所有值在宿主 `graphicsLayer {}` draw lambda 中读取，不参与 composition 计算。
  */
 object EgEdgeDrawPose {
+    /** 牌堆卡面 zIndex 层级：历史恢复预览位于普通后卡之上、当前顶卡之下。 */
+    const val LayerLeaving: Float = 120f
+    const val LayerTop: Float = 100f
+    const val LayerEdgePreview: Float = 99f
+
+    /** 第 [depth] 层普通后卡的 zIndex（depth=1 为 49，逐层递减，最低 1）。 */
+    fun layerDepth(depth: Int): Float = (50f - depth.coerceAtLeast(1)).coerceAtLeast(1f)
+
     /** 后台其余卡相对顶卡的视差系数：轻微跟随，不做假拉伸。 */
     const val ParallaxRatio: Float = 0.12f
 
@@ -218,23 +226,41 @@ object EgEdgeDrawPose {
 
     // ---- 历史恢复卡出现过渡（HISTORY_RESTORE）----
 
-    /** 恢复卡出现缩放：0.86 → 1。 */
-    fun historyScale(p: Float): Float = 0.86f + 0.14f * easeOut(p)
+    /** 恢复卡在把手行程中的横向进度：与离场顶卡共用同一个线性 p，保证 1:1 跟手。 */
+    private fun historyLinear(p: Float): Float = p.coerceIn(0f, 1f)
 
-    /** 恢复卡出现下移（px）：从屏高 6% 偏下回到 0。 */
-    fun historyY(p: Float, hostHeight: Float): Float =
-        (1f - easeOut(p)) * hostHeight.coerceAtLeast(1f) * 0.06f
+    /**
+     * 恢复卡出现缩放：始终保持顶卡同尺寸。
+     *
+     * 恢复卡是从屏幕另一侧被手指拉回来的「相邻整页」，不是从牌堆深处钻出来的后卡；
+     * 若在滑入途中做 0.86→1 缩放，前半段会明显小于顶卡并突然长大，叠在顶卡上抢位。
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun historyScale(p: Float): Float = 1f
 
-    /** 恢复卡出现透明度：0 → 1。 */
-    fun historyAlpha(p: Float): Float = easeOut(p)
+    /** 恢复卡垂直偏移：始终为 0，只做纯横向 1:1 拉回，避免从右下方斜着蹿入中心。 */
+    @Suppress("UNUSED_PARAMETER")
+    fun historyY(p: Float, hostHeight: Float): Float = 0f
 
-    /** 恢复卡出现侧移（px）：从与顶卡退场相反的屏外一侧滑入到 0。 */
+    /**
+     * 恢复卡透明度：p=0 完全隐藏（整卡停在屏外时连阴影也不从屏幕边缘渗出），
+     * 一旦开始拉回就整卡不透明，不在滑入过程中做淡入。
+     */
+    fun historyAlpha(p: Float): Float = if (p <= 0f) 0f else 1f
+
+    /**
+     * 恢复卡侧移（px）：从与顶卡退场相反的屏外一侧线性滑回 0。
+     *
+     * 顶卡位移是 signedPx 的 1:1 线性跟手，恢复卡必须用同一个 p 线性移动：
+     * 不能用 easeOut，否则拖动 10% 时恢复卡已冲进来 27%、50% 时已到 87.5%，
+     * 两张卡在屏幕中央大面积重叠，观感就是“划走的卡突然从右侧盖出来”。
+     */
     fun historyX(p: Float, dir: Int, hostWidth: Float): Float =
-        -dir * hostWidth.coerceAtLeast(1f) * (1f - easeOut(p))
+        -dir * hostWidth.coerceAtLeast(1f) * (1f - historyLinear(p))
 
-    /** 恢复卡出现旋转（度）：随手势轻微旋转回正。 */
-    fun historyRotation(p: Float, dir: Int): Float =
-        -dir * 2f * (1f - easeOut(p))
+    /** 恢复卡旋转：始终回正，与顶卡自然离场错开，不做额外摆动。 */
+    @Suppress("UNUSED_PARAMETER")
+    fun historyRotation(p: Float, dir: Int): Float = 0f
 
     /** 提交切卡时顶卡滑出屏外的目标行程：完整屏宽。 */
     fun commitTravel(hostWidth: Float): Float = hostWidth.coerceAtLeast(1f)

@@ -1140,41 +1140,41 @@ fun EgPopupDeckHost(
                                 )
                             }
                         }
-                    }
 
-                    // 历史恢复目标卡预览（zIndex 90，低于工具条 110）：栈内后卡已在栈层原地抬升，不在此重复绘制。
-                    // 子树只在会话认领 / 动画结束两个翻牌点组合；每帧缩放 / 透明 / 侧移由下方 layer lambda 驱动。
-                    if (edgeHasTarget && edgeHolder.targetKind == EdgeTargetKind.HISTORY_RESTORE) {
-                        val preview = if (edgeHolder.direction < 0) state.nextPreviewCard else state.previousPreviewCard
-                        // 仍在退场旁路的卡已在栈层绘制，预览层跳过，避免同卡双绘叠影。
-                        if (preview != null && !state.isLeaving(preview.id)) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .zIndex(90f)
-                                    .graphicsLayer {
-                                        val p = edgeHolder.progress(hostWidthPx)
-                                        translationX = EgEdgeDrawPose.historyX(p, edgeHolder.direction, hostWidthPx)
-                                        translationY = EgEdgeDrawPose.historyY(p, hostHeightPx)
-                                        alpha = EgEdgeDrawPose.historyAlpha(p)
-                                        val s = EgEdgeDrawPose.historyScale(p)
-                                        scaleX = s
-                                        scaleY = s
-                                        rotationZ = EgEdgeDrawPose.historyRotation(p, edgeHolder.direction)
-                                    }
-                                    .padding(start = 14.dp, end = 14.dp, top = 112.dp, bottom = 72.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                EgPopupCardSurface(
-                                    card = preview,
-                                    interactive = false,
-                                    onCancel = {},
-                                    onConfirm = {},
-                                )
+                        // 历史恢复目标卡预览：放回牌堆内层并按 zIndex 排序，
+                        // 位于普通后卡（≤50）之上、当前顶卡（100）之下；1:1 跟手拉回时
+                        // 随离场顶卡自然露出，不会盖在离手顶卡上方抢位。
+                        // 内层 Box 已应用牌堆统一 padding，这里不再重复 padding。
+                        if (edgeHasTarget && edgeHolder.targetKind == EdgeTargetKind.HISTORY_RESTORE) {
+                            val previewInner = edgePreview
+                            // 仍在退场旁路的卡已在栈层绘制，预览层跳过，避免同卡双绘叠影。
+                            if (previewInner != null && !state.isLeaving(previewInner.id)) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .zIndex(EgEdgeDrawPose.LayerEdgePreview)
+                                        .graphicsLayer {
+                                            val p = edgeHolder.progress(hostWidthPx)
+                                            translationX = EgEdgeDrawPose.historyX(p, edgeHolder.direction, hostWidthPx)
+                                            translationY = EgEdgeDrawPose.historyY(p, hostHeightPx)
+                                            alpha = EgEdgeDrawPose.historyAlpha(p)
+                                            val s = EgEdgeDrawPose.historyScale(p)
+                                            scaleX = s
+                                            scaleY = s
+                                            rotationZ = EgEdgeDrawPose.historyRotation(p, edgeHolder.direction)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    EgPopupCardSurface(
+                                        card = previewInner,
+                                        interactive = false,
+                                        onCancel = {},
+                                        onConfirm = {},
+                                    )
+                                }
                             }
                         }
                     }
-
                 }
 
             // 放大层：同一张卡片连续等比放大到铺满宿主平面；展开后可滚动正文，返回键收起回牌堆。
@@ -1382,9 +1382,9 @@ private fun EgPopupCardItem(
             }
             .zIndex(
                 when {
-                    isLeaving -> 120f
-                    isTop -> 100f
-                    else -> (50f - depth).coerceAtLeast(1f)
+                    isLeaving -> EgEdgeDrawPose.LayerLeaving
+                    isTop -> EgEdgeDrawPose.LayerTop
+                    else -> EgEdgeDrawPose.layerDepth(depth)
                 },
             )
             .graphicsLayer {
