@@ -3,23 +3,23 @@
 > Miuix 的固定上游硬分叉分支：在 Miuix 基线上只增加两处 EGUI 自有能力——`EgPopupDeck` 牌堆与固定主题色（默认绿 `#36D167`，无默认系统壁纸取色）。
 
 EGUI 是 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）的 fork 分支，上游始终固定为 Miuix；Miuix 源码保留原包名与许可声明。在此基础上 EGUI 目前只增加两处自有能力：
-- **PopupDeck 牌堆**：唯一 Maven artifact `com.elegantgeek.egui:egui:0.6.5`，以 `Eg*` 公共 API 提供牌堆与手势原语；
+- **PopupDeck 牌堆**：唯一 Maven artifact `com.elegantgeek.egui:egui:0.6.6`，以 `Eg*` 公共 API 提供牌堆与手势原语；
 - **固定主题色**：默认绿色 `#36D167`，可在绿 / 蓝 / 紫 / 黄 / 橙 / 粉 / 青 7 套预设色间切换，默认/系统壁纸动态取色已移除；亮 / 暗 / 跟随系统仍走 MiuixTheme。
 
 本仓库同时保留 Miuix 源码以及一个只通过 SDK 公共 API 组装的 Demo / Showcase 验证壳。
 
 ## 功能
 
-- **单模块 EGUI SDK**：模块 `:egui`，artifact `com.elegantgeek.egui:egui:0.6.5`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`；组件按需 import，不拆分 egui-core / egui-popupdeck 等多模块。
+- **单模块 EGUI SDK**：模块 `:egui`，artifact `com.elegantgeek.egui:egui:0.6.6`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`；组件按需 import，不拆分 egui-core / egui-popupdeck 等多模块。
 - **固定主题色**：默认绿 `#36D167`，7 套预设色（绿 / 蓝 / 紫 / 黄 / 橙 / 粉 / 青），无 Default / 系统壁纸动态取色；亮 / 暗 / 跟随系统用 `ThemeController` + `MiuixTheme` 派生。
 - **弹出式卡片牌堆（`EgPopupDeck`）**：多张叠放、卡片弹入/沉底/浮回、顶部横条上拉展开为完整全屏页（无横条、无收起按钮，返回键退出放大）、点空白直接收起回宿主正常页、再次「新加」重新展开、关闭手势。 牌堆显示期间与底部导航栏同层：紧凑布局的普通 / 悬浮 / 玻璃底部导航栏仍显示在牌堆遮罩之上并可点击切页。
-- **牌堆横滑切卡（0.6.2 打磨 + 0.6.3 复审修复 + 0.6.4 左滑拉回）**：previous-from-stack 后卡从深度姿态连续抬升回顶卡（smoothstep 先稳后升、目标卡终点精确归中、整卡压暗连续变化）；顶卡跟手横移避让，后台视差只作用于非目标卡；forward / closed-restore 连续进入；`VelocityTracker` 读取速度并投影到切卡方向后喂给速度感知 spring 提交/回弹；松手首帧保持行程不闪回；同一手势反向越过起点会切换方向并重新认领目标。0.6.3 修复：横条横向滑动先触发展开回弹再转横滑时取消展开动画防两层并发、恢复 / 扶正顶卡改 0ms 吸附并保留深度动画状态避免沉底跳变与半透明淡回、边缘提交后 `snapTo(0)` 仅在代次未变时执行。 0.6.4 修复：左滑 forward 恢复卡改为与离场顶卡共用同一线性进度 p 的 1:1 纯横向拉回（去掉 easeOut 抢跑、0.86→1 缩放、淡入、下沉 6% 与旋转），恢复预览移入牌堆内层 zIndex 99（高于普通后卡、低于当前顶卡）；牌堆显示期间底部导航栏与牌堆同层显示并可点击。 0.6.5 修复：左滑 / 右滑恢复（HISTORY_RESTORE）改为「节距 = 实际卡宽」的无缝整页滑动——顶卡与恢复卡共用同一线性进度 p 与同一实测卡宽 C，`historyTopX = dir · (W − m) · p`、`historyX(p, dir, W, C)` 前 6% 收口后两卡边缘严格贴合（0 空隙），`p ≥ C / exitDist` 恢复卡居中、顶卡独自滑出；顶卡在此期间纯平移（不缩放 / 不旋转 / 不下沉），目标手势期间普通后卡整卡 `alpha = 0`（不销毁节点），提交时先原子清零手势字段再无挂起点切换状态，消除夹缝露后卡 / 提交期露边条带 / 提交后残留视差帧。
+- **牌堆横滑切卡（0.6.2 打磨 + 0.6.3 复审修复 + 0.6.4 左滑拉回）**：previous-from-stack 后卡从深度姿态连续抬升回顶卡（smoothstep 先稳后升、目标卡终点精确归中、整卡压暗连续变化）；顶卡跟手横移避让，后台视差只作用于非目标卡；forward / closed-restore 连续进入；`VelocityTracker` 读取速度并投影到切卡方向后喂给速度感知 spring 提交/回弹；松手首帧保持行程不闪回；同一手势反向越过起点会切换方向并重新认领目标。0.6.3 修复：横条横向滑动先触发展开回弹再转横滑时取消展开动画防两层并发、恢复 / 扶正顶卡改 0ms 吸附并保留深度动画状态避免沉底跳变与半透明淡回、边缘提交后 `snapTo(0)` 仅在代次未变时执行。 0.6.4 修复：左滑 forward 恢复卡改为与离场顶卡共用同一线性进度 p 的 1:1 纯横向拉回（去掉 easeOut 抢跑、0.86→1 缩放、淡入、下沉 6% 与旋转），恢复预览移入牌堆内层 zIndex 99（高于普通后卡、低于当前顶卡）；牌堆显示期间底部导航栏与牌堆同层显示并可点击。 0.6.5 修复：左滑 / 右滑恢复（HISTORY_RESTORE）改为「节距 = 实际卡宽」的无缝整页滑动——顶卡与恢复卡共用同一线性进度 p 与同一实测卡宽 C，`historyTopX = dir · (W − m) · p`、`historyX(p, dir, W, C)` 前 6% 收口后两卡边缘严格贴合（0 空隙），`p ≥ C / exitDist` 恢复卡居中、顶卡独自滑出；顶卡在此期间纯平移（不缩放 / 不旋转 / 不下沉），目标手势期间普通后卡整卡 `alpha = 0`（不销毁节点），提交时先原子清零手势字段再无挂起点切换状态，消除夹缝露后卡 / 提交期露边条带 / 提交后残留视差帧。 0.6.6 修复：历史恢复（HISTORY_RESTORE）改为覆盖语义——当前顶卡 B 全程原地不动（`edgeX/Y=0`、`scale=1`、`rotation=0`），恢复卡（如前卡之后的 C）按 `historyX(p, dir, W, C) = −dir · exitDist · (1 − p)` 从手势反方向屏外 1:1 线性滑入并叠在顶卡之上（预览层 `LayerEdgePreview=140` > `LayerTop=100`），`p=1` 精确居中与顶卡重合、提交后无缝接管，取消时滑回屏外；`STACK_PREVIOUS` 右滑抬升保持一行不改。同一版本 `EgPopupDeckState` 新增可观察 `isExpansionActive`（拖动展开 / 松手展开 / 展开态保持 / 收起回牌堆全程 true），Demo 同层导航栏条件加 `!egPopupDeck.isExpansionActive`，展开成完整窗口后不再压住卡片按钮。
 - **Demo 全组件 Showcase**：`egui-app` 只通过 `:egui` 公共 API 组装所有组件与交互，兼作验收台；Demo 宿主另带 EGLC 应用内日志与内置 MCP 服务（不进入 SDK）。
 
 ## SDK 与 Demo 的关系
 
-- **SDK**：`egui` 模块（`com.elegantgeek.egui:egui:0.6.5`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`）——唯一交付物，组件按需 import。
-- **Demo**：`egui-app` + `egui-app:shared`（版本同为 0.6.5 / versionCode 22，`applicationId = com.elegantgeek.egui.app`）。它是 **EGUI 全部组件的组装示例 / 验收台**：只通过 `:egui` 的公共 API 把 PopupDeck 全套交互（新加卡片、点空白直接收起、再次新加唤出、横滑切卡、展开 / 收起等）拼在一起，用来证明把所有 SDK 组件组装起来就是 EGUI 的完整样子；日志页 / 内置 MCP / 生命周期等属于 Demo 宿主自身能力，不进入 SDK。Demo 不是第二套产品线或另一套牌堆代码，后续 SDK 新增组件时继续在 Demo 中拼入展示。
+- **SDK**：`egui` 模块（`com.elegantgeek.egui:egui:0.6.6`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`）——唯一交付物，组件按需 import。
+- **Demo**：`egui-app` + `egui-app:shared`（版本同为 0.6.6 / versionCode 23，`applicationId = com.elegantgeek.egui.app`）。它是 **EGUI 全部组件的组装示例 / 验收台**：只通过 `:egui` 的公共 API 把 PopupDeck 全套交互（新加卡片、点空白直接收起、再次新加唤出、横滑切卡、展开 / 收起等）拼在一起，用来证明把所有 SDK 组件组装起来就是 EGUI 的完整样子；日志页 / 内置 MCP / 生命周期等属于 Demo 宿主自身能力，不进入 SDK。Demo 不是第二套产品线或另一套牌堆代码，后续 SDK 新增组件时继续在 Demo 中拼入展示。
 - **SDK 边界**：`egui` 模块只依赖 `miuix-ui`（`api`）、`miuix-blur`（`implementation`）与 Compose foundation，**不包含也不依赖** App 外壳、EGLC、`egui-log-jni`、MCP、`LogPage`、`EgDebugTrace` 或任何 JNI。
 
 ## 技术栈 / 目录
@@ -29,7 +29,7 @@ EGUI 是 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）的 f
 | 模块 | 说明 |
 | --- | --- |
 | `egui` | **唯一 EGUI SDK**（KMP library，Android 目标；`group = com.elegantgeek.egui`，artifact `egui`，版本 0.6.4；包名 / namespace `com.elegantgeek.egui.ext`）。包含 `EgPopupDeckHost` / `EgPopupDeckState` / `EgPopupCard` / `EgCardRow` / `LocalEgPopupDeck` / `rememberEgPopupDeckState`，以及 `EgPopupEdgeGesture`（`EgEdgeGesture` / `EgEdgeDrawPose` / `EdgeTargetKind`）、`EgDeckTouchRouter`（纯手势路由 + 默认静默的 `EgPopupDeckDebug`）、`EgExpandGesture`、`EgPopupExpandScale`、`EgTokens` |
-| `egui-app` | 内部验证 Demo / 全组件组装 Showcase（源 Miuix example:android），版本 0.6.5 (22)；底部 6 个分页 Home / Icon / Color / TextStyle / EGUI / Settings，全界面支持简体中文 / English 双语切换；依赖 `projects.egui` 并仅通过 SDK 公共 API 组装牌堆 |
+| `egui-app` | 内部验证 Demo / 全组件组装 Showcase（源 Miuix example:android），版本 0.6.6 (23)；底部 6 个分页 Home / Icon / Color / TextStyle / EGUI / Settings，全界面支持简体中文 / English 双语切换；依赖 `projects.egui` 并仅通过 SDK 公共 API 组装牌堆 |
 | `egui-app:shared` | Demo 的共享 UI 源码（源 example:shared，仅保留 Android 目标，依赖 `projects.egui`） |
 | `egui-native` | Elegant Geek UI 原生 View 框架（`com.elegantgeek.egui`，类前缀 `Eg*`，纯 Kotlin + 原生 View），保留源码、单元测试、docs 与 NOTICE；不属于 Compose SDK，也不参与 App 打包 |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | Miuix 源码（硬分叉基线，基本保持原样；SDK 实际只引用 `miuix-ui` 与 `miuix-blur`） |
@@ -44,25 +44,25 @@ EGUI 是 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）的 f
 
 ### Agent Skill（接入开发文档）
 
-- [EGUI Skill 开发文档](docs/EGUI-SKILL.md)：面向接入方 AI 的 EGUI SDK 0.6.5 使用手册（Gradle 依赖、MiuixTheme 前置、Demo/宿主接线、`EgPopupDeck` 公共 API、手势参数、常见坑与验收）；可直接作为 Agent Skill `egui` 使用。
+- [EGUI Skill 开发文档](docs/EGUI-SKILL.md)：面向接入方 AI 的 EGUI SDK 0.6.6 使用手册（Gradle 依赖、MiuixTheme 前置、Demo/宿主接线、`EgPopupDeck` 公共 API、手势参数、常见坑与验收）；可直接作为 Agent Skill `egui` 使用。
 
 ### 坐标与依赖
 
 ```kotlin
 // settings.gradle.kts 或根 build.gradle.kts 中（本地仓库 zip 解压后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.6.5-maven") }
+    maven { url = uri("/path/to/EGUI-0.6.6-maven") }
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.6.5")
+    implementation("com.elegantgeek.egui:egui:0.6.6")
 }
 ```
 
-- **单 artifact 坐标**：`com.elegantgeek.egui:egui:0.6.5`（KMP 根模块 `pom`/`module` + Android 目标模块 `com.elegantgeek.egui:egui-android:0.6.5`，含 `-sources.jar`；Gradle 通过 root `.module` 的 `available-at` 自动解析到 Android 变体，消费者只需声明根坐标）。
+- **单 artifact 坐标**：`com.elegantgeek.egui:egui:0.6.6`（KMP 根模块 `pom`/`module` + Android 目标模块 `com.elegantgeek.egui:egui-android:0.6.6`，含 `-sources.jar`；Gradle 通过 root `.module` 的 `available-at` 自动解析到 Android 变体，消费者只需声明根坐标）。
 - **包名与 API**：`com.elegantgeek.egui.ext`，公共名保持 `Eg*`（如 `EgPopupDeckHost`、`EgPopupDeckState`、`EgPopupCard`、`EgCardRow`、`LocalEgPopupDeck`、`rememberEgPopupDeckState`、`EgPopupDeckDebug` 等），按需 import。
-- **Miuix 传递依赖**：SDK 的 POM / `.module` 声明 `top.yukonga.miuix.kmp:miuix-ui:0.9.5`（compile / api）与 `top.yukonga.miuix.kmp:miuix-blur:0.9.5`（runtime，经 `miuix-ui` 传递出 `miuix-core` / `miuix-squircle` / `miuix-material` / `miuix-icons-symbol` 等），以及 `org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`。**Miuix 0.9.5 是本仓库 vendored 版本，Maven Central 只有 `0.9.5-rc06`，不能只靠 Maven Central 解析**；本仓库 `EGUI-0.6.5-maven.zip` 只含 `com/elegantgeek/egui/**`，不打包 Miuix。消费者需先在本仓库执行 `./gradlew -Prelease :miuix-core:publishToMavenLocal :miuix-squircle:publishToMavenLocal :miuix-material:publishToMavenLocal :miuix-icons-symbol:publishToMavenLocal :miuix-ui:publishToMavenLocal :miuix-blur:publishToMavenLocal --no-daemon --console=plain`，并在宿主 `repositories` 加 `mavenLocal()`（或把六个模块各自的 `build/repository/local/` 合并进 EGUI 本地仓库目录，只配该本地仓）；宿主 `dependencies` **只声明** `com.elegantgeek.egui:egui:0.6.5`，不要单独引入 Miuix——它只是传递依赖解析来源。
-- **本地 Maven 包**：`EGUI-0.6.5-maven.zip` 只包含 EGUI SDK 自身（`com/elegantgeek/egui/**`，即 `egui` 根模块与 `egui-android` 目标：pom/module/aar/sources.jar/checksum），不混入 Miuix 发布物；Demo/宿主日志与 MCP 均不在包内。
+- **Miuix 传递依赖**：SDK 的 POM / `.module` 声明 `top.yukonga.miuix.kmp:miuix-ui:0.9.5`（compile / api）与 `top.yukonga.miuix.kmp:miuix-blur:0.9.5`（runtime，经 `miuix-ui` 传递出 `miuix-core` / `miuix-squircle` / `miuix-material` / `miuix-icons-symbol` 等），以及 `org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`。**Miuix 0.9.5 是本仓库 vendored 版本，Maven Central 只有 `0.9.5-rc06`，不能只靠 Maven Central 解析**；本仓库 `EGUI-0.6.6-maven.zip` 只含 `com/elegantgeek/egui/**`，不打包 Miuix。消费者需先在本仓库执行 `./gradlew -Prelease :miuix-core:publishToMavenLocal :miuix-squircle:publishToMavenLocal :miuix-material:publishToMavenLocal :miuix-icons-symbol:publishToMavenLocal :miuix-ui:publishToMavenLocal :miuix-blur:publishToMavenLocal --no-daemon --console=plain`，并在宿主 `repositories` 加 `mavenLocal()`（或把六个模块各自的 `build/repository/local/` 合并进 EGUI 本地仓库目录，只配该本地仓）；宿主 `dependencies` **只声明** `com.elegantgeek.egui:egui:0.6.6`，不要单独引入 Miuix——它只是传递依赖解析来源。
+- **本地 Maven 包**：`EGUI-0.6.6-maven.zip` 只包含 EGUI SDK 自身（`com/elegantgeek/egui/**`，即 `egui` 根模块与 `egui-android` 目标：pom/module/aar/sources.jar/checksum），不混入 Miuix 发布物；Demo/宿主日志与 MCP 均不在包内。
 
 ### 发布 / 本地仓库
 
@@ -85,12 +85,12 @@ Demo 独立成页：底部导航第 5 页（EGUI）承载 `EgPopupDeck` 演示�
   - **顶卡横滑切卡（0.6.0 深度抬升 + 0.6.2 打磨）**：
     - 两种目标分别用 `EgEdgeDrawPose` 连续姿态函数计算（纯函数，只在 `graphicsLayer{}` / draw lambda 读取进度，pointer move 不触发宿主 / 卡片列表 / 预览 / 工具条 / 遮罩重组）：
       - **previous-from-stack（右滑把栈内后面的卡 1 拉回，重点修复）**：后卡不从屏外平推，而是留在栈层按拖动进度从深度姿态（`scale 0.935 → 1`、下移 `24dp → 0`、旋转 `+1.7° → 0`、压暗系数 `0.88 → 1`、阴影 `21dp → 26dp`、交错位移收回）连续抬升到顶卡姿态；压暗用整卡绘制后的 draw-phase 黑色叠层 `targetTintAlpha = (1 − targetDim)·0.8` 连续提亮（同时压暗背景、文字与按钮），阴影用 `graphicsLayer.shadowElevation` 连续变化；抬升用 smoothstep（前半段保持深度、后半段扶正），目标卡水平终点精确为 0、不再额外侧偏 4dp，后台视差只叠在非目标卡上；顶卡 1:1 跟手横移并带轻微缩放（1→0.97）、旋转（反向 2.5°）、下沉避让 10dp。`p=0` 与栈内 depth=1 姿态一致、`p=1` 与顶卡颜色/阴影/姿态完全一致，提交同帧无跳变。
-      - **forward / closed-restore（左滑下一张或从 forward / closed 历史恢复，0.6.5 节距贴合）**：恢复卡是与离场顶卡相邻的整页。顶卡与恢复卡共用同一个线性进度 p 与同一个实测卡宽 C（Host `topCardWidthPx`，未测量时按卡片约束兜底）：令 m=(W−C)/2、exitDist=(W+C)/2、pb=C/exitDist，`historyTopX(p, dir, W, C) = dir · exitDist · p`、`historyX(p, dir, W, C)` = 前 6%（`HistoryCatchFraction`）把恢复卡从屏外收口到贴边，之后 `−dir · (C − exitDist · p)` 与顶卡严格贴合（顶卡后退边缘 == 恢复卡领先边缘，0 空隙），p ≥ pb 恢复卡停在居中位（返回 0）、顶卡尾段独自滑出屏边（p=1 恰好离场 exitDist）。顶卡在 HISTORY_RESTORE 期间只做纯平移（`scale = 1`、旋转 0、下沉 0、垂直偏移 0），恢复卡全程 `scale = 1`、整卡不透明（p=0 屏外隐藏防阴影渗出）；恢复预览在牌堆内层 `zIndex = 99`（普通后卡 ≤ 50 之上、当前顶卡 100 之下）。目标手势期间普通后卡整卡 `alpha = 0`（不销毁节点），消除任何视差露边与夹心。
+      - **forward / closed-restore（左滑下一张或从 forward / closed 历史恢复，0.6.6 覆盖语义）**：把划走的恢复卡重新拉回并盖在当前顶卡之上——当前顶卡（B）全程原地不动（`edgeX/Y = 0`、`scale = 1`、`rotation = 0`，不下沉不旋转不跟手）；恢复卡与顶卡共用同一实测卡宽 C（Host `topCardWidthPx`，未测量时按卡片约束兜底），令 m=(W−C)/2、exitDist=(W+C)/2，`historyX(p, dir, W, C) = −dir · exitDist · (1 − p)`：dir=−1（左滑拉 forward）p=0 位移 +exitDist、左缘 = W 整卡在右侧屏外；dir=+1（右滑拉 closed 历史）p=0 左缘 = −C、右缘 = 0 整卡在左侧屏外；p=1 位移精确 0 居中并与顶卡完全重合。恢复卡全程 `scale = 1`、整卡不透明（p=0 屏外隐藏防阴影渗出）、垂直偏移 0、旋转 0，只做横向平移。恢复预览在牌堆内层 `zIndex = 140`（高于当前顶卡 100 与离场卡 120），拖入过程盖在顶卡上，提交后作为新顶卡同帧无缝接管；取消时滑回屏外，顶卡原样不动。目标手势期间普通后卡整卡 `alpha = 0`（不销毁节点）。
     - **动量与弹簧（0.6.2 修正）**：宿主 `VelocityTracker` 同时读取 x / y 速度，x 速度经 `EgEdgeRelease.velocityXPx` 透传并以 `projectedVelocity(vx, dir)` 投影到「沿语义方向的非负行程」坐标系后喂给释放弹簧（`initialVelocity`），修复左滑提交先反向缩回再前进的顿挫；提交用 `spring(dampingRatio = 0.88, stiffness = 460)` 平滑滑到完整屏宽，取消用 `spring(0.6 / 280)`（无目标边界 0.38 / 280）弹性回位；方向一致且 `|vx| ≥ 900 px/s` 的快速甩动即使行程未达阈值也提交，反向或低速仍回弹，`canNavigate=false` 的边界任何速度都不提交。松手后动画协程同步 `settle` 前继续读 `dragPx`，消除松手首帧闪回 0；同一手势反向越过 touchSlop 会重新认领方向与目标，不再卡在 0 行程。
     - 保留 0.5.5：共享 `EgPopupCardSurface`（Miuix Card、圆角、阴影、0.94f/420dp 约束、横条 + 内容排版）、无叠影 / 目标卡不重复绘制、提交后同帧衔接无跳变（旧顶卡 `parkedOffscreen` 不重播侧滑，新顶卡/恢复卡 `settledDirect` 直接就位且 `restored` 直接不透明，不再从 alpha 0 淡入造成闪回/双曝）、边界 34dp 阻尼 overscroll + 弹性回弹、card / closed / forward 单一归属历史、`leaving` 旁路单调代次 token、`edgeGeneration` + 旧 job cancel 防快速连续滑动重复提交；横滑 / 展开全程保持同一层 `textureBlur` 遮罩；预览/展开过渡态只锁定交互、按钮保持正常启用态配色不发灰；`PlainHolder` 避免组合期写 snapshot state，渲染集合按 id 去重防重复 key。
     - 手势仲裁：与卡身上滑关闭在同一宿主级单调度器里按主轴仲裁；down 不消费（卡内按钮可点），越过 touchSlop 后 `|dx| >= |dy|` 横向优先认领切卡，纵向向上走卡身上滑关闭；顶部横条默认纵向向上展开，首次明显位移为横向则复位横条转横滑。
     - `EgPopupDeckDebug` 默认完全静默（保留 listener 与 `eventCount` / `lastEvent` 观测机制；仅显式 `enabled = true` 且未设置 listener 时才输出 `egui-popup-deck` logcat 日志），不产生默认 println 噪音。
-  - **底部导航栏与牌堆同层（0.6.4）**：紧凑布局中牌堆显示（`egPopupDeck.isShowing`）且当前为 Main 路由时，在 `EgPopupDeckHost` 之后、返回键之前渲染一层同级底部导航栏（普通 / 悬浮 / 玻璃样式复用页面现有 `NavigationBar`，传 `backdrop = null` 用稳定实色底），整条导航栏接管触摸，可点击切页且不会漏给牌堆被当点空白收起；无牌堆时仍由页面 Scaffold `bottomBar` 承担，不改页面内容区留白。
+  - **底部导航栏与牌堆同层（0.6.4）**：紧凑布局中牌堆显示（`egPopupDeck.isShowing`）且当前为 Main 路由时，在 `EgPopupDeckHost` 之后、返回键之前渲染一层同级底部导航栏（普通 / 悬浮 / 玻璃样式复用页面现有 `NavigationBar`，传 `backdrop = null` 用稳定实色底），整条导航栏接管触摸，可点击切页且不会漏给牌堆被当点空白收起；无牌堆时仍由页面 Scaffold `bottomBar` 承担，不改页面内容区留白。 0.6.6 起该同层导航栏只在「悬浮牌堆 / 未铺满」态出现：条件追加 `!egPopupDeck.isExpansionActive`（`EgPopupDeckState` 新增的可观察状态，覆盖拖动展开、松手展开动画、展开态保持与收起回牌堆的完整过渡期），卡片上拉展开成完整窗口期间导航栏隐藏，回到牌堆后恢复，展开页底部不再压住卡片按钮（不在展开页内部补 padding）。
   - 关闭手势：展开态返回键先收起回牌堆；折叠态返回键只关闭最上层一张（`dismissTop`），无卡片时交还系统；在卡片除顶部横条外的区域上滑关闭当前卡（位移 + 淡出 + 下一张浮回）；Cancel / Confirm 保持关闭顶卡语义。
   - 点空白：调 `hide()` 直接收起整副堆叠回宿主正常界面（不销毁数据，`isShowing=false`，隐藏态不消费返回键；再次「新加」push 才重新展开）；不渲染独立隐藏提示界面或顶部控制按钮。
 - **0.5.1 稳定性修复（保留）**：`EgPopupDeckHost` 不在 State 中持有 `LayoutCoordinates`（宿主回收后旧坐标 detach，读取 `positionInRoot()` 会抛异常），改为只保留 `Offset` 原点快照；所有 `onGloballyPositioned` 回调读取坐标前检查 `isAttached`。`LayerBackdropNode.draw()` 增加活跃录制检测与嵌套兜底，并保留 `EGUI_BLUR_NESTED` 诊断日志。
@@ -107,7 +107,7 @@ Demo 独立成页：底部导航第 5 页（EGUI）承载 `EgPopupDeck` 演示�
 - **主题**：EGUI 固定主题色默认绿（`#36D167`），设置页可在绿 / 蓝 / 紫 / 黄 / 橙 / 粉 / 青之间切换；亮 / 暗 / 跟随系统模式均走 Miuix 主题系统，无 Default / 系统壁纸动态取色。
 - **EGUI 独立页**：牌堆演示（点「新加」新增并唤出排队窗口；点空白直接收起回本页；再点「新加」重新唤出）与交互说明，以及原主页 Other 区的 EGUI 导航/滚动测试页入口。
 - **中英双语**：`i18n/I18n.kt` 内置 `tr(en, zh)` 与完整中英词典/模板规则；`App(...)` 组合最前通过 `applyAppLanguage(appState.language)` 写入 `EgLocale.isChinese`，设置页提供「跟随系统 / 简体中文 / English」切换，立即生效并持久化（SharedPreferences）。
-- **自动化校验（0.6.5）**：`python3 tools/check_i18n.py` 审计全部 `tr(...)` 词典覆盖（849 调用 / 574 词条 + 23 模板规则；0 缺失 / 0 空 zh / 0 残留硬编码中文 / 0 裸英文 UI 字面量）；`egui-app` JVM 单测 **132 测**（`I18nTest` 7、`PopupDeckTest` 9、`PopupExpandGestureTest` 8、`PopupEdgeGestureTest` 10、`PopupDeckTouchRouterTest` 12、`PopupDeckEdgeRouterTest` 20、`PopupDeckStressTest` 9、`PopupExpandScaleTest` 7、`PopupDeckEdgeDrawPoseTest` 26、`PopupDeckHistoryConsistencyTest` 9、`PopupExpandAdaptiveTest` 10、`PopupDeckEdgeCommitTest` 5）；`egui-native` 保留 **55 测**；`egui-log-jni` 含 12 个 Rust 单测 + 1 个真实 HTTP 集成冒烟（MCP 127.0.0.1）。
+- **自动化校验（0.6.6）**：`python3 tools/check_i18n.py` 审计全部 `tr(...)` 词典覆盖（849 调用 / 574 词条 + 23 模板规则；0 缺失 / 0 空 zh / 0 残留硬编码中文 / 0 裸英文 UI 字面量）；`egui-app` JVM 单测 **129 测**（`I18nTest` 7、`PopupDeckTest` 9、`PopupExpandGestureTest` 8、`PopupEdgeGestureTest` 10、`PopupDeckTouchRouterTest` 12、`PopupDeckEdgeRouterTest` 20、`PopupDeckStressTest` 9、`PopupExpandScaleTest` 7、`PopupDeckEdgeDrawPoseTest` 23、`PopupDeckHistoryConsistencyTest` 9、`PopupExpandAdaptiveTest` 10、`PopupDeckEdgeCommitTest` 5）；`egui-native` 保留 **55 测**；`egui-log-jni` 含 12 个 Rust 单测 + 1 个真实 HTTP 集成冒烟（MCP 127.0.0.1）。
 - **应用图标**：不打包自定义 launcher 图标，改用 Android 系统默认图标；About 页仅保留标题与版本信息。
 - **已移除**：原悬浮球/星形装饰组件、`egui-ext` 旧模块名，以及 `egui-core` / `egui-popupdeck` 多模块拆分均不存在；保留单一 SDK 模块 `egui`。
 
@@ -123,7 +123,7 @@ export ANDROID_SDK_ROOT=/home/user/android-sdk
 # i18n 审计、全模块单测、SDK 独立编译与 Release Demo APK
 python3 tools/check_i18n.py
 ./gradlew :egui:assemble :egui-app:testDebugUnitTest :egui-native:testDebugUnitTest :egui-app:assembleRelease --no-daemon --console=plain
-# 发布 EGUI SDK 到本地仓库并检查 com/elegantgeek/egui/egui/0.6.5
+# 发布 EGUI SDK 到本地仓库并检查 com/elegantgeek/egui/egui/0.6.6
 ./gradlew -Prelease :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain
 # Rust / JNI / MCP HTTP 集成测试
 cd egui-log-jni && cargo test --offline
@@ -135,8 +135,8 @@ cd egui-log-jni && cargo test --offline
 
 ## 版本与发布
 
-- 当前版本：`0.6.5`（Demo versionCode 22；SDK 与 Demo 统一版本）
-- 产物 / 下载：SDK 坐标 `com.elegantgeek.egui:egui:0.6.5`；Release 资产 `EGUI-0.6.5.apk`（Demo 验证包）、`EGUI-0.6.5-maven.zip`（SDK 本地 Maven 仓库）、`EGUI-0.6.5-src.zip`（源码包）；仓库 <https://github.com/ElegantGeek/egui>，最新 Release <https://github.com/ElegantGeek/egui/releases/latest>。
+- 当前版本：`0.6.6`（Demo versionCode 23；SDK 与 Demo 统一版本）
+- 产物 / 下载：SDK 坐标 `com.elegantgeek.egui:egui:0.6.6`；Release 资产 `EGUI-0.6.6.apk`（Demo 验证包）、`EGUI-0.6.6-maven.zip`（SDK 本地 Maven 仓库）、`EGUI-0.6.6-src.zip`（源码包）；仓库 <https://github.com/ElegantGeek/egui>，最新 Release <https://github.com/ElegantGeek/egui/releases/latest>。
 
 ## 许可证与来源
 

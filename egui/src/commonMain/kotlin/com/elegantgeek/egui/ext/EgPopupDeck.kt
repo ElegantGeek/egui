@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -322,6 +324,14 @@ class EgPopupDeckState {
     var expanded by mutableStateOf(false)
         private set
     val isExpanded: Boolean get() = expanded
+
+    /**
+     * 完整窗口展开层是否正在显示或处于过渡期：拖动展开、松手展开动画、展开态保持、收起回牌堆动画全程为 true，
+     * 彻底回到牌堆后才恢复 false。由 [EgPopupDeckHost] 与展开层可见性同步；
+     * 宿主可据此隐藏只应在「悬浮牌堆 / 未铺满界面」出现的浮层（例如 Demo 的同层底部导航栏）。
+     */
+    var isExpansionActive by mutableStateOf(false)
+        internal set
     private var expandedCardId: Long? by mutableStateOf(null)
 
     /** 当前展开/正在上拉展开的卡片（收起动画期间仍可取得同一张卡）。 */
@@ -679,6 +689,13 @@ fun EgPopupDeckHost(
     }
     // 不在 composition 读取 anim.value，避免展开 / 收起动画每帧重组整个 Host；用显式翻牌标志控制展开层挂载。
     val expansionVisible = state.expanded || expandHolder.active || expandHolder.releasing
+    // 把展开层可见性同步到可观察状态 [EgPopupDeckState.isExpansionActive]：拖动展开 / 松手展开 /
+    // 展开态保持 / 收起回牌堆的全过渡期都为 true，彻底回到牌堆才恢复 false，宿主据此隐藏仅悬浮态显示的浮层。
+    val expansionActiveSink = state
+    SideEffect { expansionActiveSink.isExpansionActive = expansionVisible }
+    DisposableEffect(expansionActiveSink) {
+        onDispose { expansionActiveSink.isExpansionActive = false }
+    }
     var expandJob by remember { mutableStateOf<Job?>(null) }
     var expandGeneration by remember { mutableIntStateOf(0) }
     var revealJob by remember { mutableStateOf<Job?>(null) }
@@ -1171,9 +1188,9 @@ fun EgPopupDeckHost(
                             }
                         }
 
-                        // 历史恢复目标卡预览：放回牌堆内层并按 zIndex 排序，
-                        // 位于普通后卡（≤50）之上、当前顶卡（100）之下；1:1 跟手拉回时
-                        // 随离场顶卡自然露出，不会盖在离手顶卡上方抢位。
+                        // 历史恢复目标卡预览（覆盖语义）：恢复卡从屏外 1:1 线性滑入并叠在当前顶卡之上。
+                        // zIndex = LayerEdgePreview（140）高于当前顶卡（100）与离场卡（120）：拖入过程恢复卡盖在顶卡上面，
+                        // p=1 与顶卡完全重合，提交后作为新顶卡同帧无缝接管；取消时滑回屏外，顶卡原样不动。
                         // 内层 Box 已应用牌堆统一 padding，这里不再重复 padding。
                         if (edgeHasTarget && edgeHolder.targetKind == EdgeTargetKind.HISTORY_RESTORE) {
                             val previewInner = edgePreview
@@ -1185,7 +1202,7 @@ fun EgPopupDeckHost(
                                         .zIndex(EgEdgeDrawPose.LayerEdgePreview)
                                         .graphicsLayer {
                                             val p = edgeHolder.progress(hostWidthPx)
-                                            // 与离场顶卡（historyTopX）共用同一卡宽 C 与线性 p：节距贴合的无缝整页滑动。
+                                            // 与顶卡同一个实测卡宽 C：行程 exitDist=(W+C)/2，p=0 整卡在屏外、p=1 精确居中。
                                             translationX = EgEdgeDrawPose.historyX(
                                                 p,
                                                 edgeHolder.direction,
@@ -1430,14 +1447,14 @@ private fun EgPopupCardItem(
             .graphicsLayer {
                 // 横滑跟手姿态全部在 draw phase 读取：pointer move 只失效本图层，不重组卡片列表。
                 val isEdgeTop = isTop && edgeHolder.settling && edgeHolder.direction != 0
-                // 历史恢复：顶卡与恢复卡是同一节距的相邻整页，顶卡必须做与恢复卡完全相同的纯平移
-                // （不缩放 / 不旋转 / 不下沉），否则贴边几何被破坏，接触面会出现夹缝或错位。
+                // 历史恢复（覆盖语义）：恢复卡叠在顶卡之上滑入，当前顶卡全程原地不动——
+                // 不跟手横移、不缩放、不旋转、不下沉，保持居中顶卡姿态直到提交后沉到新顶卡之下。
                 val isHistoryEdge = isEdgeTop && edgeHolder.targetKind == EdgeTargetKind.HISTORY_RESTORE
                 val signed = edgeHolder.signedPx()
                 val p = edgeHolder.progress(hostWidthPx)
                 val topOffsetX = EgEdgeDrawPose.topOffsetX(signed, edgeHolder.hasTarget, edgeMaxOverscrollPx)
                 val edgeX = when {
-                    isHistoryEdge -> EgEdgeDrawPose.historyTopX(p, edgeHolder.direction, hostWidthPx, edgeCardWidthPx)
+                    isHistoryEdge -> 0f
                     isEdgeTop -> topOffsetX
                     isEdgeTarget -> with(density) {
                         EgEdgeDrawPose.targetX(p, depth, edgeHolder.direction).dp.toPx()

@@ -457,13 +457,15 @@ fun AppContent(
                         backdrop = popupBackdrop,
                     )
                     // 牌堆与底部导航栏同层：牌堆覆盖页面时，紧凑布局的底部导航栏仍作为同级浮层显示在最上方，
-                    // 可正常点击切页，不会被牌堆遮罩 / 模糊盖住。仅牌堆显示期间渲染这层副本，
-                    // 平时仍由页面 Scaffold 的 bottomBar 承担，保持页面内容区原有底部留白不变。
+                    // 可正常点击切页，不会被牌堆遮罩 / 模糊盖住。仅「悬浮牌堆」态（未铺满）渲染这层副本：
+                    // 卡片上拉展开为完整窗口期间（拖动展开、松手展开动画、展开态保持、收起回牌堆过渡）隐藏，
+                    // 收起回到牌堆后恢复；平时仍由页面 Scaffold 的 bottomBar 承担，保持页面内容区原有底部留白不变。
                     if (
                         !isWideScreen &&
                         backStack.lastOrNull() is Route.Main &&
                         appState.showNavigationBar &&
-                        egPopupDeck.isShowing
+                        egPopupDeck.isShowing &&
+                        !egPopupDeck.isExpansionActive
                     ) {
                         Box(
                             modifier = Modifier
