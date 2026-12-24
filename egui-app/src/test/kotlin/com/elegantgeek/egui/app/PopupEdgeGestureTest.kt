@@ -129,6 +129,37 @@ class PopupEdgeGestureTest {
         assertEquals(0f, EgEdgeGesture.overscrollPx(0f, max), 0.01f)
     }
 
+    // ---- 提交弹簧参数（0.6.7：亚像素到位阈值 + 初速度 clamp）----
+
+    @Test
+    fun commitInitialVelocity_clampsNegativeAndOverFling() {
+        val w = 1080f
+        val cap = EgEdgeGesture.commitTravel(w) * EgEdgeGesture.CommitMaxVelocityFactor
+        // 反向速度（拖得够远但反向甩手）按 0 起步，避免提交瞬间先反向顿一下。
+        assertEquals(0f, EgEdgeGesture.commitInitialVelocity(-800f, w), 0.01f)
+        assertEquals(0f, EgEdgeGesture.commitInitialVelocity(0f, w), 0.01f)
+        // 正常速度原样透传。
+        assertEquals(1200f, EgEdgeGesture.commitInitialVelocity(1200f, w), 0.01f)
+        // 极快甩动被钳制在 3 倍屏宽/秒（1080 屏宽 → 3240 px/s），避免过冲与尾拖变长。
+        assertEquals(3240f, cap, 0.01f)
+        assertEquals(cap, EgEdgeGesture.commitInitialVelocity(50_000f, w), 0.01f)
+        // 极端屏宽兜底：commitTravel 不小于 1px。
+        assertTrue(EgEdgeGesture.commitInitialVelocity(9999f, 0f) > 0f)
+    }
+
+    @Test
+    fun commitSpring_isVisuallySubPixelThresholdNotDefaultHairlineSpring() {
+        // 0.5px 亚像素到位阈值：远大于 Compose 默认 0.01px（会拖出 0.57~0.77s 视觉静止长尾），
+        // 又小于 1px 视觉可感知位移；仍是速度感知弹簧（阻尼比 / 刚度在合理区间），不是生硬线性切换。
+        assertEquals(0.5f, EgEdgeGesture.CommitVisibilityThresholdPx, 1e-6f)
+        assertTrue(EgEdgeGesture.CommitVisibilityThresholdPx > 0.01f)
+        assertTrue(EgEdgeGesture.CommitVisibilityThresholdPx < 1f)
+        assertEquals(0.88f, EgEdgeGesture.CommitSpringDampingRatio, 1e-6f)
+        assertEquals(700f, EgEdgeGesture.CommitSpringStiffness, 1e-6f)
+        assertTrue(EgEdgeGesture.CommitSpringDampingRatio in 0.6f..1f)
+        assertTrue(EgEdgeGesture.CommitSpringStiffness in 400f..900f)
+    }
+
     // ---- 历史状态路径：左滑 = 下一张 ----
 
     @Test

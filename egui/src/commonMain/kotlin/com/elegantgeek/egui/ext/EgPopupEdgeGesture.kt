@@ -57,6 +57,93 @@ object EgEdgeGesture {
 
     /** 提交切卡时顶卡滑出屏外的目标行程：完整屏宽。 */
     fun commitTravel(hostWidth: Float): Float = hostWidth.coerceAtLeast(1f)
+
+    // ---- 提交弹簧参数（0.6.7：缩短尾拖，状态切换紧跟视觉到位）----
+
+    /** 提交切卡弹簧阻尼比（与回弹同源的克制回弹手感）。 */
+    const val CommitSpringDampingRatio: Float = 0.88f
+
+    /** 提交切卡弹簧刚度：比回弹略硬，缩短到位时间（约 0.25~0.35s），仍是速度感知弹簧而非线性生硬切换。 */
+    const val CommitSpringStiffness: Float = 700f
+
+    /**
+     * 提交切卡弹簧的到位判定阈值（px）：行程距终点 ≤ 0.5px（视觉亚像素）即视为到位并结算切卡。
+     * Compose 弹簧默认阈值 0.01px 会拖出 0.57~0.77s 的视觉静止长尾，期间状态尚未切换。
+     */
+    const val CommitVisibilityThresholdPx: Float = 0.5f
+
+    /** 提交初速度上限系数：相对完整屏宽行程 [commitTravel]（3 倍屏宽/秒），避免极快甩动造成过冲与长尾。 */
+    const val CommitMaxVelocityFactor: Float = 3f
+
+    /**
+     * 提交切卡弹簧的初速度：沿语义方向投影的非负速度，夹在 `0..commitTravel * [CommitMaxVelocityFactor]`。
+     * 反方向速度（拖得够远但仍反向甩手）按 0 起步，避免提交瞬间先反向顿一下再前进；
+     * 超过上限的极快甩动被钳制，避免过冲与尾拖变长。
+     */
+    fun commitInitialVelocity(projectedVelocity: Float, hostWidth: Float): Float =
+        projectedVelocity.coerceIn(0f, commitTravel(hostWidth) * CommitMaxVelocityFactor)
+}
+
+/**
+ * 边缘切卡「待提交事务」账本（0.6.7）：解决提交弹簧尾拖期间又开始新手势时，已提交的切卡被新手势取消 / 吞掉的问题。
+ *
+ * 协议：
+ * 1. 松手判定提交且存在可切换目标时立即 [begin] 登记待提交方向并拿到本次 token；
+ * 2. 提交弹簧到位后调用 [settle]：token 仍是当前代次且方向一致才落账（返回切卡方向），同一事务只能落账一次；
+ * 3. 任何新操作（新指针按下 / 横条认领 / 卡身认领 / 空白点击 / 横滑认领）开始前先 [finalizePending]：
+ *    有 pending 就立即返回切卡方向并作废旧 token，由宿主同步执行 `goNext` / `goPrevious`，再进入新会话；
+ * 4. [cancel] 用于回弹 / 取消：作废 pending 与代次。
+ *
+ * 这样右滑提交后立刻左滑，会先把上一张正式置顶（旧顶卡进入 forward），左滑再照常把 forward 卡从屏外拉回，
+ * 不会瞬间跳回旧顶卡，也不会退化成边界 overscroll。
+ */
+class EgEdgeCommitLedger {
+    /** 待提交方向：+1 上一张（右滑）/ -1 下一张（左滑）/ 0 无。 */
+    var pendingDirection: Int = 0
+        private set
+
+    /** 事务代次：每次登记 / 落账 / 收尾 / 作废单调递增，旧 token 永远失效。 */
+    private var token: Int = 0
+
+    /** 是否有尚未落账的已提交切卡。 */
+    val hasPending: Boolean get() = pendingDirection != 0
+
+    /** 登记一次待提交切卡事务，返回本次 token；[dir] 必须为 +1 或 -1。 */
+    fun begin(dir: Int): Int {
+        // 不变量（开发期诊断）：待提交方向只允许 +1（右滑上一张）或 -1（左滑下一张）。
+        if (dir != 1 && dir != -1) error("edge commit direction must be +1 or -1, was $dir")
+        token++
+        pendingDirection = dir
+        return token
+    }
+
+    /**
+     * 提交弹簧到位落账：token 仍为当前代次且方向一致时清空 pending 并返回切卡方向供宿主执行；
+     * 否则（已被 [finalizePending] 提前落账 / 被 [cancel] 作废）返回 0，宿主不得二次切换。
+     */
+    fun settle(token: Int, dir: Int): Int {
+        if (token != this.token || pendingDirection != dir) return 0
+        pendingDirection = 0
+        this.token++
+        return dir
+    }
+
+    /**
+     * 新操作前提前收尾：有 pending 则清空并返回其方向（同时递增代次使旧弹簧协程失效），
+     * 无待提交返回 0。宿主拿到非 0 后应立即同步执行 `goNext` / `goPrevious`。
+     */
+    fun finalizePending(): Int {
+        val dir = pendingDirection
+        pendingDirection = 0
+        token++
+        return dir
+    }
+
+    /** 作废：清空 pending 并递增代次（取消 / 回弹路径使用）。 */
+    fun cancel() {
+        pendingDirection = 0
+        token++
+    }
 }
 
 /** 横滑目标来源类型，决定后卡 / 恢复卡的连续抬升姿态。 */

@@ -780,8 +780,11 @@ fun EgPopupDeckHost(
     // composition 不读取，pointer move 不重组 Host / 卡片列表 / 预览 / 工具条 / 遮罩。
     val edgeHolder = remember { EdgeDragHolder() }
     var edgeJob by remember { mutableStateOf<Job?>(null) }
-    // 横滑会话代次：每次认领 +1，旧回弹/提交协程凭代次校验，不能在新手势后再次 commit 切卡。
+    // 横滑会话代次：每次认领 +1，旧回弹 / 取消协程凭代次校验，不能在新手势后再次改动姿态。
     var edgeGeneration by remember { mutableIntStateOf(0) }
+    // 待提交切卡事务账本（0.6.7）：提交松手即登记，弹簧到位落账；任何新操作开始前先 finalize 提前落账，
+    // 已提交的切卡不会被下一次手势取消 / 吞掉（否则会瞬间跳回旧顶卡，或退化成边界 overscroll）。
+    val edgeCommit = remember { EgEdgeCommitLedger() }
     val edgeThresholdPx = EgEdgeGesture.thresholdPx(
         with(density) { 88.dp.toPx() },
         hostWidthPx,
@@ -800,19 +803,44 @@ fun EgPopupDeckHost(
     val configHolder = remember { PlainHolder(config) }
     configHolder.current = config
 
-    /** 取消旧横滑协程并失效旧代次，清掉残留的拖动方向 / 行程，避免新旧状态混合。 */
-    fun cancelEdgeGesture() {
-        edgeJob?.cancel()
-        edgeJob = null
-        edgeGeneration++
+    /** 原子清空横滑会话的全部姿态字段（不触碰动画协程生命周期）。direction=0 时 signedPx()=settle.value*0=0，残留的 settle 值安全。 */
+    fun clearEdgeDragState() {
         edgeHolder.active = false
+        edgeHolder.dragPx = 0f
         edgeHolder.direction = 0
         edgeHolder.hasTarget = false
         edgeHolder.settling = false
         edgeHolder.settleStarted = false
-        edgeHolder.dragPx = 0f
         edgeHolder.targetKind = EdgeTargetKind.NONE
         edgeHolder.releaseVelocityXPx = 0f
+    }
+
+    /** 落账一次已提交的边缘切卡：先原子清空手势姿态，再无挂起点同步切换牌堆状态（新顶卡同帧接管）。 */
+    fun applyEdgeCommit(dir: Int) {
+        clearEdgeDragState()
+        if (dir < 0) state.goNext() else state.goPrevious()
+    }
+
+    /**
+     * 把仍处于提交弹簧尾段的待提交切卡事务立即落账：取消弹簧协程、失效旧代次、清空手势姿态并同步切卡。
+     * 新指针按下 / 横条 / 卡身 / 空白点击 / 横滑认领开始前都会先调用，保证已提交的切卡不会被下一次操作吞掉。
+     */
+    fun finalizePendingEdgeCommit() {
+        val dir = edgeCommit.finalizePending()
+        if (dir == 0) return
+        edgeJob?.cancel()
+        edgeJob = null
+        edgeGeneration++
+        applyEdgeCommit(dir)
+    }
+
+    /** 取消旧横滑协程并失效旧代次，清掉残留的拖动方向 / 行程，避免新旧状态混合；有待提交事务先落账。 */
+    fun cancelEdgeGesture() {
+        finalizePendingEdgeCommit()
+        edgeJob?.cancel()
+        edgeJob = null
+        edgeGeneration++
+        clearEdgeDragState()
     }
 
     // 调度器回调 → 状态 / 动画接线。
@@ -908,6 +936,8 @@ fun EgPopupDeckHost(
         }
     }
     router.onBlankTap = {
+        // 待提交切卡先落账再收起：已提交的切卡不能被空白点击吞掉。
+        finalizePendingEdgeCommit()
         resetExpandAnimation()
         cancelRevealAnimation()
         expandHolder.active = false
@@ -948,31 +978,28 @@ fun EgPopupDeckHost(
         // settle 坐标是「沿语义方向的非负行程」，抬手速度要投影到同一坐标系再喂给弹簧；
         // 否则左滑（dir=-1、velocityX<0）会以反方向初速度先缩回再前进，造成提交顿挫。
         val projectedVelocity = EgEdgeGesture.projectedVelocity(velocityX, dir)
+        // 松手提交立即（同步）登记待提交切卡事务：此后任何新操作（新指针按下 / 横条 / 卡身 / 空白点击 /
+        // 横滑认领）都会先 finalize 本事务并立即切卡，不会被取消掉；回弹 / 取消路径 token 为 0。
+        val commitToken = if (committed && canNav) edgeCommit.begin(dir) else 0
         edgeJob = scope.launch {
             edgeHolder.settle.snapTo(traveled)
             edgeHolder.settleStarted = true
-            if (committed && canNav) {
-                // 提交：速度感知弹簧平滑滑到完整屏宽；到位瞬间切换状态，目标卡在 0 位同帧衔接。
+            if (commitToken != 0) {
+                // 提交：速度感知弹簧平滑滑到完整屏宽；到位阈值 0.5px（视觉亚像素到位即结算）+ 初速度 clamp，
+                // 状态切换紧跟视觉到位（约 0.25~0.35s），不再拖出 0.57~0.77s 的视觉静止长尾。
                 edgeHolder.settle.animateTo(
                     EgEdgeGesture.commitTravel(hostWidthPx),
-                    spring(dampingRatio = 0.88f, stiffness = 460f),
-                    initialVelocity = projectedVelocity,
+                    spring(
+                        dampingRatio = EgEdgeGesture.CommitSpringDampingRatio,
+                        stiffness = EgEdgeGesture.CommitSpringStiffness,
+                        visibilityThreshold = EgEdgeGesture.CommitVisibilityThresholdPx,
+                    ),
+                    initialVelocity = EgEdgeGesture.commitInitialVelocity(projectedVelocity, hostWidthPx),
                 )
-                if (generation == edgeGeneration) {
-                    // 原子复位：先把旧手势会话的全部姿态字段清零，再切换状态。
-                    // 中间不能有挂起点，否则会出现「新顶卡已就位 + 旧 settling / direction / settle 仍在」的
-                    // 残留视差帧（顶卡露边条带）。direction=0 时 signedPx()=settle.value*0=0，残留的
-                    // settle 值安全；下一次认领会重置 dragPx，release 协程开头会 snapTo(traveled)。
-                    edgeHolder.active = false
-                    edgeHolder.dragPx = 0f
-                    edgeHolder.direction = 0
-                    edgeHolder.hasTarget = false
-                    edgeHolder.settling = false
-                    edgeHolder.settleStarted = false
-                    edgeHolder.targetKind = EdgeTargetKind.NONE
-                    edgeHolder.releaseVelocityXPx = 0f
-                    if (dir < 0) state.goNext() else state.goPrevious()
-                }
+                // 到位落账：凭 token 原子执行「清空旧手势姿态 + 切卡」，同一事务只落账一次；
+                // 若已被 finalizePendingEdgeCommit 提前落账 / 取消，settle 返回 0，这里不再二次切换。
+                val applied = edgeCommit.settle(commitToken, dir)
+                if (applied != 0) applyEdgeCommit(applied)
             } else {
                 // 取消：速度感知弹性回位；边界无目标时阻尼更低，回弹更软。
                 edgeHolder.settle.animateTo(
@@ -980,15 +1007,7 @@ fun EgPopupDeckHost(
                     spring(dampingRatio = if (canNav) 0.6f else 0.38f, stiffness = 280f),
                     initialVelocity = projectedVelocity,
                 )
-            }
-            if (generation == edgeGeneration) {
-                edgeHolder.dragPx = 0f
-                edgeHolder.direction = 0
-                edgeHolder.hasTarget = false
-                edgeHolder.settling = false
-                edgeHolder.settleStarted = false
-                edgeHolder.targetKind = EdgeTargetKind.NONE
-                edgeHolder.releaseVelocityXPx = 0f
+                if (generation == edgeGeneration) clearEdgeDragState()
             }
         }
     }
@@ -1016,6 +1035,9 @@ fun EgPopupDeckHost(
     val deckGestureModifier = Modifier.pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // 新指针按下先结算待提交的切卡事务（仍处于提交弹簧尾段也要立即切卡），再开始新手势；
+            // 否则新手势认领会取消 pending 的旧协程，已提交的切卡被吞掉（瞬间跳回旧顶卡 / 退化成边界回弹）。
+            finalizePendingEdgeCommit()
             val geom = geometryHolder.current
             val cfg = configHolder.current
             val mode = when {
@@ -1298,7 +1320,7 @@ private fun EgPopupCardItem(
     // 沉到后台：缩放 1 → 0.935 → 0.87 → 0.805 → 0.74，下移 24dp/层，左右交错 5dp/层，压暗 12%/层。
     val sinkSpec = spring<Float>(dampingRatio = 0.62f, stiffness = 240f)
     val exiting = isLeaving && card.closing
-    // 边缘切卡提交后扶正的新顶卡：深度姿态直接就位，不再从旧深度缩放 / 位移弹一下。
+    // 边缘切卡 / 历史恢复扶正的新顶卡（settledDirect）：深度姿态直接就位，不再从旧深度缩放 / 位移弹一下。
     // 仅在「恢复 / 横滑扶正后的顶卡」这一帧直接吸附到顶卡姿态；一旦沉到后台必须让深度动画从 1 连续过渡。
     val direct = card.settledDirect && !exiting && isTop
 
@@ -1345,6 +1367,17 @@ private fun EgPopupCardItem(
         animationSpec = if (direct) tween(0) else sinkSpec,
         label = "egui-card-depth-rotation",
     )
+
+    // stale 帧消除（0.6.7）：animate*AsState / animateDpAsState 在目标切到顶卡姿态时最早下一帧才生效
+    //（即使 tween(0) 也有一次重组延迟），切换那一帧仍会读出旧的深度值（缩放 0.935 / 下移 24dp /
+    // 左右交错 / 压暗 / 低阴影），肉眼就是「提交瞬间缩一下 / 重影闪一下」。
+    // direct（边缘切卡 / 历史恢复扶正的顶卡）当帧直接取顶卡精确姿态（scale=1、offset=0、dim=1、shadow=26dp）
+    // 绘制，不等动画收口；进入后台的非顶卡继续走原 spring 连续下沉，普通 push / 关闭浮回动画不受影响。
+    val poseScale = if (direct) 1f else depthScale
+    val poseOffset = if (direct) 0.dp else depthOffset
+    val poseOffsetX = if (direct) 0.dp else depthOffsetX
+    val poseDim = if (direct) 1f else depthDim
+    val poseShadow = if (direct) 26.dp else depthShadow
 
     // 恢复卡直接就位：不走进场弹簧 / 位移，避免从 0 透明度或缩放下淡入闪烁。
     val enterProgress = if (card.restored) 1f else animateFloatAsState(
@@ -1400,13 +1433,13 @@ private fun EgPopupCardItem(
     // 整卡叠层连续驱动（覆盖文字与按钮），p=0 与后台深度卡严格同值，认领瞬间不会突然变亮 / 变暗。
     val isEdgeTarget = edgeIsTarget && edgeTargetKind == EdgeTargetKind.STACK_PREVIOUS
     val targetCardColor = colors.surfaceContainer
-    val targetElevation = if (isEdgeTarget) 0.dp else depthShadow
+    val targetElevation = if (isEdgeTarget) 0.dp else poseShadow
     val targetTintAlpha: (() -> Float)? = when {
         isEdgeTarget -> {
             { EgEdgeDrawPose.targetTintAlpha(edgeHolder.progress(hostWidthPx), depth) }
         }
         !isLeaving && clampedDepth > 0 -> {
-            { (1f - depthDim) * EgEdgeDrawPose.DepthTintStrength }
+            { (1f - poseDim) * EgEdgeDrawPose.DepthTintStrength }
         }
         else -> null
     }
@@ -1459,20 +1492,20 @@ private fun EgPopupCardItem(
                     isEdgeTarget -> with(density) {
                         EgEdgeDrawPose.targetX(p, depth, edgeHolder.direction).dp.toPx()
                     }
-                    else -> with(density) { depthOffsetX.toPx() } +
+                    else -> with(density) { poseOffsetX.toPx() } +
                         EgEdgeDrawPose.backgroundOffsetX(topOffsetX, edgeHolder.hasTarget, edgeMaxOverscrollPx)
                 }
                 val edgeY = when {
                     isHistoryEdge -> 0f
                     isEdgeTop -> with(density) { EgEdgeDrawPose.topY(p).dp.toPx() }
                     isEdgeTarget -> with(density) { EgEdgeDrawPose.targetY(p, depth).dp.toPx() }
-                    else -> with(density) { depthOffset.toPx() }
+                    else -> with(density) { poseOffset.toPx() }
                 }
                 val edgeScale = when {
                     isHistoryEdge -> 1f
                     isEdgeTop -> EgEdgeDrawPose.topScale(p)
                     isEdgeTarget -> EgEdgeDrawPose.targetScale(p, depth)
-                    else -> depthScale
+                    else -> poseScale
                 }
                 val edgeRotation = when {
                     isHistoryEdge -> 0f
@@ -1487,7 +1520,8 @@ private fun EgPopupCardItem(
                 scaleY = edgeScale * enterScale
                 // 整卡 layer alpha 只服务于真正的退场动画；后台压暗走卡面颜色混合，不再让整卡透出背景。
                 // 目标手势期间普通后卡整卡隐藏（alpha=0），取消回弹到 p=0 时会被回位的顶卡完全遮住，不闪。
-                this.alpha = if (hiddenUnderEdge) 0f else alpha * (1f - upFadeFraction * 0.7f)
+                val baseAlpha = if (direct) 1f else alpha
+                this.alpha = if (hiddenUnderEdge) 0f else baseAlpha * (1f - upFadeFraction * 0.7f)
             },
     )
 }

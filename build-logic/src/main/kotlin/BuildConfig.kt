@@ -5,10 +5,10 @@ object BuildConfig {
     const val LIBRARY_VERSION = "0.9.5"
     const val LIBRARY_ID = "top.yukonga.miuix.kmp"
     const val APPLICATION_NAME = "EGUI"
-    const val APPLICATION_VERSION_NAME = "0.6.6"
+    const val APPLICATION_VERSION_NAME = "0.6.7"
     const val EGUI_SDK_GROUP = "com.elegantgeek.egui"
     const val EGUI_SDK_ARTIFACT = "egui"
-    const val EGUI_SDK_VERSION = "0.6.6"
+    const val EGUI_SDK_VERSION = "0.6.7"
     const val APPLICATION_ID = "com.elegantgeek.egui.app"
     const val APPLICATION_SHARED_ID = "com.elegantgeek.egui.app.shared"
     const val COMPILE_SDK = 37
