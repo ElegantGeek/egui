@@ -77,8 +77,10 @@ enum class EdgeTargetKind {
  * 两种目标分别走独立的姿态插值：
  * - [EdgeTargetKind.STACK_PREVIOUS]：后卡按进度从其栈内深度姿态（缩放 <1、下移、旋转、压暗、阴影、交错位移）
  *   连续抬升到顶卡姿态；`p=0` 与栈内隐藏前完全一致，`p=1` 与顶卡姿态完全一致，端点无跳变。
- * - [EdgeTargetKind.HISTORY_RESTORE]：恢复卡从略小 / 偏下 / 半透明 / 侧方的深度出现位连续升到顶卡。
+ * - [EdgeTargetKind.HISTORY_RESTORE]：与离场顶卡同一线性进度 p 的无缝整页横滑（节距 = 实际卡宽）：
+ *   顶卡按 [historyTopX] 纯平移离场，恢复卡按 [historyX] 从屏外纯平移回居中，贴合段两卡边缘严格相接。
  *
+ * 顶卡在 HISTORY_RESTORE 期间同样只做纯平移（不缩放 / 不旋转 / 不下沉），避免破坏贴边几何。
  * 顶卡随手横移并带克制的旋转 / 缩放 / 下沉避让；后台其余卡仅做轻量视差。
  * 所有值在宿主 `graphicsLayer {}` draw lambda 中读取，不参与 composition 计算。
  */
@@ -226,9 +228,6 @@ object EgEdgeDrawPose {
 
     // ---- 历史恢复卡出现过渡（HISTORY_RESTORE）----
 
-    /** 恢复卡在把手行程中的横向进度：与离场顶卡共用同一个线性 p，保证 1:1 跟手。 */
-    private fun historyLinear(p: Float): Float = p.coerceIn(0f, 1f)
-
     /**
      * 恢复卡出现缩放：始终保持顶卡同尺寸。
      *
@@ -248,19 +247,60 @@ object EgEdgeDrawPose {
      */
     fun historyAlpha(p: Float): Float = if (p <= 0f) 0f else 1f
 
+    // ---- 历史恢复卡无缝整页滑动（HISTORY_RESTORE，0.6.5 节距贴合模型）----
+    //
+    // 恢复卡是屏幕另一侧的相邻整页：卡片宽 C，屏宽 W，左右留白 m=(W-C)/2，顶卡离场行程 exitDist=W-m=(W+C)/2。
+    // 顶卡与恢复卡共用同一个线性进度 p（行程占屏宽 W 的比例），两者只做纯平移：
+    // 拖动全程「顶卡后退边缘 == 恢复卡领先边缘」严格贴合，不出现中间夹缝露出后卡，也不出现恢复卡抢跑。
+
+    /** 起手贴合期占全程的比例：前 6% 行程把恢复卡从屏外（距顶卡还差一个留白 m）收口到紧贴顶卡边缘。 */
+    const val HistoryCatchFraction: Float = 0.06f
+
     /**
-     * 恢复卡侧移（px）：从与顶卡退场相反的屏外一侧线性滑回 0。
-     *
-     * 顶卡位移是 signedPx 的 1:1 线性跟手，恢复卡必须用同一个 p 线性移动：
-     * 不能用 easeOut，否则拖动 10% 时恢复卡已冲进来 27%、50% 时已到 87.5%，
-     * 两张卡在屏幕中央大面积重叠，观感就是“划走的卡突然从右侧盖出来”。
+     * 顶卡在历史恢复离场时的横向位移（px）：dir=-1 向左移动、dir=+1 向右移动。
+     * p=1 时恰好移动 exitDist = W - m，顶卡右缘（dir=-1）/ 左缘（dir=+1）精确贴到屏幕边完全离场。
      */
-    fun historyX(p: Float, dir: Int, hostWidth: Float): Float =
-        -dir * hostWidth.coerceAtLeast(1f) * (1f - historyLinear(p))
+    fun historyTopX(p: Float, dir: Int, hostWidth: Float, cardWidth: Float): Float {
+        val exitDist = historyExitDist(hostWidth, cardWidth)
+        return dir * exitDist * p.coerceIn(0f, 1f)
+    }
+
+    /**
+     * 恢复卡相对「居中位」的横向位移（px）：与 [historyTopX] 共用同一 p，构成无缝整页滑动。
+     *
+     * - p=0：恢复卡整卡停在手势反方向屏外（dir=-1 时左缘 = W，dir=+1 时右缘 = 0）；
+     * - 0<p<[HistoryCatchFraction]：恢复卡比顶卡多退一个留白并平滑收口，两卡间 gap 由 m 单调缩到 0；
+     * - [HistoryCatchFraction]<=p<C/exitDist：顶卡后退边缘与恢复卡领先边缘严格贴合（0 空隙），整体同步横移；
+     * - p>=C/exitDist：恢复卡已精确居中（返回 0 并保持），顶卡尾段自行滑出屏边。
+     */
+    fun historyX(p: Float, dir: Int, hostWidth: Float, cardWidth: Float): Float {
+        val t = p.coerceIn(0f, 1f)
+        val w = hostWidth.coerceAtLeast(1f)
+        val c = cardWidth.coerceIn(0f, w)
+        val m = (w - c) / 2f
+        val exitDist = w - m
+        if (exitDist <= 0f) return 0f
+        // 接触进度：恢复卡领先边缘与顶卡贴合时，恢复卡恰好滑完自己的卡宽 C，pb = C / exitDist。
+        val pb = (c / exitDist).coerceIn(0f, 1f)
+        val contact = if (t >= pb) 0f else (c - exitDist * t).coerceAtLeast(0f)
+        val catch = if (t < HistoryCatchFraction) {
+            m * (1f - liftEase(t / HistoryCatchFraction))
+        } else {
+            0f
+        }
+        return -dir * (contact + catch)
+    }
 
     /** 恢复卡旋转：始终回正，与顶卡自然离场错开，不做额外摆动。 */
     @Suppress("UNUSED_PARAMETER")
     fun historyRotation(p: Float, dir: Int): Float = 0f
+
+    private fun historyExitDist(hostWidth: Float, cardWidth: Float): Float {
+        val w = hostWidth.coerceAtLeast(1f)
+        val c = cardWidth.coerceIn(0f, w)
+        val m = (w - c) / 2f
+        return w - m
+    }
 
     /** 提交切卡时顶卡滑出屏外的目标行程：完整屏宽。 */
     fun commitTravel(hostWidth: Float): Float = hostWidth.coerceAtLeast(1f)

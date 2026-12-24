@@ -10,11 +10,13 @@ import org.junit.Test
 import kotlin.math.abs
 
 /**
- * 0.6.0 横滑连续深度抬升姿态纯函数测试。
+ * 横滑连续姿态纯函数测试（0.6.5 节距贴合模型）。
  *
  * 覆盖：顶卡跟手姿态、栈内后卡原地抬升（STACK_PREVIOUS，p=0 与栈内深度姿态一致、
- * p=1 与顶卡姿态一致、全程不从屏外平推）、历史恢复卡拉回（HISTORY_RESTORE，
- * 与顶卡共用线性 p、全程不透明整卡滑入），以及关键进度 0 / 0.25 / 0.5 / 0.75 / 1 的端点精确性。
+ * p=1 与顶卡姿态一致、全程不从屏外平推）、历史恢复卡无缝整页滑动（HISTORY_RESTORE，
+ * 顶卡 historyTopX 与恢复卡 historyX 共用同一线性 p 与同一卡宽 C：p=0 恢复卡完全屏外、
+ * p∈[catch, C/exitDist] 两卡边缘严格贴合 0 空隙、p≥pb 恢复卡居中且顶卡继续滑出），
+ * 以及关键进度 0 / 0.25 / 0.5 / 0.75 / 1 的端点精确性。
  */
 class PopupDeckEdgeDrawPoseTest {
 
@@ -22,6 +24,8 @@ class PopupDeckEdgeDrawPoseTest {
         const val MAX_OVERSCROLL = 34f
         const val HOST_W = 1000f
         const val HOST_H = 2000f
+        /** 历史恢复节距用的卡宽 C（W=1000 时左右留白 m=100、exitDist=900、pb≈0.8889）。 */
+        const val CARD_W = 800f
         /** 栈内后卡层级（顶卡 depth=0，后卡 depth=1）。 */
         const val DEPTH = 1
     }
@@ -167,38 +171,180 @@ class PopupDeckEdgeDrawPoseTest {
         assertTrue(EgEdgeDrawPose.targetDim(p, DEPTH) in EgEdgeDrawPose.depthDim(DEPTH)..1f)
     }
 
-    // ---- HISTORY_RESTORE：历史恢复卡 1:1 跟手拉回 ----
+    // ---- HISTORY_RESTORE：0.6.5 节距贴合的无缝整页滑动 ----
+
+    /** 左右留白 m=(W-C)/2。 */
+    private fun margin(w: Float, c: Float): Float = (w - c) / 2f
+
+    /** 顶卡离场行程 exitDist = W - m = (W+C)/2。 */
+    private fun exitDist(w: Float, c: Float): Float = w - margin(w, c)
+
+    /** 恢复卡贴合并居中的临界进度 pb = C / exitDist。 */
+    private fun contactEnd(w: Float, c: Float): Float = c / exitDist(w, c)
+
+    /** dir=-1 时两卡间空隙：恢复卡左缘 - 顶卡右缘（非负 = 中间露缝宽度）。 */
+    private fun gapLeftSwipe(p: Float, w: Float, c: Float): Float {
+        val topRight = (w - margin(w, c)) + EgEdgeDrawPose.historyTopX(p, -1, w, c)
+        val previewLeft = margin(w, c) + EgEdgeDrawPose.historyX(p, -1, w, c)
+        return previewLeft - topRight
+    }
 
     @Test
-    fun historyTarget_atRest_sitsOffscreenAtFullSize() {
+    fun historyTop_atRest_doesNotMove() {
+        for (dir in listOf(1, -1)) {
+            assertEquals(0f, EgEdgeDrawPose.historyTopX(0f, dir, HOST_W, CARD_W), 1e-4f)
+        }
+    }
+
+    @Test
+    fun historyTop_atFullTravel_leavesScreenExactly() {
+        val m = margin(HOST_W, CARD_W)
+        val exit = exitDist(HOST_W, CARD_W)
+        // dir=-1 向左离场：p=1 时右缘精确贴到 x=0。
+        val leftTop = EgEdgeDrawPose.historyTopX(1f, -1, HOST_W, CARD_W)
+        assertEquals(-exit, leftTop, 1e-4f)
+        assertEquals(0f, (HOST_W - m) + leftTop, 1e-4f)
+        // dir=+1 向右离场：p=1 时左缘精确贴到 x=W。
+        val rightTop = EgEdgeDrawPose.historyTopX(1f, 1, HOST_W, CARD_W)
+        assertEquals(exit, rightTop, 1e-4f)
+        assertEquals(HOST_W, m + rightTop, 1e-4f)
+    }
+
+    @Test
+    fun historyPreview_atRest_sitsFullyOffscreenOnOppositeSide() {
+        val m = margin(HOST_W, CARD_W)
+        // dir=-1（左滑，从右侧拉回）：预览左缘恰好 = W，整卡在屏外。
+        assertEquals(HOST_W, m + EgEdgeDrawPose.historyX(0f, -1, HOST_W, CARD_W), 1e-4f)
+        // dir=+1（右滑，从左侧拉回）：预览右缘恰好 = 0，即位移 = -(W - m)。
+        assertEquals(0f, m + EgEdgeDrawPose.historyX(0f, 1, HOST_W, CARD_W) + CARD_W, 1e-4f)
+        assertEquals(-(HOST_W - m), EgEdgeDrawPose.historyX(0f, 1, HOST_W, CARD_W), 1e-4f)
+    }
+
+    @Test
+    fun historyPreview_atFullTravel_sitsCentered() {
+        val m = margin(HOST_W, CARD_W)
+        val exit = exitDist(HOST_W, CARD_W)
+        for (dir in listOf(1, -1)) {
+            // p=1：预览回到居中位（translation 0），顶卡恰好离场 exitDist。
+            assertEquals(0f, EgEdgeDrawPose.historyX(1f, dir, HOST_W, CARD_W), 1e-4f)
+            assertEquals(m, m + EgEdgeDrawPose.historyX(1f, dir, HOST_W, CARD_W), 1e-4f)
+            assertEquals(dir * exit, EgEdgeDrawPose.historyTopX(1f, dir, HOST_W, CARD_W), 1e-4f)
+        }
+    }
+
+    @Test
+    fun historySeam_topAndPreviewEdgesTouchExactlyDuringContactPhase() {
+        // 贴合不变量：p ∈ [HistoryCatchFraction, pb] 时顶卡后退边缘与预览领先边缘严格相接（0 空隙）。
+        val m = margin(HOST_W, CARD_W)
+        val pb = contactEnd(HOST_W, CARD_W)
+        val samples = listOf(EgEdgeDrawPose.HistoryCatchFraction, 0.2f, 0.5f, 0.8f, pb)
+        for (p in samples) {
+            // dir=-1：顶卡右缘 == 预览左缘。
+            val topRight = (HOST_W - m) + EgEdgeDrawPose.historyTopX(p, -1, HOST_W, CARD_W)
+            val previewLeft = m + EgEdgeDrawPose.historyX(p, -1, HOST_W, CARD_W)
+            assertEquals(topRight, previewLeft, 1e-3f)
+            // dir=+1 镜像：顶卡左缘 == 预览右缘。
+            val topLeft = m + EgEdgeDrawPose.historyTopX(p, 1, HOST_W, CARD_W)
+            val previewRight = m + EgEdgeDrawPose.historyX(p, 1, HOST_W, CARD_W) + CARD_W
+            assertEquals(topLeft, previewRight, 1e-3f)
+            // 空隙恒在 [0, margin] 内。
+            val gap = previewLeft - topRight
+            assertTrue(gap >= -1e-3f && gap <= m + 1e-3f)
+        }
+    }
+
+    @Test
+    fun historySeam_matchesRecordedVideoGeometry() {
+        // 录屏实测几何：W=720、卡宽 C=618（左右留白 m=51、exitDist=669、pb≈0.9238）。
+        // 0.6.4 的问题：p=0.5 时顶卡只到 360、预览只到 460 → 中间露出约 90px 后卡；现模型贴合线恒等。
+        val w = 720f
+        val c = 618f
+        val m = margin(w, c)
+        assertEquals(51f, m, 1e-4f)
+        assertEquals(669f, exitDist(w, c), 1e-4f)
+        assertEquals(0.9238f, contactEnd(w, c), 1e-3f)
+
+        val topRightMid = (w - m) + EgEdgeDrawPose.historyTopX(0.5f, -1, w, c)
+        val previewLeftMid = m + EgEdgeDrawPose.historyX(0.5f, -1, w, c)
+        assertEquals(334.5f, topRightMid, 1e-2f)
+        assertEquals(topRightMid, previewLeftMid, 1e-3f)
+        assertEquals(0f, gapLeftSwipe(0.5f, w, c), 1e-3f)
+
+        // p=pb：预览精确居中（x=51），顶卡右缘也恰好到 51，随后顶卡独自滑出。
+        val pb = contactEnd(w, c)
+        assertEquals(0f, EgEdgeDrawPose.historyX(pb, -1, w, c), 1e-3f)
+        assertEquals(m, m + EgEdgeDrawPose.historyX(pb, -1, w, c), 1e-3f)
+        assertEquals(m, (w - m) + EgEdgeDrawPose.historyTopX(pb, -1, w, c), 1e-3f)
+
+        // 0.6.4 旧模型在 p=0.5 有 90px 空隙；新模型全部贴合（回归保护）。
+        for (p in listOf(0.06f, 0.2f, 0.5f, 0.8f, pb)) {
+            assertEquals(0f, gapLeftSwipe(p, w, c), 1e-3f)
+        }
+    }
+
+    @Test
+    fun historyCatchPhase_gapClosesMonotonicallyWithinMargin() {
+        // p < HistoryCatchFraction：gap 由 margin 单调收口到 0，绝不超过 margin（不会露出后卡整列）。
+        val m = margin(HOST_W, CARD_W)
+        val catchEnd = EgEdgeDrawPose.HistoryCatchFraction
+        var prevGap = gapLeftSwipe(0f, HOST_W, CARD_W)
+        assertEquals(m, prevGap, 1e-3f)
+        val samples = listOf(0.01f, 0.02f, 0.03f, 0.045f, 0.055f, catchEnd)
+        for (p in samples) {
+            val gap = gapLeftSwipe(p, HOST_W, CARD_W)
+            assertTrue(gap >= -1e-3f)
+            assertTrue(gap <= m + 1e-3f)
+            assertTrue(gap <= prevGap + 1e-4f)
+            prevGap = gap
+        }
+        assertEquals(0f, prevGap, 1e-3f)
+    }
+
+    @Test
+    fun historyTail_afterPreviewCenters_topCardKeepsLeavingWithoutRebound() {
+        // p >= pb：预览恒居中（historyX=0），顶卡继续朝同方向滑出直到完全离场，不向中间回弹。
+        val pb = contactEnd(HOST_W, CARD_W)
+        val tail = listOf(pb, (pb + 1f) / 2f, 1f)
+        var prevAbsTop = 0f
+        for (p in tail) {
+            assertEquals(0f, EgEdgeDrawPose.historyX(p, -1, HOST_W, CARD_W), 1e-4f)
+            assertEquals(0f, EgEdgeDrawPose.historyX(p, 1, HOST_W, CARD_W), 1e-4f)
+            val top = abs(EgEdgeDrawPose.historyTopX(p, -1, HOST_W, CARD_W))
+            assertTrue(top >= prevAbsTop - 1e-4f)
+            prevAbsTop = top
+        }
+        // 顶卡滑出期间不侵入中间区域：右缘始终在预览居中的左缘（m）以内。
+        for (p in tail) {
+            val topRight = (HOST_W - margin(HOST_W, CARD_W)) + EgEdgeDrawPose.historyTopX(p, -1, HOST_W, CARD_W)
+            assertTrue(topRight <= margin(HOST_W, CARD_W) + 1e-3f)
+        }
+        assertEquals(exitDist(HOST_W, CARD_W), prevAbsTop, 1e-4f)
+    }
+
+    @Test
+    fun historyPreview_approachesCenterMonotonicallyAndStops() {
+        // 预览位移绝对值单调不增（不抢跑、不回弹），dir=-1 时位移非负、dir=+1 时非正，p=1 精确归零。
+        for (dir in listOf(1, -1)) {
+            var prevAbs = Float.MAX_VALUE
+            for (i in 0..20) {
+                val p = i / 20f
+                val x = EgEdgeDrawPose.historyX(p, dir, HOST_W, CARD_W)
+                // dir=-1 时预览从右侧屏外回来（位移为正）；dir=+1 从左侧回来（位移为负）。
+                if (dir < 0) assertTrue(x >= -1e-4f) else assertTrue(x <= 1e-4f)
+                assertTrue(abs(x) <= prevAbs + 1e-4f)
+                prevAbs = abs(x)
+            }
+            assertEquals(0f, EgEdgeDrawPose.historyX(1f, dir, HOST_W, CARD_W), 1e-4f)
+        }
+    }
+
+    @Test
+    fun historyTarget_atRest_hidesOffscreenCard() {
         // p=0：整卡恰好停在手势反方向的屏外并隐藏（避免阴影从屏边渗出）；不做缩小、淡入、下沉或旋转。
         assertEquals(1f, EgEdgeDrawPose.historyScale(0f), 1e-4f)
         assertEquals(0f, EgEdgeDrawPose.historyAlpha(0f), 1e-4f)
-        assertEquals(-HOST_W, EgEdgeDrawPose.historyX(0f, 1, HOST_W), 1e-4f)
-        assertEquals(HOST_W, EgEdgeDrawPose.historyX(0f, -1, HOST_W), 1e-4f)
         assertEquals(0f, EgEdgeDrawPose.historyY(0f, HOST_H), 1e-4f)
         assertEquals(0f, EgEdgeDrawPose.historyRotation(0f, 1), 1e-4f)
-    }
-
-    @Test
-    fun historyTarget_atFullLift_matchesTopPose() {
-        assertEquals(1f, EgEdgeDrawPose.historyScale(1f), 1e-4f)
-        assertEquals(1f, EgEdgeDrawPose.historyAlpha(1f), 1e-4f)
-        assertEquals(0f, EgEdgeDrawPose.historyX(1f, 1, HOST_W), 1e-4f)
-        assertEquals(0f, EgEdgeDrawPose.historyX(1f, -1, HOST_W), 1e-4f)
-        assertEquals(0f, EgEdgeDrawPose.historyY(1f, HOST_H), 1e-4f)
-        assertEquals(0f, EgEdgeDrawPose.historyRotation(1f, 1), 1e-4f)
-    }
-
-    @Test
-    fun historyX_followsFingerLinearlyAtEveryProgress() {
-        // 与顶卡 1:1 线性位移同步：p=0.25 还剩 75% 屏宽、p=0.5 还剩 50%、p=0.75 还剩 25%。
-        // 回归保护：若改回 easeOut，p=0.25 会冲进来 57.8%，p=0.5 已到 87.5%，两张卡中央互盖。
-        val samples = listOf(0f to 1000f, 0.25f to 750f, 0.5f to 500f, 0.75f to 250f, 1f to 0f)
-        for ((p, expected) in samples) {
-            assertEquals(expected, EgEdgeDrawPose.historyX(p, -1, HOST_W), 1e-4f)
-            assertEquals(-expected, EgEdgeDrawPose.historyX(p, 1, HOST_W), 1e-4f)
-        }
     }
 
     @Test
