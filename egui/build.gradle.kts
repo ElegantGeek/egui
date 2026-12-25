@@ -30,6 +30,7 @@ kotlin {
         commonMain.dependencies {
             api(projects.miuixUi)
             implementation(projects.miuixBlur)
+            implementation(projects.miuixGlass)
             implementation(libs.jetbrains.compose.foundation)
         }
     }

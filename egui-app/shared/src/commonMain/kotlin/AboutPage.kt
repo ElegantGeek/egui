@@ -452,7 +452,7 @@ private fun AboutContent(
                     )
                 }
             }
-            // This sheet is window-owned: reserve its navigation area, not the page sidebar.
+            // This sheet is window-owned: reserve the system navigation bar area, not the page content.
             item {
                 Spacer(modifier = Modifier.height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp))
             }

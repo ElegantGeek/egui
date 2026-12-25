@@ -42,10 +42,6 @@ import utils.pageContentPadding
 import utils.pageScrollModifiers
 import utils.rememberBlurBackdrop
 
-private val NavigationBarDisplayModeOptions: List<String> get() = listOf(tr("IconAndText"), tr("IconOnly"), tr("IconWithSelectedLabel"))
-private val SidebarStyleOptions: List<String> get() = listOf(tr("Original"), tr("Glass"))
-private val FloatingNavigationBarStyleOptions: List<String> get() = listOf(tr("Original"), tr("Glass"))
-private val FloatingNavigationBarPositionOptions: List<String> get() = listOf(tr("Center"), tr("Start"), tr("End"))
 private val FloatingToolbarPositionOptions: List<String>
     get() = listOf(tr("TopStart"), tr("CenterStart"), tr("BottomStart"), tr("TopEnd"), tr("CenterEnd"), tr("BottomEnd"), tr("TopCenter"), tr("BottomCenter"))
 private val FloatingToolbarOrientationOptions: List<String> get() = listOf(tr("Horizontal"), tr("Vertical"))
@@ -92,7 +88,6 @@ private fun SettingsContent(
     backdrop: LayerBackdrop?,
 ) {
     val appState = LocalAppState.current
-    val isWideScreen = LocalIsWideScreen.current
     val updateAppState = LocalUpdateAppState.current
     val navigator = LocalNavigator.current
     val lazyListState = rememberLazyListState()
@@ -154,8 +149,6 @@ private fun SettingsContent(
                 outerTopPadding = 0.dp,
                 outerBottomPadding = 12.dp,
                 items = buildList {
-                    val showNavigationBarOptions = appState.showNavigationBar && !isWideScreen
-                    val showFloatingNavigationBarOptions = showNavigationBarOptions && appState.useFloatingNavigationBar
                     add(
                         CardItem("showTopAppBar") {
                             SwitchPreference(
@@ -173,81 +166,6 @@ private fun SettingsContent(
                                 items = TopAppBarStyleOptions,
                                 selectedIndex = appState.topAppBarStyle,
                                 onSelectedIndexChange = { updateAppState { state -> state.copy(topAppBarStyle = it) } },
-                            )
-                        },
-                    )
-                    add(
-                        CardItem("showNavigationBar") {
-                            SwitchPreference(
-                                title = if (isWideScreen) tr("Show NavigationRail") else tr("Show NavigationBar"),
-                                checked = appState.showNavigationBar,
-                                onCheckedChange = { updateAppState { state -> state.copy(showNavigationBar = it) } },
-                            )
-                        },
-                    )
-                    add(
-                        CardItem("sidebarStyle", visible = appState.showNavigationBar && isWideScreen) {
-                            GlassDropdownPreference(
-                                backdrop = backdrop,
-                                title = tr("Sidebar Style"),
-                                items = SidebarStyleOptions,
-                                selectedIndex = appState.navigationRailStyle,
-                                onSelectedIndexChange = { updateAppState { state -> state.copy(navigationRailStyle = it) } },
-                            )
-                        },
-                    )
-                    add(
-                        CardItem("navigationBadge", visible = appState.showNavigationBar) {
-                            SwitchPreference(
-                                title = tr("Show Navigation Badge"),
-                                checked = appState.showNavigationBarBadge,
-                                onCheckedChange = { updateAppState { state -> state.copy(showNavigationBarBadge = it) } },
-                            )
-                        },
-                    )
-                    add(
-                        CardItem("navigationBarMode", visible = showNavigationBarOptions && !appState.useFloatingNavigationBar) {
-                            GlassDropdownPreference(
-                                backdrop = backdrop,
-                                title = tr("NavigationBar Mode"),
-                                items = NavigationBarDisplayModeOptions,
-                                selectedIndex = appState.navigationBarMode,
-                                onSelectedIndexChange = { updateAppState { state -> state.copy(navigationBarMode = it) } },
-                            )
-                        },
-                    )
-                    add(
-                        CardItem("useFloatingNavigationBar", visible = showNavigationBarOptions) {
-                            SwitchPreference(
-                                title = tr("Use FloatingNavigationBar"),
-                                checked = appState.useFloatingNavigationBar,
-                                onCheckedChange = { updateAppState { state -> state.copy(useFloatingNavigationBar = it) } },
-                            )
-                        },
-                    )
-                    add(
-                        CardItem("floatingNavigationBarStyle", visible = showFloatingNavigationBarOptions) {
-                            GlassDropdownPreference(
-                                backdrop = backdrop,
-                                title = tr("FloatingNavigationBar Style"),
-                                items = FloatingNavigationBarStyleOptions,
-                                selectedIndex = appState.floatingNavigationBarStyle,
-                                onSelectedIndexChange = {
-                                    updateAppState { state -> state.copy(floatingNavigationBarStyle = it) }
-                                },
-                            )
-                        },
-                    )
-                    add(
-                        CardItem("floatingNavigationBarPosition", visible = showFloatingNavigationBarOptions && appState.floatingNavigationBarStyle == 0) {
-                            GlassDropdownPreference(
-                                backdrop = backdrop,
-                                title = tr("FloatingNavigationBar Position"),
-                                items = FloatingNavigationBarPositionOptions,
-                                selectedIndex = appState.floatingNavigationBarPosition,
-                                onSelectedIndexChange = {
-                                    updateAppState { state -> state.copy(floatingNavigationBarPosition = it) }
-                                },
                             )
                         },
                     )
@@ -335,12 +253,20 @@ private fun SettingsContent(
                 outerTopPadding = 0.dp,
                 outerBottomPadding = 0.dp,
                 items = listOf(
-                    CardItem("logs") {
+                    CardItem("eglcPanel") {
                         ArrowPreference(
-                            title = tr("Logs", "日志"),
-                            summary = tr("View, export and clear EGLC logs", "查看、导出与清空 EGLC 日志"),
-                            modifier = Modifier.navTransitionSource(Route.Logs, containerColor = MiuixTheme.colorScheme.surfaceContainer, sourceKey = "logs"),
-                            onClick = { navigator.push(Route.Logs) },
+                            title = tr("EGLC Panel", "EGLC 面板"),
+                            summary = tr("Pure-UI log viewer panel demo", "纯界面日志查看面板演示"),
+                            modifier = Modifier.navTransitionSource(Route.EglcPanel, containerColor = MiuixTheme.colorScheme.surfaceContainer, sourceKey = "eglcPanel"),
+                            onClick = { navigator.push(Route.EglcPanel) },
+                        )
+                    },
+                    CardItem("egmPanel") {
+                        ArrowPreference(
+                            title = tr("EGM Panel", "EGM 面板"),
+                            summary = tr("Pure-UI service panel demo", "纯界面服务面板演示"),
+                            modifier = Modifier.navTransitionSource(Route.EgmPanel, containerColor = MiuixTheme.colorScheme.surfaceContainer, sourceKey = "egmPanel"),
+                            onClick = { navigator.push(Route.EgmPanel) },
                         )
                     },
                     CardItem("about") {

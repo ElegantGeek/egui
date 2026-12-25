@@ -31,7 +31,10 @@ sealed interface Route : NavKey {
     data object License : Route
 
     @Serializable
-    data object Logs : Route
+    data object EglcPanel : Route
+
+    @Serializable
+    data object EgmPanel : Route
 
     @Serializable
     data class Navigation(val id: String) : Route

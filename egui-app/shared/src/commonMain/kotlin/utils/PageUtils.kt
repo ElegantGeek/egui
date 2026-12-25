@@ -52,16 +52,15 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 val LocalTopAppBarBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
-/** Extra title opacity, for chrome that covers the bar's title, such as a collapsed glass sidebar. */
+/** Extra title opacity, for chrome that covers the bar's title. */
 val LocalTopAppBarTitleAlpha = staticCompositionLocalOf<() -> Float> { { 1f } }
 
-/** Start offset of centered chrome (such as a collapsed glass sidebar) obstructing the top bar center. */
+/** Start offset of centered chrome obstructing the top bar center. */
 val LocalTopAppBarCenterObstructionStart = staticCompositionLocalOf<() -> Dp> { { Dp.Unspecified } }
 
 /**
- * Full-window safe areas and the remaining insets in the current page pane. A sibling rail has
- * already reserved its start space; an overlaid rail is included in [contentInsets]. Backgrounds
- * stay edge-to-edge. Animated providers are read by layout, not while publishing this contract.
+ * Full-window safe areas and the remaining insets in the current page pane. Backgrounds stay
+ * edge-to-edge. Animated providers are read by layout, not while publishing this contract.
  */
 @Stable
 class AppPageInsets(
@@ -163,7 +162,7 @@ fun Modifier.appPageSearchInsets(): Modifier {
     }
 }
 
-/** System/host safe areas only, independent of the sidebar and collapsed search capsule. */
+/** System/host safe areas only. */
 @Composable
 fun rememberAppSafePadding(): PaddingValues = LocalAppPageInsets.current.safeInsets.asPaddingValues()
 

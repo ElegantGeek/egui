@@ -24,6 +24,10 @@ internal data class NavigationDragTarget(
 /**
  * Computes same-item drag-trail and cross-item edge-spring targets.
  *
+ * Shared by the glass tab rows (segmented tabs / chip tabs) and kept as internal infrastructure
+ * after the navigation bar variants were removed from EGUI; [EgNavigationBar] carries its own
+ * private copy of this geometry so the SDK does not depend on miuix-glass internals.
+ *
  * The chip travels within [minLeft]..[maxRight], which reaches slightly past the destinations so
  * [navigationIndicatorBounds] can squeeze it at either end. The 60px trail cap is intentionally not
  * density-scaled. Raw spring targets may extend beyond the travel; rendered edges are limited.
@@ -60,32 +64,4 @@ internal fun navigationIndicatorBounds(
     val max = (containerWidth - endInset.coerceAtLeast(0f)).coerceAtLeast(min)
     val start = left.coerceIn(min, max)
     return Offset(start, right.coerceIn(start, max))
-}
-
-/** Inverse mapping used by hit testing and drag spring targets for variable-width tabs. */
-internal fun navigationSlotAt(position: Float, widths: List<Float>): Float {
-    var start = 0f
-    widths.forEachIndexed { index, width ->
-        if (position < start + width || index == widths.lastIndex) {
-            return index + (position - start) / width.coerceAtLeast(1f)
-        }
-        start += width
-    }
-    return 0f
-}
-
-/** Interpolates the held width between destination centres without a jump at hit boundaries. */
-internal fun navigationDragWidth(position: Float, widths: List<Float>): Float {
-    if (widths.isEmpty()) return 0f
-    var centre = widths.first() / 2f
-    if (position <= centre) return widths.first()
-    for (index in 1..widths.lastIndex) {
-        val nextCentre = centre + (widths[index - 1] + widths[index]) / 2f
-        if (position <= nextCentre) {
-            val fraction = ((position - centre) / (nextCentre - centre).coerceAtLeast(1f)).coerceIn(0f, 1f)
-            return widths[index - 1] + (widths[index] - widths[index - 1]) * fraction
-        }
-        centre = nextCentre
-    }
-    return widths.last()
 }

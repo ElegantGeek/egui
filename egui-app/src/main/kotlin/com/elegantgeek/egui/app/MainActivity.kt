@@ -20,10 +20,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowInsetsControllerCompat
-import com.elegantgeek.egui.app.debug.EgDebugTrace
-import com.elegantgeek.egui.app.log.initEgLog
-import com.elegantgeek.egui.app.log.shutdownEgLog
-import misc.VersionInfo
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 class MainActivity : ComponentActivity() {
@@ -44,17 +40,6 @@ class MainActivity : ComponentActivity() {
             setEnableOnBackInvokedCallback(applicationInfo, predictiveBackEnabled)
         }
         super.onCreate(savedInstanceState)
-        initEgLog(applicationContext, VersionInfo.VERSION_NAME)
-        EgDebugTrace.event(
-            "app.start",
-            "start",
-            "EGUI started",
-            mapOf(
-                "version" to VersionInfo.VERSION_NAME,
-                "versionCode" to VersionInfo.VERSION_CODE,
-                "sdk" to Build.VERSION.SDK_INT,
-            ),
-        )
         updateEdgeToEdge(colorModeState)
 
         setContent {
@@ -98,26 +83,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        EgDebugTrace.event("app.resume", "start", "resumed")
         updateEdgeToEdge(colorModeState)
-    }
-
-    override fun onPause() {
-        EgDebugTrace.event("app.pause", "end", "paused")
-        super.onPause()
-    }
-
-    override fun onStop() {
-        EgDebugTrace.event("app.stop", "end", "stopped")
-        EgDebugTrace.flush()
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        EgDebugTrace.event("app.destroy", "end", "destroyed")
-        shutdownEgLog()
-        EgDebugTrace.flush()
-        super.onDestroy()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

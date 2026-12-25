@@ -51,7 +51,6 @@ UNIT_TOKENS = {"sp", "dp", "em", "px", "%", "°", "·", "∶", "/", "--", "x", "
 CODE_ONLY_FILES = {
     "OS2BgFrag.kt", "OS3BgFrag.kt", "BgEffectPainter.kt",
     "SimpleJsonParser.kt", "AppState.kt", "MainActivity.kt",
-    "EgLog.android.kt", "EgLogNative.kt", "EgShare.kt",
 }
 
 # Regexes for identity / resource-like literals that are not display copy.

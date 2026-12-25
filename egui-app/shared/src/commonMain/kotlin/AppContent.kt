@@ -2,13 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.CapturedAnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -19,15 +15,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.captionBarPadding
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -35,10 +27,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -55,11 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Alignment.Companion.CenterHorizontally
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
@@ -74,51 +61,29 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import navigation.ComponentDemo
 import navigation.CrossActivityTransition
 import navigation.Navigator
 import navigation.Route
-import top.yukonga.miuix.kmp.basic.Badge
+import panel.EglcPanelDemoPage
+import panel.EgmPanelDemoPage
 import top.yukonga.miuix.kmp.basic.FabPosition
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.FloatingToolbar
 import top.yukonga.miuix.kmp.basic.FloatingToolbarDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
-import top.yukonga.miuix.kmp.basic.NavigationItem
-import top.yukonga.miuix.kmp.basic.NavigationRail
-import top.yukonga.miuix.kmp.basic.NavigationRailItem
-import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.ToolbarPosition
-import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurDefaults
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
-import top.yukonga.miuix.kmp.glass.GlassNavigationBar
-import top.yukonga.miuix.kmp.glass.GlassNavigationItem
-import top.yukonga.miuix.kmp.glass.GlassNavigationRail
-import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
-import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
-import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.Book
-import top.yukonga.miuix.kmp.icon.symbol.Custom
 import top.yukonga.miuix.kmp.icon.symbol.DecorationMaintenance
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
@@ -128,22 +93,15 @@ import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Photos
 import top.yukonga.miuix.kmp.icon.symbol.Wallpaper
-import top.yukonga.miuix.kmp.material.EdgeStroke
-import top.yukonga.miuix.kmp.material.EdgeStrokes
-import top.yukonga.miuix.kmp.material.edgeStroke
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavCornerClipMode
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
-import top.yukonga.miuix.kmp.nav.transition.NavMotion
-import top.yukonga.miuix.kmp.nav.transition.NavSettleSpec
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransition
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
-import top.yukonga.miuix.kmp.nav.transition.navGraphicsTransition
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -151,7 +109,8 @@ import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
-import com.elegantgeek.egui.app.debug.EgDebugTrace
+import com.elegantgeek.egui.ext.EgNavItem
+import com.elegantgeek.egui.ext.EgNavigationBar
 import com.elegantgeek.egui.ext.EgPopupDeckHost
 import com.elegantgeek.egui.ext.LocalEgPopupDeck
 import com.elegantgeek.egui.ext.rememberEgPopupDeckState
@@ -168,10 +127,8 @@ import utils.TopLayerState
 import utils.isInMultiWindowMode
 import utils.rememberAppPageInsets
 import utils.rememberBlurBackdrop
-import utils.shouldExpandNavigationRail
 import utils.shouldShowSplitPane
 import kotlin.math.abs
-import kotlin.time.Duration.Companion.milliseconds
 
 private object UIConstants {
     const val MAIN_PAGE_INDEX = 0
@@ -193,17 +150,6 @@ private object UIConstants {
     )
 }
 
-enum class FloatingNavigationBarAlignment(val value: Int) {
-    Center(0),
-    Start(1),
-    End(2),
-    ;
-
-    companion object {
-        fun fromInt(value: Int) = entries.find { it.value == value } ?: Center
-    }
-}
-
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("No navigator found!") }
 val LocalIsWideScreen = compositionLocalOf { false }
 val LocalMainPagerState = staticCompositionLocalOf<MainPagerState> { error("LocalMainPagerState not provided") }
@@ -220,93 +166,35 @@ fun AppContent(
     val mainPagerState = rememberMainPagerState(pagerState)
     LaunchedEffect(mainPagerState) {
         snapshotFlow { mainPagerState.pagerState.currentPage }
-            .collect { page ->
-                mainPagerState.syncPage()
-                EgDebugTrace.event(
-                    "ui.page",
-                    "info",
-                    "",
-                    mapOf(
-                        "page" to page,
-                        "title" to UIConstants.PAGE_TITLES.getOrElse(page) { "" },
-                    ),
-                )
-            }
+            .collect { _ -> mainPagerState.syncPage() }
     }
 
     // Explicit Route type preserves the sealed hierarchy for save/restore.
     val backStack = rememberNavBackStack<Route>(Route.Main)
     val navigator = remember { Navigator(backStack) }
 
+    // 全宽度统一的分页目的地：底部悬浮玻璃导航栏是唯一导航形态。
     val navigationItems = remember(appState.language) {
         listOf(
-            NavigationItem(UIConstants.PAGE_TITLES[0], MiuixIcons.Symbol.HomeScreen.toImageVector()),
-            NavigationItem(UIConstants.PAGE_TITLES[1], MiuixIcons.Symbol.Photos.toImageVector()),
-            NavigationItem(UIConstants.PAGE_TITLES[2], MiuixIcons.Symbol.DecorationMaintenance.toImageVector()),
-            NavigationItem(UIConstants.PAGE_TITLES[3], MiuixIcons.Symbol.Book.toImageVector()),
-            NavigationItem(UIConstants.PAGE_TITLES[4], MiuixIcons.Symbol.Layers.toImageVector()),
-            NavigationItem(UIConstants.PAGE_TITLES[5], MiuixIcons.Symbol.AppSettings.toImageVector()),
+            EgNavItem(label = UIConstants.PAGE_TITLES[0], icon = MiuixIcons.Symbol.HomeScreen.toImageVector()),
+            EgNavItem(label = UIConstants.PAGE_TITLES[1], icon = MiuixIcons.Symbol.Photos.toImageVector()),
+            EgNavItem(label = UIConstants.PAGE_TITLES[2], icon = MiuixIcons.Symbol.DecorationMaintenance.toImageVector()),
+            EgNavItem(label = UIConstants.PAGE_TITLES[3], icon = MiuixIcons.Symbol.Book.toImageVector()),
+            EgNavItem(label = UIConstants.PAGE_TITLES[4], icon = MiuixIcons.Symbol.Layers.toImageVector()),
+            EgNavItem(label = UIConstants.PAGE_TITLES[5], icon = MiuixIcons.Symbol.AppSettings.toImageVector()),
         )
     }
 
     val egPopupDeck = rememberEgPopupDeckState()
-    DisposableEffect(egPopupDeck) {
-        egPopupDeck.onEvent = { action, phase, message, fields ->
-            EgDebugTrace.event(action, phase, message, fields)
-        }
-        onDispose { egPopupDeck.onEvent = null }
-    }
     MainScreenBackHandler(mainPagerState, navigator)
 
     val isWideScreen = shouldShowSplitPane()
-    val hasNavigationRail = isWideScreen && appState.showNavigationBar
-    // Plain rails occupy a column; glass rails overlay the page.
-    val useGlassSidebar = hasNavigationRail && appState.navigationRailStyle == 1
-    val expandSidebar = shouldExpandNavigationRail()
-    val sidebarState = rememberGlassNavigationRailState(initialExpanded = expandSidebar)
-    LaunchedEffect(expandSidebar) { sidebarState.expanded = expandSidebar }
-    val primaryTitleAlpha: () -> Float = remember(useGlassSidebar, sidebarState) {
-        if (useGlassSidebar) {
-            { sidebarState.progress }
-        } else {
-            { 1f }
-        }
-    }
-    val topAppBarCenterObstructionStart: () -> Dp = remember(useGlassSidebar, sidebarState) {
-        if (useGlassSidebar) {
-            {
-                if (!sidebarState.expanded && sidebarState.collapsedWidth > 0.dp) {
-                    sidebarState.collapsedStart
-                } else {
-                    Dp.Unspecified
-                }
-            }
-        } else {
-            DefaultTopAppBarCenterObstructionStart
-        }
-    }
-    LaunchedEffect(useGlassSidebar, sidebarState.expanded) {
-        mainPagerState.snapTransitions = useGlassSidebar && sidebarState.expanded
-    }
-    val sidebarBackdrop = if (useGlassSidebar) rememberBlurBackdrop() else null
-    // Blur needs a recorded page layer; otherwise use the surface color.
+    // 宽屏只影响页面内容自适应；导航栏在任何宽度都是同一条底部悬浮玻璃导航栏。
     val pageInsets = rememberAppPageInsets(
         hostPadding = padding,
-        startAlreadyReserved = hasNavigationRail && !useGlassSidebar,
-        overlayStart = {
-            if (useGlassSidebar) {
-                (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * sidebarState.progress
-            } else {
-                0.dp
-            }
-        },
-        searchTop = {
-            if (useGlassSidebar) {
-                (GlassNavigationRailDefaults.CollapsedTop + GlassNavigationRailDefaults.CollapsedHeight + 4.dp) * (1f - sidebarState.progress)
-            } else {
-                0.dp
-            }
-        },
+        startAlreadyReserved = false,
+        overlayStart = { 0.dp },
+        searchTop = { 0.dp },
     )
     val topLayer = remember { TopLayerState() }
     val popupBackdrop = rememberBlurBackdrop()
@@ -318,7 +206,7 @@ fun AppContent(
         LocalMainPagerState provides mainPagerState,
         LocalIsWideScreen provides isWideScreen,
         LocalTopAppBarTitleAlpha provides DefaultTopAppBarTitleAlpha,
-        LocalTopAppBarCenterObstructionStart provides topAppBarCenterObstructionStart,
+        LocalTopAppBarCenterObstructionStart provides DefaultTopAppBarCenterObstructionStart,
         LocalAppPageInsets provides pageInsets,
     ) {
         // Match platform screen corners; multi-window has no outer screen corner.
@@ -358,112 +246,53 @@ fun AppContent(
             else -> NavSwipeDirection.LeftToRight
         }
 
-        var suppressNavTransition by remember { mutableStateOf(false) }
-        LaunchedEffect(navigator.backStack.size, navigator.backStack.lastOrNull()) {
-            if (suppressNavTransition) {
-                delay(50.milliseconds)
-                suppressNavTransition = false
-            }
-        }
         val navTransition = when {
-            suppressNavTransition -> InstantNavTransition
             appState.navTransitionStyle == 2 -> NavTransitions.Expansion
             isCrossActivityStyle -> CrossActivityTransition
             else -> NavTransitions.MiuixDefault
         }
 
-        // Keep overlays above page content and the glass rail.
+        // Keep overlays above page content.
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
         ) {
             CompositionLocalProvider(LocalTopLayer provides topLayer) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        if (hasNavigationRail && !useGlassSidebar) {
-                            PersistentNavigationRail(
-                                navigationItems = navigationItems,
-                                mainPagerState = mainPagerState,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                // Plain rails consume the inset; glass rails reserve it in page content.
-                                .then(
-                                    if (hasNavigationRail && !useGlassSidebar) {
-                                        Modifier.consumeWindowInsets(
-                                            pageInsets.windowInsets.only(WindowInsetsSides.Start),
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .then(
-                                    if (useGlassSidebar) {
-                                        Modifier.background(MiuixTheme.colorScheme.surface)
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .then(if (isWideScreen) Modifier.clipToBounds() else Modifier),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .then(
-                                        if (sidebarBackdrop != null) {
-                                            Modifier.layerBackdrop(sidebarBackdrop)
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .then(
-                                        if (popupBackdrop != null) {
-                                            Modifier.layerBackdrop(popupBackdrop)
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
-                            ) {
-                                AppNavHost(
-                                    modifier = Modifier.fillMaxSize(),
-                                    backStack = backStack,
-                                    navigator = navigator,
-                                    transition = navTransition,
-                                    effects = effects,
-                                    swipeBackDirection = swipeBackDirection,
-                                    padding = pageInsets.safeInsets.asPaddingValues(),
-                                    navigationItems = navigationItems,
-                                    mainPagerState = mainPagerState,
-                                    primaryTitleAlpha = primaryTitleAlpha,
-                                )
-                            }
-                            if (useGlassSidebar) {
-                                PersistentGlassNavigationRail(
-                                    navigationItems = navigationItems,
-                                    mainPagerState = mainPagerState,
-                                    backdrop = sidebarBackdrop,
-                                    state = sidebarState,
-                                    onBeforeNavigate = { suppressNavTransition = true },
-                                )
-                            }
-                        }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (popupBackdrop != null) {
+                                    Modifier.layerBackdrop(popupBackdrop)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
+                        AppNavHost(
+                            modifier = Modifier.fillMaxSize(),
+                            backStack = backStack,
+                            navigator = navigator,
+                            transition = navTransition,
+                            effects = effects,
+                            swipeBackDirection = swipeBackDirection,
+                            padding = pageInsets.safeInsets.asPaddingValues(),
+                            navigationItems = navigationItems,
+                            mainPagerState = mainPagerState,
+                        )
                     }
                     TopLayerHost(topLayer)
                     EgPopupDeckHost(
                         state = egPopupDeck,
                         backdrop = popupBackdrop,
                     )
-                    // 牌堆与底部导航栏同层：牌堆覆盖页面时，紧凑布局的底部导航栏仍作为同级浮层显示在最上方，
-                    // 可正常点击切页，不会被牌堆遮罩 / 模糊盖住。仅「悬浮牌堆」态（未铺满）渲染这层副本：
+                    // 牌堆与底部导航栏同层（固定交互规则，不是设置项）：牌堆覆盖页面时，底部悬浮导航栏仍作为同级浮层
+                    // 显示在最上方，可正常点击切页，不会被牌堆遮罩 / 模糊盖住。仅「悬浮牌堆」态（未铺满）渲染这层副本：
                     // 卡片上拉展开为完整窗口期间（拖动展开、松手展开动画、展开态保持、收起回牌堆过渡）隐藏，
                     // 收起回到牌堆后恢复；平时仍由页面 Scaffold 的 bottomBar 承担，保持页面内容区原有底部留白不变。
                     if (
-                        !isWideScreen &&
                         backStack.lastOrNull() is Route.Main &&
-                        appState.showNavigationBar &&
                         egPopupDeck.isShowing &&
                         !egPopupDeck.isExpansionActive
                     ) {
@@ -479,10 +308,11 @@ fun AppContent(
                                     onClick = {},
                                 ),
                         ) {
-                            // 传 null backdrop：这层位于牌堆遮罩之上，使用稳定的实色导航栏底，不依赖底层页面模糊采样。
-                            NavigationBar(
-                                navigationItems = navigationItems,
-                                mainPagerState = mainPagerState,
+                            // 这层位于牌堆遮罩之上：backdrop = null 使用稳定的实底回退外观，不依赖底层页面模糊采样。
+                            EgNavigationBar(
+                                items = navigationItems,
+                                selectedIndex = mainPagerState.selectedPage,
+                                onSelect = { mainPagerState.animateToPage(it) },
                                 backdrop = null,
                             )
                         }
@@ -522,9 +352,8 @@ private fun AppNavHost(
     effects: NavDisplayEffects,
     swipeBackDirection: NavSwipeDirection,
     padding: PaddingValues,
-    navigationItems: List<NavigationItem>,
+    navigationItems: List<EgNavItem>,
     mainPagerState: MainPagerState,
-    primaryTitleAlpha: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     NavDisplay(
@@ -536,7 +365,7 @@ private fun AppNavHost(
     ) {
         entry<Route.Main>(swipeDismiss = swipeBackDirection) {
             CompositionLocalProvider(
-                LocalTopAppBarTitleAlpha provides primaryTitleAlpha,
+                LocalTopAppBarTitleAlpha provides DefaultTopAppBarTitleAlpha,
                 LocalTopAppBarCenterObstructionStart provides DefaultTopAppBarCenterObstructionStart,
             ) {
                 Home(
@@ -560,8 +389,11 @@ private fun AppNavHost(
         entry<Route.License>(swipeDismiss = swipeBackDirection) {
             LicensePage(padding = padding)
         }
-        entry<Route.Logs>(swipeDismiss = swipeBackDirection) {
-            LogPage(padding = padding)
+        entry<Route.EglcPanel>(swipeDismiss = swipeBackDirection) {
+            EglcPanelDemoPage(padding = padding)
+        }
+        entry<Route.EgmPanel>(swipeDismiss = swipeBackDirection) {
+            EgmPanelDemoPage(padding = padding)
         }
         entry<Route.Navigation>(swipeDismiss = swipeBackDirection) { route ->
             val index = remember(route) {
@@ -591,118 +423,13 @@ private fun AppNavHost(
     }
 }
 
-/** Persistent rail for wide layouts. */
-@Composable
-private fun PersistentNavigationRail(
-    navigationItems: List<NavigationItem>,
-    mainPagerState: MainPagerState,
-) {
-    val appState = LocalAppState.current
-    val navigator = LocalNavigator.current
-    val page = mainPagerState.selectedPage
-    val expandRail = shouldExpandNavigationRail()
-    val railState = rememberNavigationRailState(
-        initialValue = if (expandRail) NavigationRailValue.Expanded else NavigationRailValue.Collapsed,
-    )
-    LaunchedEffect(expandRail) {
-        if (expandRail) railState.expand() else railState.collapse()
-    }
-    NavigationRail(
-        modifier = Modifier
-            .background(MiuixTheme.colorScheme.surface)
-            .windowInsetsPadding(LocalAppPageInsets.current.windowInsets.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
-        defaultWindowInsetsPadding = false,
-        state = railState,
-    ) {
-        navigationItems.forEachIndexed { index, item ->
-            NavigationRailItem(
-                selected = page == index,
-                onClick = {
-                    navigator.popUntil { it is Route.Main }
-                    mainPagerState.animateToPage(index)
-                },
-                icon = item.icon,
-                label = item.label,
-                badge = navigationItemBadge(index, appState.showNavigationBarBadge),
-            )
-        }
-    }
-}
-
-/** Floating glass rail over the page's start edge. */
-@Composable
-private fun PersistentGlassNavigationRail(
-    navigationItems: List<NavigationItem>,
-    mainPagerState: MainPagerState,
-    backdrop: LayerBackdrop?,
-    state: GlassNavigationRailState,
-    onBeforeNavigate: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val appState = LocalAppState.current
-    val navigator = LocalNavigator.current
-    val currentRoute = navigator.backStack.lastOrNull()
-    val page = mainPagerState.selectedPage
-    val items = remember(navigationItems, appState.showNavigationBarBadge) {
-        navigationItems.mapIndexed { index, item ->
-            GlassNavigationItem(
-                icon = item.icon,
-                label = item.label,
-                badge = navigationItemBadge(index, appState.showNavigationBarBadge),
-            )
-        }
-    }
-    val secondaryRoutes = remember {
-        listOf(
-            Route.Component(ComponentDemo.Preferences),
-        )
-    }
-    val secondaryItems = remember(appState.language) {
-        listOf(
-            GlassNavigationItem(icon = MiuixIcons.Symbol.Custom.toImageVector(), label = tr("Preferences")),
-        )
-    }
-    val selectedIndex = when (currentRoute) {
-        is Route.Main -> page
-
-        else -> {
-            val secondaryIndex = secondaryRoutes.indexOf(currentRoute)
-            if (secondaryIndex >= 0) items.size + secondaryIndex else -1
-        }
-    }
-    GlassNavigationRail(
-        items = items,
-        selectedIndex = selectedIndex,
-        onSelect = { index ->
-            if (index < items.size) {
-                if (currentRoute !is Route.Main) {
-                    onBeforeNavigate()
-                    navigator.popUntil { route -> route is Route.Main }
-                }
-                mainPagerState.animateToPage(index)
-            } else {
-                val targetRoute = secondaryRoutes[index - items.size]
-                if (currentRoute != targetRoute) {
-                    onBeforeNavigate()
-                    navigator.popUntil { route -> route is Route.Main }
-                    navigator.push(targetRoute)
-                }
-            }
-        },
-        backdrop = backdrop,
-        modifier = modifier.windowInsetsPadding(LocalAppPageInsets.current.windowInsets),
-        state = state,
-        secondaryItems = secondaryItems,
-        defaultWindowInsetsPadding = false,
-    )
-}
-
 @Composable
 private fun Home(
-    navigationItems: List<NavigationItem>,
+    navigationItems: List<EgNavItem>,
     mainPagerState: MainPagerState,
 ) {
-    val isWideScreen = LocalIsWideScreen.current
+    val appState = LocalAppState.current
+    val backdrop = rememberBlurBackdrop()
     val pagerContent = remember(mainPagerState.pagerState) {
         movableContentOf<PaddingValues, Modifier> { pagerPadding, pagerModifier ->
             AppPager(
@@ -712,77 +439,15 @@ private fun Home(
             )
         }
     }
-    Scaffold {
-        if (isWideScreen) {
-            WideScreenContent(
-                pagerContent = pagerContent,
-            )
-        } else {
-            CompactScreenLayout(
-                navigationItems = navigationItems,
-                mainPagerState = mainPagerState,
-                pagerContent = pagerContent,
-            )
-        }
-    }
-}
-
-@Composable
-private fun WideScreenContent(
-    pagerContent: @Composable (PaddingValues, Modifier) -> Unit,
-) {
-    val appState = LocalAppState.current
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize(),
-        contentWindowInsets = LocalAppPageInsets.current.contentInsets,
-        floatingActionButton = {
-            FloatingActionButton(
-                show = appState.showFloatingActionButton,
-                style = appState.floatingActionButtonStyle,
-            )
-        },
-        floatingActionButtonPosition = appState.floatingActionButtonPosition.toFabPosition(),
-        floatingToolbar = {
-            FloatingToolbar(
-                showFloatingToolbar = appState.showFloatingToolbar,
-                floatingToolbarOrientation = appState.floatingToolbarOrientation,
-                style = appState.floatingToolbarStyle,
-            )
-        },
-        floatingToolbarPosition = appState.floatingToolbarPosition.toToolbarPosition(),
-    ) { padding ->
-        val pagePadding by remember(padding) {
-            derivedStateOf {
-                PaddingValues(
-                    top = padding.calculateTopPadding(),
-                    bottom = padding.calculateBottomPadding(),
-                )
-            }
-        }
-        // Pages own horizontal safe areas; the pager stays full width for backdrop recording.
-        pagerContent(
-            pagePadding,
-            Modifier.imePadding(),
-        )
-    }
-}
-
-@Composable
-private fun CompactScreenLayout(
-    navigationItems: List<NavigationItem>,
-    mainPagerState: MainPagerState,
-    pagerContent: @Composable (PaddingValues, Modifier) -> Unit,
-) {
-    val appState = LocalAppState.current
-    val backdrop = rememberBlurBackdrop()
+    // 所有屏幕宽度共用同一套底部悬浮玻璃导航栏；宽屏只由 EgNavigationBar 内部做最大宽度 / 边距 / insets 适配。
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = LocalAppPageInsets.current.safeInsets,
         bottomBar = {
-            NavigationBar(
-                navigationItems = navigationItems,
-                mainPagerState = mainPagerState,
+            EgNavigationBar(
+                items = navigationItems,
+                selectedIndex = mainPagerState.selectedPage,
+                onSelect = { mainPagerState.animateToPage(it) },
                 backdrop = backdrop,
             )
         },
@@ -809,141 +474,6 @@ private fun CompactScreenLayout(
                 innerPadding,
                 Modifier.imePadding(),
             )
-        }
-    }
-}
-
-@Composable
-private fun NavigationBar(
-    navigationItems: List<NavigationItem>,
-    mainPagerState: MainPagerState,
-    backdrop: LayerBackdrop?,
-) {
-    val appState = LocalAppState.current
-    val blurActive = appState.enableBlur && backdrop != null && isRuntimeShaderSupported()
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
-    val page = mainPagerState.selectedPage
-
-    AnimatedVisibility(
-        visible = appState.showNavigationBar,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
-    ) {
-        AnimatedVisibility(
-            visible = !appState.useFloatingNavigationBar,
-            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-        ) {
-            Box(
-                modifier = Modifier
-                    .then(
-                        if (blurActive) {
-                            Modifier.textureBlur(
-                                backdrop = backdrop,
-                                shape = RectangleShape,
-                                blurRadius = 25f,
-                                colors = BlurDefaults.blurColors(
-                                    blendColors = listOf(
-                                        BlendColorEntry(color = MiuixTheme.colorScheme.surface.copy(0.8f)),
-                                    ),
-                                ),
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .background(barColor)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    ),
-            ) {
-                NavigationBar(
-                    modifier = Modifier,
-                    color = barColor,
-                    mode = NavigationBarDisplayMode.entries[appState.navigationBarMode],
-                ) {
-                    navigationItems.forEachIndexed { index, item ->
-                        NavigationBarItem(
-                            selected = page == index,
-                            onClick = { mainPagerState.animateToPage(index) },
-                            icon = item.icon,
-                            label = item.label,
-                            badge = navigationItemBadge(index, appState.showNavigationBarBadge),
-                        )
-                    }
-                }
-            }
-        }
-        if (appState.useFloatingNavigationBar) {
-            val floatingBarColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer
-            val floatingBarShape = RoundedCornerShape(FloatingToolbarDefaults.CornerRadius)
-            val isDark = isInDarkTheme()
-            val floatingStroke: EdgeStroke = remember(isDark) {
-                if (isDark) EdgeStrokes.MiddleDark else EdgeStrokes.MiddleLight
-            }
-            Box {
-                when (appState.floatingNavigationBarStyle) {
-                    1 -> {
-                        val glassItems = remember(navigationItems, appState.showNavigationBarBadge) {
-                            navigationItems.mapIndexed { index, item ->
-                                GlassNavigationItem(
-                                    icon = item.icon,
-                                    label = item.label,
-                                    badge = navigationItemBadge(index, appState.showNavigationBarBadge),
-                                )
-                            }
-                        }
-                        GlassNavigationBar(
-                            items = glassItems,
-                            selectedIndex = page,
-                            onSelect = { mainPagerState.animateToPage(it) },
-                            backdrop = if (blurActive) backdrop else null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp),
-                        )
-                    }
-
-                    else -> {
-                        FloatingNavigationBar(
-                            modifier = if (blurActive) {
-                                Modifier
-                                    .textureBlur(
-                                        backdrop = backdrop,
-                                        shape = floatingBarShape,
-                                        blurRadius = 25f,
-                                        colors = BlurDefaults.blurColors(
-                                            blendColors = listOf(
-                                                BlendColorEntry(color = MiuixTheme.colorScheme.surfaceContainer.copy(0.6f)),
-                                            ),
-                                        ),
-                                    )
-                                    .edgeStroke(
-                                        shape = floatingBarShape,
-                                        stroke = floatingStroke,
-                                    )
-                            } else {
-                                Modifier
-                            },
-                            color = floatingBarColor,
-                            horizontalAlignment = FloatingNavigationBarAlignment.fromInt(appState.floatingNavigationBarPosition)
-                                .toAlignment(),
-                        ) {
-                            navigationItems.forEachIndexed { index, item ->
-                                FloatingNavigationBarItem(
-                                    selected = page == index,
-                                    onClick = { mainPagerState.animateToPage(index) },
-                                    icon = item.icon,
-                                    label = item.label,
-                                    badge = navigationItemBadge(index, appState.showNavigationBarBadge),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -1078,20 +608,6 @@ private fun Int.toToolbarPosition(): ToolbarPosition = when (this) {
     else -> ToolbarPosition.BottomCenter
 }
 
-private fun FloatingNavigationBarAlignment.toAlignment(): Alignment.Horizontal = when (this) {
-    FloatingNavigationBarAlignment.Center -> CenterHorizontally
-    FloatingNavigationBarAlignment.Start -> Alignment.Start
-    FloatingNavigationBarAlignment.End -> Alignment.End
-}
-
-/** Optional demo badge for a navigation item. */
-private fun navigationItemBadge(index: Int, show: Boolean): (@Composable () -> Unit)? = when {
-    !show -> null
-    index == 1 -> ({ Badge { Text("8") } })
-    index == 3 -> ({ Badge() })
-    else -> null
-}
-
 @Composable
 fun AppPager(
     padding: PaddingValues,
@@ -1125,7 +641,7 @@ fun AppPager(
         flingBehavior = flingBehavior,
         beyondViewportPageCount = 1,
         pageContent = { page ->
-            // Pages out of view don't follow a sidebar's morph.
+            // Pages out of view keep the last page insets while a pager drag is in flight.
             val hidden = remember(pagerState, page) {
                 computedStateOf {
                     abs(page - pagerState.currentPage - pagerState.currentPageOffsetFraction) >= 1f
@@ -1206,7 +722,6 @@ class MainPagerState(
 
     var isNavigating by mutableStateOf(false)
         private set
-    var snapTransitions by mutableStateOf(false)
 
     private var navJob: Job? = null
 
@@ -1221,11 +736,7 @@ class MainPagerState(
         navJob = coroutineScope.launch {
             val myJob = coroutineContext.job
             try {
-                if (snapTransitions) {
-                    pagerState.scrollToPage(targetIndex)
-                } else {
-                    pagerState.springAnimateToPage(targetIndex)
-                }
+                pagerState.springAnimateToPage(targetIndex)
             } finally {
                 if (navJob == myJob) {
                     isNavigating = false
@@ -1251,11 +762,3 @@ fun rememberMainPagerState(
 ): MainPagerState = remember(pagerState, coroutineScope) {
     MainPagerState(pagerState, coroutineScope)
 }
-
-private val InstantNavTransition: NavTransition = navGraphicsTransition(
-    opaqueDepth = 1f,
-    dismissDirection = NavSwipeDirection.None,
-    motion = NavMotion(
-        programmatic = NavSettleSpec.Tween(durationMillis = 0, easing = LinearEasing),
-    ),
-) {}

@@ -45,19 +45,4 @@ fun shouldShowThreePanes(): Boolean {
 }
 
 @Composable
-fun shouldExpandNavigationRail(): Boolean {
-    val windowInfo = LocalWindowInfo.current
-    val density = LocalPlatformDensity.current ?: LocalDensity.current
-    return remember(windowInfo, density) {
-        computedStateOf {
-            val containerSize = windowInfo.containerSize
-            with(density) {
-                val widthDp = containerSize.width.toDp()
-                widthDp >= 1200.dp
-            }
-        }
-    }.value
-}
-
-@Composable
 expect fun isInMultiWindowMode(): Boolean

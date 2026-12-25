@@ -222,7 +222,7 @@ fun MainPage(
             }
         }
         if (glassTopBar) {
-            // Above the floating glass sidebar, which overlays the page in wide layouts.
+            // Drawn above the page content so glass menus stay above the bottom floating navigation bar.
             TopLayer {
                 MainPageGlassMenus(
                     menuState = menuState,

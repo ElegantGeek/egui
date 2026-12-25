@@ -20,7 +20,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 
 /**
- * A full-window layer drawn above the app chrome, such as the floating glass sidebar.
+ * A full-window layer drawn above the app chrome.
  *
  * Glass popups are drawn inline in their page and placed in window coordinates, so chrome that
  * overlays the pages would cover them. A page lifts them here with [TopLayer] instead.
