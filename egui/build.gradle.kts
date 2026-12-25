@@ -1,5 +1,5 @@
 // EGUI SDK — Compose + Miuix 风格的 EGUI 自有组件库（KMP 库，commonMain，Android 目标）。
-// 单模块单 artifact：Maven 坐标 com.elegantgeek.egui:egui:0.6.0；公共 API 名保持 Eg*，
+// 单模块单 artifact：Maven 坐标 com.elegantgeek.egui:egui:0.8.0；公共 API 名保持 Eg*，
 // 包名 / namespace 保持 com.elegantgeek.egui.ext（迁移自原 egui-ext）。
 plugins {
     alias(libs.plugins.androidKotlinMultiplatformLibrary)
@@ -24,6 +24,7 @@ kotlin {
         }
         minSdk = BuildConfig.MIN_SDK
         namespace = "com.elegantgeek.egui.ext"
+        withHostTest {}
     }
 
     sourceSets {
@@ -32,6 +33,9 @@ kotlin {
             implementation(projects.miuixBlur)
             implementation(projects.miuixGlass)
             implementation(libs.jetbrains.compose.foundation)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }

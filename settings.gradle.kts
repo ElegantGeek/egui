@@ -34,7 +34,13 @@ plugins {
 
 dependencyResolutionManagement {
     repositories {
-        google()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         if (System.getenv("CI") == "true") {
             maven("https://maven-central.storage-download.googleapis.com/maven2")
         }
@@ -56,8 +62,6 @@ include(":miuix-icons-symbol")
 include(":miuix-nav")
 include(":miuix-window")
 
-// ---- EGUI 自有部分 ----
-include(":egui-app")
-include(":egui-app:shared")
+// ---- EGUI 自有 SDK（只交付组件库，不含 Demo / 示例 app）----
 include(":egui-native")
 include(":egui")

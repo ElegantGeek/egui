@@ -1,0 +1,717 @@
+{
+  "schema": 1,
+  "name": "EGUI Miuix 0.9.5 simplification",
+  "eguiVersion": "0.8.0",
+  "upstream": {
+    "repository": "https://github.com/compose-miuix-ui/miuix",
+    "tag": "v0.9.5-rc06",
+    "commit": "5c732e1181e5d7d1d19b36fcd1c93fdc6cc5014e",
+    "libraryVersion": "0.9.5"
+  },
+  "generatedBy": "tools/build_egui_simplify.py",
+  "scope": {
+    "rootFiles": [
+      "build.gradle.kts",
+      "settings.gradle.kts",
+      "gradle.properties",
+      ".gitignore"
+    ],
+    "rootDirs": [
+      "build-logic",
+      "gradle",
+      "spotless"
+    ],
+    "miuixModules": [
+      "miuix-blur",
+      "miuix-core",
+      "miuix-glass",
+      "miuix-icons-symbol",
+      "miuix-material",
+      "miuix-nav",
+      "miuix-preference",
+      "miuix-squircle",
+      "miuix-ui",
+      "miuix-window"
+    ],
+    "eguiDirs": [
+      "egui",
+      "egui-native"
+    ],
+    "excludedDirs": [
+      ".git",
+      ".gradle",
+      ".idea",
+      ".kotlin",
+      "build",
+      "generated",
+      "node_modules"
+    ]
+  },
+  "requiredFiles": [
+    "egui/build.gradle.kts",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgNavigationBar.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgTheme.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupDeck.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEglcPanel.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
+    "egui-native/build.gradle.kts"
+  ],
+  "stats": {
+    "overlay": 95,
+    "deletions": 20
+  },
+  "deletions": [
+    {
+      "path": "build-logic/src/main/kotlin/GenerateVersionInfoTask.kt",
+      "baselineSha256": "4eba30943dd8ee8f42a3a9ccb3c45e71cfbec878d54765152af4e6eb0c2fb6d3"
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationBar.kt",
+      "baselineSha256": "e477e5b45b377f1cb19cfaf1b5c3a0a786e24134b0440255454f66f9c94e3182"
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationBarLayout.kt",
+      "baselineSha256": "923a292826ce69a619b99109ec3e4e665be044f772a0886d1cb62e0b0e128b46"
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationIndicator.kt",
+      "baselineSha256": "b4469c8fa1a684beb8db634998b6668e8af49b0e5043ebc720741365f90bfe39"
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationRail.kt",
+      "baselineSha256": "e341047282049c3ebc1d75fac409fc64aa06fb0c61fc287e7248a45dbe317bec"
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/NavigationRailInteraction.kt",
+      "baselineSha256": "b7fa7c2c977b44568861554631b3fb0a0570c312297189be6abf95fc98939e64"
+    },
+    {
+      "path": "miuix-glass/src/commonTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationDragTest.kt",
+      "baselineSha256": "4908b215dec34d788dd0542db46278603733287c7e2d6c23fa0e98c30a0ea255"
+    },
+    {
+      "path": "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationActionTest.kt",
+      "baselineSha256": "d0ab3b43e955a3ebf016cd6d97d69994d83a199dc9529f526f5f14fad0577edf"
+    },
+    {
+      "path": "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationBarInteractionTest.kt",
+      "baselineSha256": "a20651e8fe98851b5024e7ec27838d7b8f383d0dd278ebbc3e39b9867df3dcdb"
+    },
+    {
+      "path": "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationBlurTest.kt",
+      "baselineSha256": "e0f63675104218f279104b6627b4f61617c2ff17bc885824f62dbb3f3cced917"
+    },
+    {
+      "path": "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationColorTest.kt",
+      "baselineSha256": "fa3b0af0b9b84451250f8c121d85f875b908467ff1bc4fcb7459444c0e54fdca"
+    },
+    {
+      "path": "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationRailBadgeTest.kt",
+      "baselineSha256": "7bfd56accedfeac5486ed983c7e2dec8ff4cc73679efd30b5bc17666ee7447e9"
+    },
+    {
+      "path": "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationRailInteractionTest.kt",
+      "baselineSha256": "b9f1c8b1ebd1a9cb8b4f85b9062e54ba3f15128c7209f9e982fadc69fb46f3f5"
+    },
+    {
+      "path": "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationRailTest.kt",
+      "baselineSha256": "835475e62f379721cb0139c596dafc3c8b1f3e815e07bddcf12a4ada4301c6c2"
+    },
+    {
+      "path": "miuix-squircle/src/androidMain/kotlin/top/yukonga/miuix/kmp/squircle/internal/AlphaImageBitmap.android.kt",
+      "baselineSha256": "c8cb542ca10b4a498f4320120806cda1d3e6d48acbf12ab59dc9e18d655a7394"
+    },
+    {
+      "path": "miuix-squircle/src/commonMain/kotlin/top/yukonga/miuix/kmp/squircle/internal/AlphaImageBitmap.kt",
+      "baselineSha256": "5e7dce32c564c602042a2f4699fbdd5cc5c3d458076d9cb8ea24a99782c9070d"
+    },
+    {
+      "path": "miuix-squircle/src/skikoMain/kotlin/top/yukonga/miuix/kmp/squircle/internal/AlphaImageBitmap.skiko.kt",
+      "baselineSha256": "bbcf58a07e25511b6e3865b917c2143502ab0f9d54b96c087443465c34044a43"
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/NavigationBar.kt",
+      "baselineSha256": "ba7e5515b59f8f6dc6df4d8aa1c1aa72e40b64a9e12795e43b3640022b569409"
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/NavigationRail.kt",
+      "baselineSha256": "3faf9b1802bec237f70038321782b3ac4c559f01eb8b73872297272bc5c071cb"
+    },
+    {
+      "path": "miuix-ui/src/commonTest/kotlin/top/yukonga/miuix/kmp/basic/NavigationBarItemColorsTest.kt",
+      "baselineSha256": "7afced500eea21dc1b5d48b13d519e509813f6e7ce33aef8a8ce6a76c89240fb"
+    }
+  ],
+  "overlay": [
+    {
+      "path": ".gitignore",
+      "sha256": "22270a93ff332c25732817580a238d1d180982e6e9558ef64374ff48f59c2f9c",
+      "baselineSha256": "cd4a97b1133b8fede3677f03d1284d095a9aba95e0553c5d962d62d3dd2d973e",
+      "mode": 420
+    },
+    {
+      "path": "build-logic/src/main/kotlin/BuildConfig.kt",
+      "sha256": "87cab788e7591988a15cb6e9057988846206647b19fbc89588bb3659a1354705",
+      "baselineSha256": "f0478f3ced392a98bb0ea26475a5944c8ce0ebff4bbb8f5f7a3b044c7b62dcc8",
+      "mode": 420
+    },
+    {
+      "path": "build-logic/src/main/kotlin/GenerateSymbolIconsTask.kt",
+      "sha256": "d53a1b654a7ae51fe2e51c8014e5a57e355b72f5f108993002e0845cb544879f",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "build-logic/src/main/kotlin/module.egui-publication.gradle.kts",
+      "sha256": "3486a96104708d208b1b1d608c8d2d5666aeed04eda068b5ef8d07a9f8bc30f0",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "build-logic/src/main/kotlin/module.spotless.gradle.kts",
+      "sha256": "205272f348e9ef0759711a81c78efe4252a7259f3bb272978baccbd774fcbb2c",
+      "baselineSha256": "c6f78bb1ab651fc856ef1a59d20457f690106fa1f2e6c6e5d1e108e3883c0e41",
+      "mode": 420
+    },
+    {
+      "path": "build.gradle.kts",
+      "sha256": "d9e37251f35c16b511d136e1f168eb23b17fa36436f1df3735c66dd61c0f6c77",
+      "baselineSha256": "b10f96ffd80902492ba8825eb87e2162d2858f1f48eeb239c07de1da78388f27",
+      "mode": 420
+    },
+    {
+      "path": "egui-native/NOTICE.md",
+      "sha256": "093a760fa67b78cf69f51126b50613207dd5743965abb6652711e819d626ce19",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/build.gradle.kts",
+      "sha256": "838a4465c732acdbb33c811238f252de7e8a7dac2fd0eb65d6e0706c51bd7062",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/consumer-rules.pro",
+      "sha256": "79b745d611844032e849bcd9ddb6dbc3f477b79a35bcf73fab2e1260713eb7b9",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/docs/ARCHITECTURE.md",
+      "sha256": "7de32c0ac2aa5e5e0d14c3478c85885ef3a6321ef313ef657b7bc4b629056c26",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/docs/COMPONENTS.md",
+      "sha256": "32a3810af96e5c21bcd76bc6b1e5c51644e7859bd8b8f93a9626834962bfc7d6",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/docs/DESIGN-TOKENS.md",
+      "sha256": "7c6564fc7f27cf61f78ad8c3f13a4fd8f156f6c1199ae793db7b06f3c08fd207",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/docs/MIGRATION.md",
+      "sha256": "82f808b92b0e4e734e301fd203c507a3fe6f06f042c408e675b25da8b3b64dd9",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgAfterLayout.kt",
+      "sha256": "909de4c343ebf602026368725b4c4182e0a3307def104c5d277f194c7a2948fb",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgBackdrop.kt",
+      "sha256": "492372be8b51b9ac8756f415628e8a30424426be472917dba2c93e5f18d2797e",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgBlur.kt",
+      "sha256": "70f2df2d6c83cfad4edb41be4df6273e38e47e9c641e823fc4936cb2de4877bc",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgButtons.kt",
+      "sha256": "04f107d89482937b9111e92df2c710a68c6542b099128805bf18a6b4dae7aea3",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgCardDeck.kt",
+      "sha256": "4bf7935169a29077f8c1eb3a1beab5f466c4ad09f0be44861bc7eba45e82dc5a",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgCardParts.kt",
+      "sha256": "a6a7c847f1e9d59a977ed8df7f7125836bfad75d74802d8e4c1d4ef0c666163b",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgColor.kt",
+      "sha256": "fdb4ed56711cfb7f22da486fbc3cbb966ddaa32a7eabc8b9e411fe52cb73b0a5",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgDeckPose.kt",
+      "sha256": "ee230adb27334f8bd328c5966272e7f3226864b6e0be737df0da05d022c0dbf6",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgDock.kt",
+      "sha256": "6b8728c05b74a0420b39f940e903332e6c0768920bc7a05c71caf2c4c2889318",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgDockGeometry.kt",
+      "sha256": "2dcfb82631895db803c624febc7f51dca5695cf112d867b7e79631685779c874",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgGlassPanel.kt",
+      "sha256": "f2fc78b923f1a7703f0dd14a78399efd079c751522d61c2e82ba4567002f9e62",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgLiquidGlass.kt",
+      "sha256": "e843445e27fe0f4327bf6781bff5feeaede0f05baed6ddeae79e22256e8bb215",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgMath.kt",
+      "sha256": "6d6afb970147902372ac48b4069d96eaf2bbe9ade09a43eb5b72cefcc6fd9852",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgMorphView.kt",
+      "sha256": "d4c7bc8e64cbe9d0c42e0a12183354ae2e367f698e5411c592f98dd82d1bdc8a",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgPage.kt",
+      "sha256": "82d2606ef99eaa5456fe5ccb4ddb6771271f6e1ed211cf95a4397e81a89a16d8",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgRows.kt",
+      "sha256": "34ba7be2e334dfc2af34b30712e1e83694d02337662d42cd5457612162de0cd6",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgShell.kt",
+      "sha256": "cb432e24f17a345049d5075b7a2d718eeeb53b980216c6f592301ca7229cc493",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgSplitGroup.kt",
+      "sha256": "01519360327ca3e3d107e59adc557815919e6bcd84838d34dca67307291dde79",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgSwipeRow.kt",
+      "sha256": "f0fa66f745426d22baf6567a3440c50617e6e32fc22ac0acad2c31bb9a327245",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgTheme.kt",
+      "sha256": "0bee9eaf6f1e9dee5d9b17acee5adfc61e66ab9741868d5be7fa1c4282230492",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/main/java/com/elegantgeek/egui/EgTokens.kt",
+      "sha256": "1a4deab1d9f765028016efcc0229478f51ee1b09904fe18d87b84578a43bf236",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/test/java/com/elegantgeek/egui/EgBlurTest.kt",
+      "sha256": "822070f9552f5e152df8280abd7128198cc15a999b9e03bc08dc71c95a5432f5",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/test/java/com/elegantgeek/egui/EgColorTest.kt",
+      "sha256": "56a5e86de17f2309005608858e03a54c037dccc3109a507b8bd02afd4ce934da",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/test/java/com/elegantgeek/egui/EgDeckPoseTest.kt",
+      "sha256": "e930c5343fd54e776f4413a32fb64603eecf30f7d5c9f7927c1fe3ea8a537607",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/test/java/com/elegantgeek/egui/EgDockGeometryTest.kt",
+      "sha256": "364175cb87e8749c63071dba0ff1b563f1eb4c345dc896102bcebd4e2d39b828",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/test/java/com/elegantgeek/egui/EgMathTest.kt",
+      "sha256": "e90b1e6b92deec9e314f62bf7da536ce9f37144a61f7e1db6d0a0ceb6e558175",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui-native/src/test/java/com/elegantgeek/egui/EgTokensTest.kt",
+      "sha256": "ab75382aa42bdd95bbce8b832baa5c27a54bc3007468697f11eb29e2a2d623e9",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/build.gradle.kts",
+      "sha256": "3fe0a0b726176e1dfe2f3381dbb9dae2422c4e6006d41a8cc1a1df8d1fca9f11",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgDeckTouchRouter.kt",
+      "sha256": "3c65bfc52ef78e69cfc81bf7f479475b15e26553aa198f567fdff424f8b4ee54",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEglcPanel.kt",
+      "sha256": "4c9c4d6bf2be727b0749488c2cb5fe9daa6bb2410fc9e9e9d1905fc6493afdb8",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
+      "sha256": "814182973fb55f96b747b50765f0e1c9d931770e1e3fd77c104a9ad06b9f6496",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgExpandGesture.kt",
+      "sha256": "cfbbd6500184d11d956e02fcf2a7a231e8ee7b115fcf7cc73320a7860a1f337c",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgNavigationBar.kt",
+      "sha256": "33559c6e97b5aad4f78cad9fa2dd147f309e40aa4c0e353d6acec73fe84d689a",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupDeck.kt",
+      "sha256": "50001a5ef09a88b29b9d6be31aa20478308fb116162a27229cd5bda528f86501",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupEdgeGesture.kt",
+      "sha256": "7641679e0025888b4ee2773d6bc39cd7a66f3fbbe4f6722c381b4428c0b0dc31",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupExpandScale.kt",
+      "sha256": "e2be8f819de733f18342d81a19b4449c7032065e20394336fc4e3451441586bf",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgTheme.kt",
+      "sha256": "8b0a09debc6584274fa8b8e874a4a6ff8b6c04718292e1dd62de6bd8f1bf9c23",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgTokens.kt",
+      "sha256": "1382f1426012767ec3792419b6e53785db4b64047030404b3f22864d5eed329e",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "egui/src/commonTest/kotlin/com/elegantgeek/egui/ext/EgThemeTest.kt",
+      "sha256": "69992d4b45a502f9284d93c067e4e2823f9f5bb80f486a0b5b5e97212ef48bec",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "gradle.properties",
+      "sha256": "bb8ff3f579bf027d12de1a8663ddb8e74f75b68aa4ef34ddd04aabbadd262c60",
+      "baselineSha256": "cf1d7e2884a08a164c4ccd2f1c0b2781fde3b79224183d04a15dbb782e2da659",
+      "mode": 420
+    },
+    {
+      "path": "gradle/libs.versions.toml",
+      "sha256": "d8ed7f998e2599b5a6384a943e0813e1f31cec8de0cbb4a587aaaa45630980c5",
+      "baselineSha256": "c9ac2effd3e715b1fb0375cce075069adae71467f803214c0c5a806fb920586d",
+      "mode": 420
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.properties",
+      "sha256": "7a22847ecfc6610a051ab36d1f0e94895f62309e7481c1a2d3c1796e0d3f244e",
+      "baselineSha256": "167684dd5d3408df3a4c62192d50c29f89bb2544cda2c783cfa9713d8a8fd80a",
+      "mode": 420
+    },
+    {
+      "path": "miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/LayerBackdropModifier.kt",
+      "sha256": "9aefb286b9955cd561d820de4572613002f9d467040a7ae4a1cde091f0392bcc",
+      "baselineSha256": "8a3ed966360da336a2464c4900ee45d00acbdca7685b940bc594711bfbdc6cb6",
+      "mode": 420
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassFloatingActionButton.kt",
+      "sha256": "56ccf88a07e0fe232e52c7207e21fb44c60aec77d93db6f5b4a81eb0f349710a",
+      "baselineSha256": "831317e0567edf9312e51410490b5d35463035632868b077f6c6d6c74ba31de1",
+      "mode": 420
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassIconButton.kt",
+      "sha256": "220967d76fcab4e65ac566d1892cfe0edd7026b9e1e8153ffe1818fe14c51c78",
+      "baselineSha256": "ca6a3f3c81a5afc477984244c54717cc14bcf2fa2ef4afbb2e1d26c427ad9597",
+      "mode": 420
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassIconDropdownMenu.kt",
+      "sha256": "d3d630699585b474717300dda8f933be31211df399519e32c1e519948b5ecfe7",
+      "baselineSha256": "3d81e7e25ddab223caac168bec4c200a2e462aa108d080fc0daaba626ff7e257",
+      "mode": 420
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassPopupSurface.kt",
+      "sha256": "dafa5c766e561944ab0ceb92b2355803ec2aff44ac25bc5839fca4c6f5e97ca1",
+      "baselineSha256": "4c1776a3b12f9884880b42808c5d9f58cc41e8f013222763a7715d26234c6e7e",
+      "mode": 420
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassSearchOverlay.kt",
+      "sha256": "eb00b8120c78d647bab21b62df7682e1121194b9b0da9943f696f0e6d845ca58",
+      "baselineSha256": "41625f890a357aa45658eb5be94b1dd2f43a2d06494bbfb34d89a5541d07c623",
+      "mode": 420
+    },
+    {
+      "path": "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/NavigationDragTarget.kt",
+      "sha256": "70274d8f83d856cf7cf90b8306bdba824746344a16b230c40c2fe353a9ebbb5c",
+      "baselineSha256": "21f9cc5f4192ad838cabe4bd897ef979b459d721eef22e9311e607db4266b8bd",
+      "mode": 420
+    },
+    {
+      "path": "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassRecompositionTest.kt",
+      "sha256": "435012b8a206de5a5a2d8a5daa07d4f98d082cb23b5909611301003287bda761",
+      "baselineSha256": "a1438ebaf4f68a74155ec2ef8a2143de637d2689e9376d49d90f8818445a2b18",
+      "mode": 420
+    },
+    {
+      "path": "miuix-icons-symbol/src/commonMain/kotlin/top/yukonga/miuix/kmp/icon/symbol/InfoFill.kt",
+      "sha256": "9dd6ce7dc84526b4cf4ed9f1ca22bb5a253de33cc8659ce6f02505450dc68fe9",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "miuix-icons-symbol/tools/generate_symbols.py",
+      "sha256": "f48646d21d0a729210c01ea8c266d8da975e94a24a16e1787ea7a2985493348d",
+      "baselineSha256": "07dc84ae2982bf56421766cf0054a93f3e658ce5eb3f82f57ad024551d9684a7",
+      "mode": 493
+    },
+    {
+      "path": "miuix-preference/src/commonMain/kotlin/top/yukonga/miuix/kmp/preference/SliderPreference.kt",
+      "sha256": "b113eb14ef25f4ccf73e51251ed7fff30faeda73f008ddda3db0ef6eab2e600c",
+      "baselineSha256": "3142cfa6c24202e1f3bd8d317add134993195802325fff73d3634da1966d8ac5",
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/build.gradle.kts",
+      "sha256": "fc5f873d63024ff1fd5949839fd868998dbfd6462ad2f1f8b71233d061a70984",
+      "baselineSha256": "e23c16bca5df7ea3578fcb49130a06f2546da378f837852cb05e259d955e0780",
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/src/androidMain/baselineProfiles/baseline-prof.txt",
+      "sha256": "398e061e104b9d705cba367fa8aea3c17d636fa93b475fe2107c6da6f6d42bc2",
+      "baselineSha256": "e097410d1f328c77af6e17932c05c3dcbc9d95ef9916a2424b9fba163dfccca7",
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/src/androidMain/kotlin/top/yukonga/miuix/kmp/squircle/SquircleInnerStroke.android.kt",
+      "sha256": "65b198637f7e4656acf3d5fd9bd68002e9a0c0cd4a54af69f6945ed9805f9778",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/src/androidMain/kotlin/top/yukonga/miuix/kmp/squircle/SquircleUniforms.android.kt",
+      "sha256": "938efe5a08a65b1d82c8df781eb32af833a02ca3933031cc2f82d645b5f66a00",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/src/commonMain/kotlin/top/yukonga/miuix/kmp/squircle/SquircleBackground.kt",
+      "sha256": "31d0c57d797a6f4a6fcb255fb5af01ff9a22f199e460f412edc3149f5634f2b6",
+      "baselineSha256": "1e2f1d0c968cb45d665cf4eee31ed98ec1272db42583eeaa76077dc614ec3c27",
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/src/commonMain/kotlin/top/yukonga/miuix/kmp/squircle/SquircleBorder.kt",
+      "sha256": "e986d60363aba4a60d51cd024ec46f15352a2125fdcd7b9825c39eee6ae9f37a",
+      "baselineSha256": "96eae6a2ce49f7b6b2dd96a6f812e3b4a4d184acc955ab6b0abb32079880caa3",
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/src/commonMain/kotlin/top/yukonga/miuix/kmp/squircle/SquirclePath.kt",
+      "sha256": "dfd938ca3fab21c4c9c2ed2a4eeeb4444ae68931a1a8c48515af7511c3cc1ef4",
+      "baselineSha256": "03d7976fec39b2b2b26335be277d19f08ab8b230e68f2ff1c995a2ad7700ce69",
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/src/desktopTest/kotlin/top/yukonga/miuix/kmp/squircle/SquircleModifierTest.kt",
+      "sha256": "acf35d350a0b4e6aa005871465fc8c06044c6fbbcd75f725ce72725bb253a4e8",
+      "baselineSha256": "eafb9014be11f833f943039edecbf0bb5e2e5411d96414a763e7cb126f19f422",
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/src/desktopTest/kotlin/top/yukonga/miuix/kmp/squircle/SquirclePathConvexityTest.kt",
+      "sha256": "2b466aa524939f637391e371e0c85dbb7b1fd47fd8f99feffea2ce617967c1f6",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/src/skikoMain/kotlin/top/yukonga/miuix/kmp/squircle/SquircleInnerStroke.skiko.kt",
+      "sha256": "878bb088bc1cf7294f8af7151a45f29eefcefb761bbfcdca3fa6bcce1ad05d3f",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "miuix-squircle/src/skikoMain/kotlin/top/yukonga/miuix/kmp/squircle/SquircleUniforms.skiko.kt",
+      "sha256": "89f4fdd20a2f028e69e138580817d1497a1ef6a49390b67db4ba26274fe01c07",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/build.gradle.kts",
+      "sha256": "c384cd4416de0adb30b6901f07b82b341a11487d1dd85926c74adbf84128522a",
+      "baselineSha256": "a76bac24d2749647a11e1bf27b17fd469d2678aa13b0ce89f3e5b249bb2d1d94",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/androidMain/kotlin/top/yukonga/miuix/kmp/window/WindowComponentHost.android.kt",
+      "sha256": "e00e26f0537a5141e5210d556ec337fbf92d44e3692415e904cacc4cdd8df993",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/ColorPalette.kt",
+      "sha256": "8e6b406c49c0d292d0439645f81f2e9f2b48bfc20faec5d43354849d7585e521",
+      "baselineSha256": "0799371f89a7d45794ebbe11e59064be534fb2881bab30df90b1262d14a421e9",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/ColorPicker.kt",
+      "sha256": "890958da1f620db05421863e4e23b3fc72dde7070c7f93f12f01fd8b96e04c54",
+      "baselineSha256": "2d1a15d468cee97d2de562a43b4eab17132246728ede97faaa0e4ec9081f09b6",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/NumberPicker.kt",
+      "sha256": "61fa3dbd005be51d9a7a7240873db933b60d4e7e2d2ebc8b9be4dd537356295b",
+      "baselineSha256": "725b34264605cb789aa02c6139f87e556b0d3466a97403375afea6b9680c1704",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/Slider.kt",
+      "sha256": "a4df5115510da7df16f496c72f4f902831e7563a22ea137d458e045a98ec7aa1",
+      "baselineSha256": "ee995ce6d7814ff24b5de0ad9072b3949a5f4b9ab0650d1cf3d2a37ce08bd3bc",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/Snackbar.kt",
+      "sha256": "7e351460068651097764e6fd7cab12dbe10aea186d504a966f5ae15f6259ca7e",
+      "baselineSha256": "f592c7a9abccd5dd9f24b05cd0a3656c41240dd86aced8acf347e3cb96510b19",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/layout/BottomSheetContentLayout.kt",
+      "sha256": "09c588eb03ebef3d6d14af08d33df883f067627b7f31b078f5e919e088127bc2",
+      "baselineSha256": "6e6be9881fed6c7517b78811763dae5e175519e2d90085ac00d70193c0bc88e4",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/layout/CascadingListPopupLayout.kt",
+      "sha256": "b10e4ed10f53c71565db1988fba43d0e2760816e6d602e7bcf6434e34f166ca9",
+      "baselineSha256": "9bea89286414373a3c0ca2c07461cc94a00a086d4dfa015af36aa9ae38cf3aad",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/layout/DialogContentLayout.kt",
+      "sha256": "5646bfb3a33a09005c0ce795fb5c6fc7a6e137179b8e4e080696ffd95497180b",
+      "baselineSha256": "537b4cab25a332b555a5785d88b9d20e87faf04a35f11fb4294aaef0cede02e7",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/layout/SheetMotion.kt",
+      "sha256": "6a3eb828d00fa74c0c06d599cdce7023de2f1e3188e0cfe7eda2aa0a8e58182d",
+      "baselineSha256": "653a797b2cfb8c5cbf40bfc78d53fbf44a4d91299831c01881ff42dc27e4ef67",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/window/WindowComponentHost.kt",
+      "sha256": "ac7b379b82677846557eb44a95e32e5412b95097ba3d0a5f4135ddb18de4358f",
+      "baselineSha256": "1983d11f9b736214f8152da04bf24f0619d2a94375b0bf051e43fc46e44ce51b",
+      "mode": 420
+    },
+    {
+      "path": "miuix-ui/src/skikoMain/kotlin/top/yukonga/miuix/kmp/window/WindowComponentHost.skiko.kt",
+      "sha256": "d3bde77d7ab02f13f4c1fdb9bc52ee3add9f855e391c50bcd85aa76104200b3f",
+      "baselineSha256": null,
+      "mode": 420
+    },
+    {
+      "path": "miuix-window/src/desktopMain/kotlin/top/yukonga/miuix/kmp/window/internal/MiuixWindowContentDecoration.kt",
+      "sha256": "dc8e83fefc9ea74485c31a8cb2ffc505b824d496ab8010b93a18fb18567a4bba",
+      "baselineSha256": "762022b856c164ddcbc43d6cc04703862244995a74bcd3191804321de2cb88f9",
+      "mode": 420
+    },
+    {
+      "path": "miuix-window/src/desktopMain/kotlin/top/yukonga/miuix/kmp/window/platform/linux/LinuxMiuixDialogWindowFrame.kt",
+      "sha256": "e0badcc9d26c6222c5e6f01cec9c6175be72b44e5775369ac6bc5da6173d6b03",
+      "baselineSha256": "e0cffdcb4a82661d3e8963701f1bbbaf00a34b51b7f78db12e838e3556ea3392",
+      "mode": 420
+    },
+    {
+      "path": "miuix-window/src/desktopMain/kotlin/top/yukonga/miuix/kmp/window/platform/linux/LinuxMiuixWindowFrame.kt",
+      "sha256": "13bf8f4a46b641da7a68672981bc9626d1ff6721e88d5511f3e7a352401ad6a8",
+      "baselineSha256": "5277eaeba3fbaac57710d7417b2c97923b9c1ae6d29428e5f4935e7d1bdfad98",
+      "mode": 420
+    },
+    {
+      "path": "miuix-window/src/desktopMain/kotlin/top/yukonga/miuix/kmp/window/platform/macos/MacOSWindowVibrancy.kt",
+      "sha256": "1d0c371cd983cae4475d497db67801337d8609592887792a5f2a74ebdcf3f4d3",
+      "baselineSha256": "89ac414fce7fb7c79e30f893f98917ab48342d7f1da51ec7c4ce768bc2eff687",
+      "mode": 420
+    },
+    {
+      "path": "settings.gradle.kts",
+      "sha256": "1030d3e86ba153c381d48d5a7b331bb8c2d786afb78d887b749cbdfe1c8de0d7",
+      "baselineSha256": "9863f89ca3b73e3ba02c73fb289a33978aaf7625eadf397658945ece40ca3d9a",
+      "mode": 420
+    }
+  ]
+}
