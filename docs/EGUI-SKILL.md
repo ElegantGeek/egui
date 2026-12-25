@@ -1,8 +1,8 @@
 ---
 name: egui
-description: "V1.4.0 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI SDK 0.7.0（com.elegantgeek.egui:egui:0.7.0）的 Eg* 组件：Gradle 依赖、MiuixTheme 前置、EgPopupDeck 牌堆接线、EgNavigationBar 唯一底部悬浮导航栏、EgEglcPanel / EgEgmPanel 纯 UI 面板接入、固定主题色与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgNavItem、EgEglcPanel、EgEgmPanel、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用。"
+description: "V1.4.1 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI SDK 0.7.1（com.elegantgeek.egui:egui:0.7.1）的 Eg* 组件：Gradle 依赖、MiuixTheme 前置、EgPopupDeck 牌堆接线、EgNavigationBar 唯一底部悬浮导航栏、EgEglcPanel / EgEgmPanel 纯 UI 面板接入、固定主题色与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgNavItem、EgEglcPanel、EgEgmPanel、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用。"
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
   category: "workflow"
   tags: "egui, sdk, android, compose, popupdeck, navigation, panel, miuix"
   owner: "ElegantGeek"
@@ -10,27 +10,28 @@ metadata:
 
 # EGUI — 接入与使用 EGUI SDK
 
-职责边界：这是 EGUI SDK 的接入与使用手册。EGUI 是固定以 Miuix 为上游的 fork 分支，在 Miuix 基线上增加自有能力：`EgPopupDeck` 牌堆（`com.elegantgeek.egui:egui:0.7.0`，包名 `com.elegantgeek.egui.ext`，前缀 `Eg*`）、唯一底部悬浮导航栏 `EgNavigationBar`、两个纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`，以及固定主题色选择（默认绿色 `#36D167`，7 套预设色，无默认/系统壁纸动态取色，亮/暗/跟随系统仍走 MiuixTheme）。按 SDK 实际公共 API 在宿主工程完成依赖、主题色、接线、弹卡、导航栏、面板、文案与排障；仅 Android 目标。SDK 里有什么就对接什么，API 或行为异常以 SDK 源码与实物为准。
+职责边界：这是 EGUI SDK 的接入与使用手册。EGUI 是固定以 Miuix 为上游的 fork 分支，在 Miuix 基线上增加自有能力：`EgPopupDeck` 牌堆（`com.elegantgeek.egui:egui:0.7.1`，包名 `com.elegantgeek.egui.ext`，前缀 `Eg*`）、唯一底部悬浮导航栏 `EgNavigationBar`、两个纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`，以及固定主题色选择（默认绿色 `#36D167`，7 套预设色，无默认/系统壁纸动态取色，亮/暗/跟随系统仍走 MiuixTheme）。按 SDK 实际公共 API 在宿主工程完成依赖、主题色、接线、弹卡、导航栏、面板、文案与排障；仅 Android 目标。SDK 里有什么就对接什么，API 或行为异常以 SDK 源码与实物为准。
 
 ## 键
 
 - `H` = 宿主工程根；未给先问或读上下文，缺省用占位，不猜。
 - `R` = EGUI 源码仓库根（`https://github.com/ElegantGeek/egui`，本地 clone 则用本地路径）；查 EGUI SDK 读 `R/README.md`、`R/docs/EGUI-SKILL.md` 与 `R/egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/`。
-- `V` = SDK 版本，基线 `0.7.0`；宿主 / prompt / `R` 出现其他版本号或冲突 → 以 `R` 的 `README.md` 与 Release 实物为准，先同步本 skill 再执行，不按 prompt 直接改坐标。
+- `V` = SDK 版本，基线 `0.7.1`；宿主 / prompt / `R` 出现其他版本号或冲突 → 以 `R` 的 `README.md` 与 Release 实物为准，先同步本 skill 再执行，不按 prompt 直接改坐标。
 
-## 事实快照（EGUI SDK 0.7.0）
+## 事实快照（EGUI SDK 0.7.1）
 
-- 坐标：`com.elegantgeek.egui:egui:0.7.0`（KMP 根；Gradle 经 `.module` 的 `available-at` 解析到 `egui-android:0.7.0`，含 `-sources.jar`）。
-- 获取：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.7.0> 或 `EGUI-0.7.0-maven.zip`（解压即本地 maven 仓库，只含 `com/elegantgeek/egui/**`，**不含 Miuix jar**）；本地产物 `<EGUI 构建产物目录>/EGUI-0.7.0-maven.zip`、`<R>/build/repository/local/com/elegantgeek/egui/`；源码仓重新发布：`./gradlew -Prelease :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain`。
+- 坐标：`com.elegantgeek.egui:egui:0.7.1`（KMP 根；Gradle 经 `.module` 的 `available-at` 解析到 `egui-android:0.7.1`，含 `-sources.jar`）。
+- 获取：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.7.1> 或 `EGUI-0.7.1-maven.zip`（解压即本地 maven 仓库，只含 `com/elegantgeek/egui/**`，**不含 Miuix jar**）；本地产物 `<EGUI 构建产物目录>/EGUI-0.7.1-maven.zip`、`<R>/build/repository/local/com/elegantgeek/egui/`；源码仓重新发布：`./gradlew -Prelease :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain`。
 - 传递依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.5`（api）、`miuix-blur:0.9.5`（runtime）、`miuix-glass:0.9.5`（runtime）、`org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`。**Miuix 0.9.5 是 `R` 内 vendored 版本，Maven Central 只有 `0.9.5-rc06`，无法从 Central 解析**；消费者须在 `R` 执行 `./gradlew -Prelease :miuix-core:publishToMavenLocal :miuix-squircle:publishToMavenLocal :miuix-material:publishToMavenLocal :miuix-icons-symbol:publishToMavenLocal :miuix-ui:publishToMavenLocal :miuix-blur:publishToMavenLocal :miuix-glass:publishToMavenLocal --no-daemon --console=plain`，把 Miuix 0.9.5 发布到本机 mavenLocal，宿主 repositories 加 `mavenLocal()`（或把上述模块各自 `build/repository/local` 合并进 EGUI maven 仓库目录，只配该本地仓）。这只是依赖来源仓库；宿主 dependencies **只声明 EGUI 坐标**，不单独引入 Miuix、不改其版本。
 - 环境：Kotlin 2.5.0 · Compose Multiplatform 1.13 · Miuix 0.9.5 · AGP 9.5.3 · JDK 21 · minSdk 26 / compileSdk·targetSdk 37；仅 Android 目标。
 - 主题色：EGUI 固定预设色，默认绿 `#36D167`；可选 绿 `#36D167` / 蓝 `#3482FF` / 紫 `#7C4DFF` / 黄 `#FFB21D` / 橙 `#FF5722` / 粉 `#E91E63` / 青 `#00BCD4`。无 Default / 系统壁纸动态取色；亮 / 暗 / 跟随系统用 `MiuixTheme(controller = ThemeController(colorSchemeMode = MonetLight/MonetDark/MonetSystem, keyColor = 具体色值, colorSpec = ThemeColorSpec.Spec2021, paletteStyle = ThemePaletteStyle.TonalSpot, isDark = …))` 派生整套 `MiuixTheme.colorScheme`。
+- Demo 信息架构（0.7.1）：EGUI 页（底部 EGUI tab，`EguiPage`）集中承载全部 EGUI 自有内容，分区顺序：Popup Deck（牌堆演示 + 交互说明）→ EGLC Panel 分区（`Route.EglcPanel`）→ EGM Panel 分区（`Route.EgmPanel`）→ Fixed Theme Color 分区（「主题设置 / Theme Settings」进入 `Route.ThemeSettings`，7 套固定预设色，默认绿 `#36D167`）→ Other 分区（Navigation test / MultiScaffold Test / Nested Navigation Test / Overscroll + Load More Test）。Settings 页 Other 分组仅 About，EGLC / EGM 面板入口已从 Settings 删除；Settings 其它分组（Language / FPS / Theme Settings / Layout）不变。0.7.1 仅调整 Demo 信息架构，SDK 公共 API 与行为不变。
 
 ## 流程（接入线）
 
 1. **确认目标**：用 `V` 的 EGUI SDK 接入 / 使用 / 排障 → 第 2 步；改 SDK 源码或发版打包 → 转 egr。出口：场景确认。
 2. **取现状**：读 `H` 的 `settings.gradle.kts` / 根 `build.gradle.kts` / 目标模块 `build.gradle.kts`、主题入口（`MiuixTheme` 所在处）、Activity / 根 Composable、已有返回键接线；确认 SDK 来源（maven zip 路径、本地仓库、`~/m2` 或源码模块），缺的只问一次。出口：仓库路径、模块、主题入口、根 Composable、返回键方案齐。
-3. **加依赖**：repositories 加 `maven { url = uri("<EGUI-0.7.0-maven 解压目录>") }` 与 `mavenLocal()`（Miuix 0.9.5 已按事实快照发布到本机；或配合并后的单一本地仓）；目标模块**只加** `implementation("com.elegantgeek.egui:egui:0.7.0")`，不单独声明 Miuix；核对能解析 Miuix 0.9.5、foundation 1.13.0、kotlin-stdlib 2.5.0，minSdk ≥ 26，JDK 21，Kotlin 2.5.0 / Compose 1.13；用 `backdrop` 模糊时核对 `miuix-blur`（上游文档称 Android 需 minSdk 33，`backdrop = null` 自动走实底回退）。出口：宿主 Gradle 构建通过。
+3. **加依赖**：repositories 加 `maven { url = uri("<EGUI-0.7.1-maven 解压目录>") }` 与 `mavenLocal()`（Miuix 0.9.5 已按事实快照发布到本机；或配合并后的单一本地仓）；目标模块**只加** `implementation("com.elegantgeek.egui:egui:0.7.1")`，不单独声明 Miuix；核对能解析 Miuix 0.9.5、foundation 1.13.0、kotlin-stdlib 2.5.0，minSdk ≥ 26，JDK 21，Kotlin 2.5.0 / Compose 1.13；用 `backdrop` 模糊时核对 `miuix-blur`（上游文档称 Android 需 minSdk 33，`backdrop = null` 自动走实底回退）。出口：宿主 Gradle 构建通过。
 4. **固定主题色与前置主题**：主题入口用 `MiuixTheme(controller = …)`，`ThemeController` 必须传具体预设 `keyColor`（默认绿 `#36D167`，不传 null、不回退系统壁纸取色）；亮/暗/跟随系统用 `MonetLight/MonetDark/MonetSystem` 并带 `ThemeColorSpec.Spec2021`、`ThemePaletteStyle.TonalSpot`。含 `EgPopupDeckHost` / `EgNavigationBar` / 面板组件的子树必须在 `MiuixTheme` 之下（组件颜色 / 文字层级读 `MiuixTheme.colorScheme` / `textStyles`，无独立兜底）；edge-to-edge 与系统栏由宿主 Activity 自行处理，SDK 不调。出口：固定主题色与主题层级就位。
 5. **接线牌堆**：根级 `rememberEgPopupDeckState()` 建一次 → `CompositionLocalProvider(LocalEgPopupDeck provides deck)` → 原有内容之后的覆盖 `Box` 挂 `EgPopupDeckHost(state = deck, modifier = …, backdrop = null|LayerBackdrop)`（铺满父容器，无文案参数）→ 宿主自接返回键：`enabled / isBackEnabled = deck.canHandleBack`、`onBack / onBackCompleted = deck.handleBack()`（`BackHandler` / `NavigationBackHandler` 按宿主体系）。出口：空牌堆可编译启动。
 6. **弹卡与操作**：页面 `LocalEgPopupDeck.current`（可空）→ `push(title, subtitle, rows = listOf(EgCardRow(title, subtitle, status, dotColor, statusColor)), badge, cancelText, confirmText, onCancel, onConfirm)` 弹卡并打开排队窗口；`dismissTop()` / `dismissCard(id)` / `clear()` / `clearImmediately()` / `hide()` / `expandTop()` / `collapseExpanded()` / `handleBack()` / `goNext()` / `goPrevious()`；审计接 `deck.onEvent = { action, phase, message, fields -> … }`。`onCancel` / `onConfirm` 只写业务，宿主随后自动 `dismissCard(card.id)`，回调里不要再 dismiss。出口：弹卡、按钮、上滑关闭、横滑切卡、横条上拉展开、点空白收起都走通。
@@ -50,10 +51,10 @@ metadata:
 
 Gradle 接入：
 ```kotlin
-// 根 build.gradle.kts 或 settings.gradle.kts（解压 EGUI-0.7.0-maven.zip 后的目录）
-repositories { maven { url = uri("/path/to/EGUI-0.7.0-maven") } }
+// 根 build.gradle.kts 或 settings.gradle.kts（解压 EGUI-0.7.1-maven.zip 后的目录）
+repositories { maven { url = uri("/path/to/EGUI-0.7.1-maven") } }
 
-dependencies { implementation("com.elegantgeek.egui:egui:0.7.0") }
+dependencies { implementation("com.elegantgeek.egui:egui:0.7.1") }
 ```
 
 固定主题色（EGUI 预设色，默认绿 #36D167；不读取系统壁纸）：
@@ -188,7 +189,7 @@ EgEglcPanel(
 | `EgEgmPanel` | `@Composable fun EgEgmPanel(state: EgEgmPanelState, texts: EgEgmPanelTexts, onStart: () -> Unit, onStop: () -> Unit, onRefresh: () -> Unit, modifier: Modifier = Modifier)`；UI：运行状态卡 + 启停 / 刷新、监听地址 / 端口、ADB 转发命令与连接提示、工具列表（只读徽标 / 空态 / 加载态 / 错误条），宽屏并排 |
 | `EgEgmPanelState` | `running = false`、`host: String = ""`、`port: Int? = null`、`adbCommand: String = ""`、`connectionHint: String? = null`、`tools: List<EgEgmTool> = emptyList()`、`isLoading = false`、`isBusy = false`、`error: String? = null`、`statusMessage: String? = null`、`lastRefreshed: String? = null` |
 | `EgEgmTool` / `EgEgmPanelTexts` | `EgEgmTool(name: String, description: String, readOnly: Boolean = true)`；`EgEgmPanelTexts` 16 字段，无默认文案，宿主全量注入 |
-| 面板边界 | 两组件不含真实日志 SDK、文件读写、采集 / 查询 / 导出 / 清空实现，也不含服务端 / 客户端、端口监听、工具调用、网络或启停实现；数据 / 状态经参数传入、动作经回调上抛、文案经 `texts` 注入；Demo 入口 Settings → Other →「EGLC 面板 / EGLC Panel」「EGM 面板 / EGM Panel」，用内存假数据演示 |
+| 面板边界 | 两组件不含真实日志 SDK、文件读写、采集 / 查询 / 导出 / 清空实现，也不含服务端 / 客户端、端口监听、工具调用、网络或启停实现；数据 / 状态经参数传入、动作经回调上抛、文案经 `texts` 注入；Demo 入口 EGUI 页 → EGLC Panel / EGM Panel 分区（「打开 EGLC 面板演示 / Open EGLC Panel demo」「打开 EGM 面板演示 / Open EGM Panel demo」进入 `Route.EglcPanel` / `Route.EgmPanel` 演示页），用内存假数据演示 |
 
 ## 手势硬参数
 

@@ -172,6 +172,7 @@ PANEL_DEMO_PAGES = [
      "EgmPanelDemoPage", "EgEgmPanel("),
 ]
 SETTINGS_PAGE = ROOT / "egui-app/shared/src/commonMain/kotlin/SettingsPage.kt"
+EGUI_PAGE = ROOT / "egui-app/shared/src/commonMain/kotlin/EguiPage.kt"
 ROUTE_FILE = ROOT / "egui-app/shared/src/commonMain/kotlin/navigation/Route.kt"
 APP_CONTENT = ROOT / "egui-app/shared/src/commonMain/kotlin/AppContent.kt"
 PANEL_TEST = ROOT / "egui-app/src/test/kotlin/com/elegantgeek/egui/app/EgPanelsTest.kt"
@@ -656,11 +657,24 @@ def check_e():
         if "padding" not in t:
             fail(group, f"{rel(p)} 缺少 padding 入参")
 
+    # 0.7.1 信息架构：EGUI 自有内容（两个纯 UI 面板 + 固定主题色）统一从 EGUI 页进入，Settings 页不再出现。
+    if EGUI_PAGE.exists():
+        et = read_text(EGUI_PAGE)
+        for tok in ["Route.EglcPanel", "Route.EgmPanel", "Route.ThemeSettings"]:
+            if tok not in et:
+                fail(group, f"EguiPage 缺少 EGUI 自有入口 {tok}")
+        ok(group, "EguiPage 已提供 EGLC / EGM 面板与固定主题色入口")
+    else:
+        fail(group, f"EguiPage 不存在: {rel(EGUI_PAGE)}")
+
     if SETTINGS_PAGE.exists():
         st = read_text(SETTINGS_PAGE)
-        for tok in ["Route.EglcPanel", "Route.EgmPanel"]:
-            if tok not in st:
-                fail(group, f"SettingsPage 缺少 {tok}")
+        for tok in ["Route.EglcPanel", "Route.EgmPanel", "EglcPanel", "EgmPanel"]:
+            if tok in st:
+                fail(group, f"SettingsPage 仍残留 EGUI 自有入口 {tok}")
+        if "Route.About" not in st:
+            fail(group, "SettingsPage 缺少系统设置项 Route.About")
+        ok(group, "SettingsPage 不再包含 EGLC / EGM 面板入口")
     else:
         fail(group, f"SettingsPage 不存在: {rel(SETTINGS_PAGE)}")
 

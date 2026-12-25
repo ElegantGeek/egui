@@ -1,4 +1,4 @@
-# EGUI 导航栏精简规范与上游同步模板（0.7.0）
+# EGUI 导航栏精简规范与上游同步模板（0.7.0 起，0.7.1 信息架构更新）
 
 > 本文件是 EGUI 对上游 [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) 导航栏做**硬精简**的唯一权威规范，面向未来维护者与 AI：每次同步上游 Miuix 后，按第 5 节「上游同步 SOP」批量处理导航栏精简，并以第 6 节的自动检查脚本验收。
 >
@@ -135,7 +135,7 @@ data class EgNavItem(
 
 - `AppState.kt`：删除导航相关字段 `showNavigationBar`、`navigationRailStyle`、`showNavigationBarBadge`、`navigationBarMode`、`useFloatingNavigationBar`、`floatingNavigationBarPosition`、`floatingNavigationBarStyle`。
 - `AppContent.kt`：删除 `WideScreenContent` / `CompactScreenLayout` 的 rail/侧栏分支、`PersistentNavigationRail`、`PersistentGlassNavigationRail`、`FloatingNavigationBarAlignment`、旧私有 `NavigationBar` 多态实现；所有宽度统一一个 Scaffold `bottomBar = EgNavigationBar(...)`；保留牌堆同层副本规则（2.6）；导航项类型为 `EgNavItem`。
-- `SettingsPage.kt`：删除所有导航相关开关/下拉（`Show NavigationBar`、`Show NavigationRail`、`Sidebar Style`、`Show Navigation Badge`、`NavigationBar Mode`、`Use FloatingNavigationBar`、`FloatingNavigationBar Style`、`FloatingNavigationBar Position`、`IconAndText` / `IconOnly` / `IconWithSelectedLabel` 选项）；新增两个面板入口 `Route.EglcPanel`、`Route.EgmPanel`。
+- `SettingsPage.kt`：删除所有导航相关开关/下拉（`Show NavigationBar`、`Show NavigationRail`、`Sidebar Style`、`Show Navigation Badge`、`NavigationBar Mode`、`Use FloatingNavigationBar`、`FloatingNavigationBar Style`、`FloatingNavigationBar Position`、`IconAndText` / `IconOnly` / `IconWithSelectedLabel` 选项）；不得再放 EGUI 自有入口（EGLC / EGM 面板等统一归 EGUI 页）。
 - **整份 `egui-app` 源码中不得再出现** `rail` / `sidebar` / `侧栏` / `侧边栏` / `导轨` / `NavigationRail` / `GlassNavigationRail` / `GlassNavigationBar` / `FloatingNavigationBar` / `NavigationBarItem` / `showNavigationBar` / `navigationBarMode` / `useFloatingNavigationBar` 等 token（`EgNavigationBar` / `EgNavItem` 除外）。
 - i18n：`i18n/I18n.kt` 的 `ZH_MAP` 删除已删词条 key（见 5.6）。
 
@@ -156,7 +156,7 @@ data class EgNavItem(
 - **Demo 页面与接线**：
   - `egui-app/shared/src/commonMain/kotlin/panel/EglcPanelDemoPage.kt`（`EglcPanelDemoPage(padding)`，调用 `EgEglcPanel(`）；
   - `panel/EgmPanelDemoPage.kt`（`EgmPanelDemoPage(padding)`，调用 `EgEgmPanel(`）；
-  - `navigation/Route.kt` 含 `EglcPanel`、`EgmPanel`；`SettingsPage.kt` 含 `Route.EglcPanel`、`Route.EgmPanel`；`AppContent.kt` 含 `entry<Route.EglcPanel>`、`entry<Route.EgmPanel>`；
+  - `navigation/Route.kt` 含 `EglcPanel`、`EgmPanel`；`EguiPage.kt` 含 `Route.EglcPanel`、`Route.EgmPanel`、`Route.ThemeSettings`（EGUI 自有入口统一归 EGUI 页）；`SettingsPage.kt` 不得含 `Route.EglcPanel` / `Route.EgmPanel`（只保留 `Route.About` 等系统设置项）；`AppContent.kt` 含 `entry<Route.EglcPanel>`、`entry<Route.EgmPanel>`；
   - 测试文件 `egui-app/src/test/kotlin/com/elegantgeek/egui/app/EgPanelsTest.kt` 存在。
 
 ### 4.5 文档四份同步 + 版本
@@ -273,3 +273,11 @@ data class EgNavItem(
   - `ext/EgEgmPanel.kt`（`EgEgmPanel` 等 4 个符号）；
   - Demo：`panel/EglcPanelDemoPage.kt`、`panel/EgmPanelDemoPage.kt`、`EgPanelsTest.kt`。
 - **落地日期**：2026-12-25。
+
+## 8. 0.7.1 信息架构更新记录
+
+- **范围**：仅 demo 信息架构（SDK 公共 API / 行为不变），版本号 0.7.1 / versionCode 27。
+- **EGUI 页（`EguiPage.kt`）**：集中承载全部 EGUI 自有内容入口——Popup Deck 牌堆演示 + 交互说明（保留）；EGLC Panel 分区（`Route.EglcPanel`）；EGM Panel 分区（`Route.EgmPanel`）；Fixed Theme Color 分区（`Route.ThemeSettings`）；随后保留原 Other 测试入口。
+- **Settings 页（`SettingsPage.kt`）**：Other 分组删除 EGLC / EGM 面板入口，仅保留 About。
+- **检查脚本 E 组**：断言 `EguiPage.kt` 含 `Route.EglcPanel` / `Route.EgmPanel` / `Route.ThemeSettings`；`SettingsPage.kt` 不得出现 `Route.EglcPanel` / `Route.EgmPanel` / `EglcPanel` / `EgmPanel`，且保留 `Route.About`。
+- **文档四份**：README / EGUI-SKILL（V1.4.1）及两份外部副本同步至 0.7.1。

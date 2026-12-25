@@ -8,7 +8,11 @@ import com.elegantgeek.egui.ext.EgPopupDeckState
 import com.elegantgeek.egui.ext.LocalEgPopupDeck
 import com.elegantgeek.egui.i18n.EgLocale
 import com.elegantgeek.egui.i18n.tr
+import LocalNavigator
+import component.CardItem
+import component.groupedCardItems
 import component.otherPageSection
+import navigation.Route
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +49,8 @@ import top.yukonga.miuix.kmp.basic.VerticalScrollBar
 import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import utils.AdaptiveTopAppBar
 import utils.BlurredBar
@@ -104,13 +110,14 @@ private fun pushSampleCard(
     )
 }
 
-/** EGUI 独立页：仅展示 `EgPopupDeck` 牌堆演示与交互说明。 */
+/** EGUI 独立页：集中展示 EGUI 自有能力入口（`EgPopupDeck` 牌堆演示与交互说明、EGLC / EGM 纯 UI 面板演示入口、固定主题色入口）及演示页面入口。 */
 @Composable
 fun EguiPage(
     padding: PaddingValues,
 ) {
     val appState = LocalAppState.current
     val isWideScreen = LocalIsWideScreen.current
+    val navigator = LocalNavigator.current
     val topAppBarScrollBehavior = MiuixScrollBehavior()
     val lazyListState = rememberLazyListState()
     val contentUnderTopBar by remember(lazyListState) {
@@ -229,6 +236,84 @@ fun EguiPage(
                         }
                     }
                 }
+
+                item(key = "eguiEglcPanelTitle") {
+                    SmallTitle(text = tr("EGLC Panel", "EGLC 面板"))
+                }
+                groupedCardItems(
+                    keyPrefix = "eguiEglcPanel",
+                    outerTopPadding = 0.dp,
+                    outerBottomPadding = 12.dp,
+                    items = listOf(
+                        CardItem("eguiEglcPanelEntry") {
+                            ArrowPreference(
+                                title = tr("Open EGLC Panel demo", "打开 EGLC 面板演示"),
+                                summary = tr(
+                                    "Pure-UI log viewer: stats, search, level filter, export and clear confirmation (in-memory demo data)",
+                                    "纯 UI 日志查看面板：统计、搜索、级别筛选、导出与清空确认（内存演示数据）",
+                                ),
+                                modifier = Modifier.navTransitionSource(
+                                    Route.EglcPanel,
+                                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                    sourceKey = "eguiEglcPanel",
+                                ),
+                                onClick = { navigator.push(Route.EglcPanel) },
+                            )
+                        },
+                    ),
+                )
+
+                item(key = "eguiEgmPanelTitle") {
+                    SmallTitle(text = tr("EGM Panel", "EGM 面板"))
+                }
+                groupedCardItems(
+                    keyPrefix = "eguiEgmPanel",
+                    outerTopPadding = 0.dp,
+                    outerBottomPadding = 12.dp,
+                    items = listOf(
+                        CardItem("eguiEgmPanelEntry") {
+                            ArrowPreference(
+                                title = tr("Open EGM Panel demo", "打开 EGM 面板演示"),
+                                summary = tr(
+                                    "Pure-UI service panel: run status, ADB forwarding command and tool list (in-memory demo data)",
+                                    "纯 UI 服务面板：运行状态、ADB 转发命令与工具列表（内存演示数据）",
+                                ),
+                                modifier = Modifier.navTransitionSource(
+                                    Route.EgmPanel,
+                                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                    sourceKey = "eguiEgmPanel",
+                                ),
+                                onClick = { navigator.push(Route.EgmPanel) },
+                            )
+                        },
+                    ),
+                )
+
+                item(key = "eguiThemeColorTitle") {
+                    SmallTitle(text = tr("Fixed Theme Color", "固定主题色"))
+                }
+                groupedCardItems(
+                    keyPrefix = "eguiThemeColor",
+                    outerTopPadding = 0.dp,
+                    outerBottomPadding = 12.dp,
+                    items = listOf(
+                        CardItem("eguiThemeColorEntry") {
+                            ArrowPreference(
+                                title = tr("Theme Settings", "主题设置"),
+                                summary = tr(
+                                    "7 fixed presets (default green #36D167); light / dark / follow system follow MiuixTheme",
+                                    "7 套固定预设色（默认绿色 #36D167）；亮 / 暗 / 跟随系统走 MiuixTheme",
+                                ),
+                                modifier = Modifier.navTransitionSource(
+                                    Route.ThemeSettings,
+                                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                    sourceKey = "eguiThemeSettings",
+                                ),
+                                onClick = { navigator.push(Route.ThemeSettings) },
+                            )
+                        },
+                    ),
+                )
 
                 otherPageSection()
                 item(key = "eguiBottomSpacer") { Spacer(modifier = Modifier.height(12.dp)) }

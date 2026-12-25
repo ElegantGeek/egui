@@ -3,7 +3,7 @@
 > Miuix 的固定上游硬分叉分支：在 Miuix 基线上只增加 EGUI 自有能力——`EgPopupDeck` 牌堆、唯一底部悬浮玻璃导航栏 `EgNavigationBar`、两个纯 UI 面板（`EgEglcPanel` / `EgEgmPanel`）与固定主题色（默认绿 `#36D167`，无默认系统壁纸取色）。
 
 EGUI 是 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）的 fork 分支，上游始终固定为 Miuix；Miuix 源码保留原包名与许可声明。在此基础上 EGUI 目前只增加自有能力：
-- **PopupDeck 牌堆**：唯一 Maven artifact `com.elegantgeek.egui:egui:0.7.0`，以 `Eg*` 公共 API 提供牌堆与手势原语；
+- **PopupDeck 牌堆**：唯一 Maven artifact `com.elegantgeek.egui:egui:0.7.1`，以 `Eg*` 公共 API 提供牌堆与手势原语；
 - **唯一导航栏 `EgNavigationBar`**：液态玻璃质感的底部悬浮导航栏，参数与视觉锁定，不提供样式旋钮；
 - **纯 UI 面板**：`EgEglcPanel`（日志查看面板 UI）与 `EgEgmPanel`（MCP 状态面板 UI），数据经参数传入、动作经回调上抛、文案由宿主注入；
 - **固定主题色**：默认绿色 `#36D167`，可在绿 / 蓝 / 紫 / 黄 / 橙 / 粉 / 青 7 套预设色间切换，默认/系统壁纸动态取色已移除；亮 / 暗 / 跟随系统仍走 MiuixTheme。
@@ -12,7 +12,7 @@ EGUI 是 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）的 f
 
 ## 功能
 
-- **单模块 EGUI SDK**：模块 `:egui`，artifact `com.elegantgeek.egui:egui:0.7.0`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`；组件按需 import，不拆分 egui-core / egui-popupdeck 等多模块。
+- **单模块 EGUI SDK**：模块 `:egui`，artifact `com.elegantgeek.egui:egui:0.7.1`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`；组件按需 import，不拆分 egui-core / egui-popupdeck 等多模块。
 - **固定主题色**：默认绿 `#36D167`，7 套预设色（绿 / 蓝 / 紫 / 黄 / 橙 / 粉 / 青），无 Default / 系统壁纸动态取色；亮 / 暗 / 跟随系统用 `ThemeController` + `MiuixTheme` 派生。
 - **弹出式卡片牌堆（`EgPopupDeck`）**：多张叠放、卡片弹入/沉底/浮回、顶部横条上拉展开为完整全屏页（无横条、无收起按钮，返回键退出放大）、点空白直接收起回宿主正常页、再次「新加」重新展开、关闭手势。牌堆显示期间与唯一底部悬浮导航栏同层：导航栏仍显示在牌堆遮罩之上并可点击切页。
 - **唯一导航栏（`EgNavigationBar`）**：移植并锁定上游 Miuix 玻璃导航栏的胶囊材质 / `GlassMotion` 弹簧 / 拖动指示器 / 按压反馈，动画手感保持上游原样；参数白名单只有 `items` / `selectedIndex` / `onSelect` / `modifier` / `backdrop`，无样式、形状、高度、颜色、对齐或显示模式旋钮；选中色与指示器色固定跟随 `MiuixTheme.colorScheme.primary`；任何屏幕宽度下都是同一条底部悬浮导航栏（内部最大宽度 480dp 居中 + 16dp 水平边距 + 系统栏 insets 适配），不切换侧栏 / 导轨形态。
@@ -21,8 +21,8 @@ EGUI 是 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）的 f
 
 ## SDK 与 Demo 的关系
 
-- **SDK**：`egui` 模块（`com.elegantgeek.egui:egui:0.7.0`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`）——唯一交付物，组件按需 import。
-- **Demo**：`egui-app` + `egui-app:shared`（版本同为 0.7.0 / versionCode 26，`applicationId = com.elegantgeek.egui.app`）。它是 **EGUI 全部组件的组装示例 / 验收台**：只通过 `:egui` 的公共 API 把 PopupDeck 全套交互（新加卡片、点空白直接收起、再次新加唤出、横滑切卡、展开 / 收起等）、唯一导航栏与两个面板演示页拼在一起，用来证明把所有 SDK 组件组装起来就是 EGUI 的完整样子。Demo 不是第二套产品线或另一套牌堆代码，后续 SDK 新增组件时继续在 Demo 中拼入展示。
+- **SDK**：`egui` 模块（`com.elegantgeek.egui:egui:0.7.1`，包名 `com.elegantgeek.egui.ext`，公共 API 前缀 `Eg*`）——唯一交付物，组件按需 import。
+- **Demo**：`egui-app` + `egui-app:shared`（版本同为 0.7.1 / versionCode 27，`applicationId = com.elegantgeek.egui.app`）。它是 **EGUI 全部组件的组装示例 / 验收台**：只通过 `:egui` 的公共 API 把 PopupDeck 全套交互（新加卡片、点空白直接收起、再次新加唤出、横滑切卡、展开 / 收起等）、唯一导航栏与两个面板演示页拼在一起，用来证明把所有 SDK 组件组装起来就是 EGUI 的完整样子。Demo 不是第二套产品线或另一套牌堆代码，后续 SDK 新增组件时继续在 Demo 中拼入展示。
 - **SDK 边界**：`egui` 模块只依赖 `miuix-ui`（`api`）、`miuix-blur`（`implementation`）、`miuix-glass`（`implementation`）与 Compose foundation，**不包含也不依赖** App 外壳、真实日志 SDK、JNI、网络服务或任何宿主进程能力。
 
 ## 技术栈 / 目录
@@ -31,14 +31,14 @@ EGUI 是 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）的 f
 
 | 模块 | 说明 |
 | --- | --- |
-| `egui` | **唯一 EGUI SDK**（KMP library，Android 目标；`group = com.elegantgeek.egui`，artifact `egui`，版本 0.7.0；包名 / namespace `com.elegantgeek.egui.ext`）。包含牌堆 `EgPopupDeckHost` / `EgPopupDeckState` / `EgPopupCard` / `EgCardRow` / `LocalEgPopupDeck` / `rememberEgPopupDeckState` 及手势原语；导航栏 `EgNavigationBar` / `EgNavItem`；面板 `EgEglcPanel` / `EgEglcPanelState` / `EgEglcPanelStats` / `EgEglcLogEntry` / `EgEglcLogLevel` / `EgEglcPanelTexts` 与 `EgEgmPanel` / `EgEgmPanelState` / `EgEgmTool` / `EgEgmPanelTexts`；另有 `EgDeckTouchRouter`（纯手势路由 + 默认静默的 `EgPopupDeckDebug`）、`EgExpandGesture`、`EgPopupExpandScale`、`EgTokens` |
-| `egui-app` | 内部验证 Demo / 全组件组装 Showcase（源 Miuix example:android），版本 0.7.0 (26)；底部 6 个分页 Home / Icon / Color / TextStyle / EGUI / Settings，统一底部悬浮玻璃导航栏（唯一形态），Settings → Other 提供两个面板演示入口，全界面支持简体中文 / English 双语切换；ABI 仅 `arm64-v8a`，依赖 `projects.egui` 并仅通过 SDK 公共 API 组装 |
+| `egui` | **唯一 EGUI SDK**（KMP library，Android 目标；`group = com.elegantgeek.egui`，artifact `egui`，版本 0.7.1；包名 / namespace `com.elegantgeek.egui.ext`）。包含牌堆 `EgPopupDeckHost` / `EgPopupDeckState` / `EgPopupCard` / `EgCardRow` / `LocalEgPopupDeck` / `rememberEgPopupDeckState` 及手势原语；导航栏 `EgNavigationBar` / `EgNavItem`；面板 `EgEglcPanel` / `EgEglcPanelState` / `EgEglcPanelStats` / `EgEglcLogEntry` / `EgEglcLogLevel` / `EgEglcPanelTexts` 与 `EgEgmPanel` / `EgEgmPanelState` / `EgEgmTool` / `EgEgmPanelTexts`；另有 `EgDeckTouchRouter`（纯手势路由 + 默认静默的 `EgPopupDeckDebug`）、`EgExpandGesture`、`EgPopupExpandScale`、`EgTokens` |
+| `egui-app` | 内部验证 Demo / 全组件组装 Showcase（源 Miuix example:android），版本 0.7.1 (27)；底部 6 个分页 Home / Icon / Color / TextStyle / EGUI / Settings，统一底部悬浮玻璃导航栏（唯一形态）；EGUI 页集中提供牌堆演示、EGLC / EGM 面板演示入口、固定主题色入口与 Other 测试入口，Settings → Other 仅 About；全界面支持简体中文 / English 双语切换；ABI 仅 `arm64-v8a`，依赖 `projects.egui` 并仅通过 SDK 公共 API 组装 |
 | `egui-app:shared` | Demo 的共享 UI 源码（源 example:shared，仅保留 Android 目标，依赖 `projects.egui`） |
 | `egui-native` | Elegant Geek UI 原生 View 框架（`com.elegantgeek.egui`，类前缀 `Eg*`，纯 Kotlin + 原生 View），保留源码、单元测试、docs 与 NOTICE；不属于 Compose SDK，也不参与 App 打包 |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | Miuix 源码（硬分叉基线，基本保持原样；SDK 实际只引用 `miuix-ui`、`miuix-blur` 与 `miuix-glass`） |
 | `build-logic` | Gradle 约定插件（AGP 9.5.3 / Kotlin 2.5.0 / Compose 1.13 / compileSdk·targetSdk 37 / minSdk 26 / JDK 21 toolchain）；`module.egui-publication` 为 EGUI SDK 专用发布约定 |
 | `tools/` | 仓库静态校验脚本：`check_i18n.py`（双语文案覆盖审计）、`check_egui_simplification.py`（上游同步精简检查 A–H 组：导航栏变体清零 / 唯一公开 API / 参数锁定 / 宽屏无侧栏 / 旧宿主功能清零 / 面板就位 / 文档 Skill 一致 / i18n） |
-| `docs/` | 上游文档（参考用）；`docs/EGUI-SKILL.md` 为面向接入方的 EGUI SDK 0.7.0 使用手册，`docs/NAVIGATION-BAR-SIMPLIFICATION.md` 为维护者导航栏精简模板与上游同步 SOP |
+| `docs/` | 上游文档（参考用）；`docs/EGUI-SKILL.md` 为面向接入方的 EGUI SDK 0.7.1 使用手册，`docs/NAVIGATION-BAR-SIMPLIFICATION.md` 为维护者导航栏精简模板与上游同步 SOP |
 
 已移除用不到的桌面 / Web / macOS / iOS 示例模块与 baselineprofile 模块；原 `egui-ext` 已整体迁移为单模块 `egui`（不存在 egui-ext / egui-core / egui-popupdeck 多模块拆分）。
 
@@ -46,25 +46,25 @@ EGUI 是 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）的 f
 
 ### Agent Skill（接入开发文档）
 
-- [EGUI Skill 开发文档](docs/EGUI-SKILL.md)：面向接入方 AI 的 EGUI SDK 0.7.0 使用手册（Gradle 依赖、MiuixTheme 前置、Demo/宿主接线、`EgPopupDeck` 公共 API、`EgNavigationBar` 接线、两个纯 UI 面板接入、固定主题色、常见坑与验收）；可直接作为 Agent Skill `egui` 使用。
+- [EGUI Skill 开发文档](docs/EGUI-SKILL.md)：面向接入方 AI 的 EGUI SDK 0.7.1 使用手册（Gradle 依赖、MiuixTheme 前置、Demo/宿主接线、`EgPopupDeck` 公共 API、`EgNavigationBar` 接线、两个纯 UI 面板接入、固定主题色、常见坑与验收）；可直接作为 Agent Skill `egui` 使用。
 
 ### 坐标与依赖
 
 ```kotlin
 // settings.gradle.kts 或根 build.gradle.kts 中（本地仓库 zip 解压后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.7.0-maven") }
+    maven { url = uri("/path/to/EGUI-0.7.1-maven") }
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.7.0")
+    implementation("com.elegantgeek.egui:egui:0.7.1")
 }
 ```
 
-- **单 artifact 坐标**：`com.elegantgeek.egui:egui:0.7.0`（KMP 根模块 `pom`/`module` + Android 目标模块 `com.elegantgeek.egui:egui-android:0.7.0`，含 `-sources.jar`；Gradle 通过 root `.module` 的 `available-at` 自动解析到 Android 变体，消费者只需声明根坐标）。
+- **单 artifact 坐标**：`com.elegantgeek.egui:egui:0.7.1`（KMP 根模块 `pom`/`module` + Android 目标模块 `com.elegantgeek.egui:egui-android:0.7.1`，含 `-sources.jar`；Gradle 通过 root `.module` 的 `available-at` 自动解析到 Android 变体，消费者只需声明根坐标）。
 - **包名与 API**：`com.elegantgeek.egui.ext`，公共名保持 `Eg*`（如 `EgPopupDeckHost`、`EgPopupDeckState`、`EgPopupCard`、`EgCardRow`、`LocalEgPopupDeck`、`rememberEgPopupDeckState`、`EgNavigationBar`、`EgNavItem`、`EgEglcPanel`、`EgEgmPanel`、`EgPopupDeckDebug` 等），按需 import。
-- **Miuix 传递依赖**：SDK 的 POM / `.module` 声明 `top.yukonga.miuix.kmp:miuix-ui:0.9.5`（compile / api）、`miuix-blur:0.9.5`（runtime）、`miuix-glass:0.9.5`（runtime），经 `miuix-ui` 传递出 `miuix-core` / `miuix-squircle` / `miuix-material` / `miuix-icons-symbol` 等，以及 `org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`。**Miuix 0.9.5 是本仓库 vendored 版本，Maven Central 只有 `0.9.5-rc06`，不能只靠 Maven Central 解析**；本仓库 `EGUI-0.7.0-maven.zip` 只含 `com/elegantgeek/egui/**`，不打包 Miuix。消费者需先在本仓库执行 `./gradlew -Prelease :miuix-core:publishToMavenLocal :miuix-squircle:publishToMavenLocal :miuix-material:publishToMavenLocal :miuix-icons-symbol:publishToMavenLocal :miuix-ui:publishToMavenLocal :miuix-blur:publishToMavenLocal :miuix-glass:publishToMavenLocal --no-daemon --console=plain`，并在宿主 `repositories` 加 `mavenLocal()`（或把七个模块各自的 `build/repository/local/` 合并进 EGUI 本地仓库目录，只配该本地仓）；宿主 `dependencies` **只声明** `com.elegantgeek.egui:egui:0.7.0`，不要单独引入 Miuix——它只是传递依赖解析来源。
-- **本地 Maven 包**：`EGUI-0.7.0-maven.zip` 只包含 EGUI SDK 自身（`com/elegantgeek/egui/**`，即 `egui` 根模块与 `egui-android` 目标：pom/module/aar/sources.jar/checksum），不混入 Miuix 发布物；Demo 的示例数据与宿主逻辑均不在包内。
+- **Miuix 传递依赖**：SDK 的 POM / `.module` 声明 `top.yukonga.miuix.kmp:miuix-ui:0.9.5`（compile / api）、`miuix-blur:0.9.5`（runtime）、`miuix-glass:0.9.5`（runtime），经 `miuix-ui` 传递出 `miuix-core` / `miuix-squircle` / `miuix-material` / `miuix-icons-symbol` 等，以及 `org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`。**Miuix 0.9.5 是本仓库 vendored 版本，Maven Central 只有 `0.9.5-rc06`，不能只靠 Maven Central 解析**；本仓库 `EGUI-0.7.1-maven.zip` 只含 `com/elegantgeek/egui/**`，不打包 Miuix。消费者需先在本仓库执行 `./gradlew -Prelease :miuix-core:publishToMavenLocal :miuix-squircle:publishToMavenLocal :miuix-material:publishToMavenLocal :miuix-icons-symbol:publishToMavenLocal :miuix-ui:publishToMavenLocal :miuix-blur:publishToMavenLocal :miuix-glass:publishToMavenLocal --no-daemon --console=plain`，并在宿主 `repositories` 加 `mavenLocal()`（或把七个模块各自的 `build/repository/local/` 合并进 EGUI 本地仓库目录，只配该本地仓）；宿主 `dependencies` **只声明** `com.elegantgeek.egui:egui:0.7.1`，不要单独引入 Miuix——它只是传递依赖解析来源。
+- **本地 Maven 包**：`EGUI-0.7.1-maven.zip` 只包含 EGUI SDK 自身（`com/elegantgeek/egui/**`，即 `egui` 根模块与 `egui-android` 目标：pom/module/aar/sources.jar/checksum），不混入 Miuix 发布物；Demo 的示例数据与宿主逻辑均不在包内。
 
 ### 发布 / 本地仓库
 
@@ -79,7 +79,7 @@ dependencies {
 
 ## Demo（全组件 Showcase）与交互能力
 
-Demo 独立成页：底部导航第 5 页（EGUI）承载 `EgPopupDeck` 演示与交互说明，以及原 Home「Other」区的 EGUI 页面入口（Navigation test / MultiScaffold Test / Nested Navigation Test / Overscroll + Load More Test）；Home / Icon / Color / TextStyle / Settings 等 Miuix 原生页面不插入任何 EGUI 包装组件或 EGUI 页面入口。两个面板演示页从 Settings → Other 进入：「EGLC 面板 / EGLC Panel」「EGM 面板 / EGM Panel」，用内存假数据演示组件全部状态与回调，没有真实日志或 MCP 后端；Demo 展示的就是 `:egui` 里的同一套公开组件。
+Demo 独立成页：底部导航第 5 页（EGUI，`EguiPage`）集中承载全部 EGUI 自有内容，分区顺序为：1) Popup Deck（牌堆演示 + 交互说明，原有保留）；2) EGLC Panel 分区（ArrowPreference 入口「打开 EGLC 面板演示 / Open EGLC Panel demo」，点击进入现有 `Route.EglcPanel` 演示页）；3) EGM Panel 分区（入口「打开 EGM 面板演示 / Open EGM Panel demo」，点击进入现有 `Route.EgmPanel` 演示页）；4) Fixed Theme Color 分区（入口「主题设置 / Theme Settings」，点击进入现有 `Route.ThemeSettings` 页，页内含 7 套固定预设色，默认绿 `#36D167`）；5) Other 分区（原有 Navigation test / MultiScaffold Test / Nested Navigation Test / Overscroll + Load More Test 入口，位置不变）。Home / Icon / Color / TextStyle / Settings 等 Miuix 原生页面不插入任何 EGUI 包装组件或 EGUI 页面入口。Settings 页（`SettingsPage`）的 Other 分组已删除「EGLC 面板 / EGLC Panel」「EGM 面板 / EGM Panel」两个入口，只保留 About；Settings 其它分组（Language / FPS / Theme Settings / Layout）不变。两个面板演示页与演示页（`EglcPanelDemoPage` / `EgmPanelDemoPage`，内存假数据）继续由 EGUI 页进入，用假数据演示组件全部状态与回调，没有真实日志或 MCP 后端；Demo 展示的就是 `:egui` 里的同一套公开组件。
 
 ### 唯一导航栏 `EgNavigationBar`
 
@@ -129,9 +129,9 @@ Compose + Miuix 实现。点击触发按钮卡片弹出（spring 缩放 + 上移
   - 点空白：调 `hide()` 直接收起整副堆叠回宿主正常界面（不销毁数据，`isShowing=false`，隐藏态不消费返回键；再次「新加」push 才重新展开）；不渲染独立隐藏提示界面或顶部控制按钮。
 - **0.5.1 稳定性修复（保留）**：`EgPopupDeckHost` 不在 State 中持有 `LayoutCoordinates`（宿主回收后旧坐标 detach，读取 `positionInRoot()` 会抛异常），改为只保留 `Offset` 原点快照；所有 `onGloballyPositioned` 回调读取坐标前检查 `isAttached`。`LayerBackdropNode.draw()` 增加活跃录制检测与嵌套兜底，并保留 `EGUI_BLUR_NESTED` 诊断日志。
 - **主题**：EGUI 固定主题色默认绿（`#36D167`），设置页可在绿 / 蓝 / 紫 / 黄 / 橙 / 粉 / 青之间切换；亮 / 暗 / 跟随系统模式均走 Miuix 主题系统，无 Default / 系统壁纸动态取色。
-- **EGUI 独立页**：牌堆演示（点「新加」新增并唤出排队窗口；点空白直接收起回本页；再点「新加」重新唤出）与交互说明，以及原主页 Other 区的 EGUI 导航/滚动测试页入口。
+- **EGUI 独立页**：集中承载全部 EGUI 自有内容——牌堆演示（点「新加」新增并唤出排队窗口；点空白直接收起回本页；再点「新加」重新唤出）与交互说明、EGLC / EGM 面板演示入口、固定主题色入口，以及原主页 Other 区的 EGUI 导航/滚动测试页入口；Settings → Other 仅 About。
 - **中英双语**：`i18n/I18n.kt` 内置 `tr(en, zh)` 与完整中英词典/模板规则；`App(...)` 组合最前通过 `applyAppLanguage(appState.language)` 写入 `EgLocale.isChinese`，设置页提供「跟随系统 / 简体中文 / English」切换，立即生效并持久化（SharedPreferences）。
-- **自动化校验（0.7.0）**：`python3 tools/check_i18n.py` 审计全部 `tr(...)` 词典覆盖（877 调用 / 562 词条 + 23 模板规则；0 缺失 / 0 空 zh / 0 残留硬编码中文 / 0 裸英文 UI 字面量）；`python3 tools/check_egui_simplification.py` 跑上游同步精简检查 A–H 组；`egui-app` JVM 单测 **188 测**（含新增 `EgPanelsTest` 18 个面板用例）；`egui-native` 保留 **55 测**。
+- **自动化校验**：`python3 tools/check_i18n.py` 审计全部 `tr(...)` 词典覆盖（882 调用 / 562 词条 + 23 模板规则；0 缺失 / 0 空 zh / 0 残留硬编码中文 / 0 裸英文 UI 字面量）；`python3 tools/check_egui_simplification.py` 跑上游同步精简检查 A–H 组；`egui-app` JVM 单测 **188 测**（含新增 `EgPanelsTest` 18 个面板用例）；`egui-native` 保留 **55 测**。
 - **应用图标**：不打包自定义 launcher 图标，改用 Android 系统默认图标；About 页仅保留标题与版本信息。
 - **已移除**：原悬浮球/星形装饰组件、`egui-ext` 旧模块名，以及 `egui-core` / `egui-popupdeck` 多模块拆分均不存在；保留单一 SDK 模块 `egui`。
 
@@ -152,7 +152,7 @@ export ANDROID_SDK_ROOT=/home/user/android-sdk
 python3 tools/check_i18n.py
 python3 tools/check_egui_simplification.py
 ./gradlew :egui:assemble :egui-app:testDebugUnitTest :egui-native:testDebugUnitTest :egui-app:assembleRelease --no-daemon --console=plain
-# 发布 EGUI SDK 到本地仓库并检查 com/elegantgeek/egui/egui/0.7.0
+# 发布 EGUI SDK 到本地仓库并检查 com/elegantgeek/egui/egui/0.7.1
 ./gradlew -Prelease :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain
 ```
 
@@ -160,8 +160,8 @@ python3 tools/check_egui_simplification.py
 
 ## 版本与发布
 
-- 当前版本：`0.7.0`（Demo versionCode 26；SDK 与 Demo 统一版本）
-- 产物 / 下载：SDK 坐标 `com.elegantgeek.egui:egui:0.7.0`；Release 资产 `EGUI-0.7.0.apk`（Demo 验证包）、`EGUI-0.7.0-maven.zip`（SDK 本地 Maven 仓库）、`EGUI-0.7.0-src.zip`（源码包）；仓库 <https://github.com/ElegantGeek/egui>，最新 Release <https://github.com/ElegantGeek/egui/releases/latest>。
+- 当前版本：`0.7.1`（Demo versionCode 27；SDK 与 Demo 统一版本）。0.7.1 仅调整 Demo 信息架构（EGLC / EGM 面板与固定主题色入口统一归入 EGUI 页，Settings → Other 仅 About），SDK 公共 API 与行为不变。
+- 产物 / 下载：SDK 坐标 `com.elegantgeek.egui:egui:0.7.1`；Release 资产 `EGUI-0.7.1.apk`（Demo 验证包）、`EGUI-0.7.1-maven.zip`（SDK 本地 Maven 仓库）、`EGUI-0.7.1-src.zip`（源码包）；仓库 <https://github.com/ElegantGeek/egui>，Release <https://github.com/ElegantGeek/egui/releases/tag/v0.7.1>，最新 Release <https://github.com/ElegantGeek/egui/releases/latest>。
 
 ## 许可证与来源
 

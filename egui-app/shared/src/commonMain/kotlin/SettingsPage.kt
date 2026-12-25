@@ -253,22 +253,6 @@ private fun SettingsContent(
                 outerTopPadding = 0.dp,
                 outerBottomPadding = 0.dp,
                 items = listOf(
-                    CardItem("eglcPanel") {
-                        ArrowPreference(
-                            title = tr("EGLC Panel", "EGLC 面板"),
-                            summary = tr("Pure-UI log viewer panel demo", "纯界面日志查看面板演示"),
-                            modifier = Modifier.navTransitionSource(Route.EglcPanel, containerColor = MiuixTheme.colorScheme.surfaceContainer, sourceKey = "eglcPanel"),
-                            onClick = { navigator.push(Route.EglcPanel) },
-                        )
-                    },
-                    CardItem("egmPanel") {
-                        ArrowPreference(
-                            title = tr("EGM Panel", "EGM 面板"),
-                            summary = tr("Pure-UI service panel demo", "纯界面服务面板演示"),
-                            modifier = Modifier.navTransitionSource(Route.EgmPanel, containerColor = MiuixTheme.colorScheme.surfaceContainer, sourceKey = "egmPanel"),
-                            onClick = { navigator.push(Route.EgmPanel) },
-                        )
-                    },
                     CardItem("about") {
                         ArrowPreference(
                             title = tr("About"),

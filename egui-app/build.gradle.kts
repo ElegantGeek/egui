@@ -36,7 +36,7 @@ android {
         minSdk = BuildConfig.MIN_SDK
         targetSdk = BuildConfig.TARGET_SDK
         versionName = BuildConfig.APPLICATION_VERSION_NAME
-        versionCode = 26
+        versionCode = 27
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
