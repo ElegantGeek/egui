@@ -1,8 +1,8 @@
 ---
 name: egui
-description: "V1.5.0 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI SDK 0.8.0（com.elegantgeek.egui:egui:0.8.0）的 Eg* 组件：Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定主题色、EgPopupDeck 牌堆接线、EgNavigationBar 唯一底部悬浮导航栏、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用。"
+description: "V1.5.1 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI SDK 0.8.0（com.elegantgeek.egui:egui:0.8.0）的 Eg* 组件：Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定主题色、EgPopupDeck 牌堆接线、EgNavigationBar 唯一底部悬浮导航栏、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用。"
 metadata:
-  version: "1.5.0"
+  version: "1.5.1"
   category: "workflow"
   tags: "egui, sdk, android, compose, popupdeck, navigation, panel, theme, miuix"
   owner: "ElegantGeek"
@@ -22,7 +22,7 @@ metadata:
 
 - 坐标：`com.elegantgeek.egui:egui:0.8.0`（KMP 根；Gradle 经 `.module` 的 `available-at` 解析到 `egui-android:0.8.0`，含 `-sources.jar`）。
 - 获取与仓库形态（0.8.0 起）：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.8.0> 或 `EGUI-0.8.0-maven.zip`。**该 zip 是自包含本地 Maven 仓库**：同时包含 `com/elegantgeek/egui/**`（`egui` + `egui-android`）与精简后的 `top/yukonga/miuix/kmp:*:0.9.5` 必要模块（`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass` 的根元数据 + `-android` AAR）。解压一个目录、宿主只配该本地仓库 + 声明单坐标即可解析全部依赖，**不需要 mavenLocal，不需要手工发布 Miuix**。
-- 源码仓发布 / 重新打包（维护者，`EGUI-0.8.0-maven.zip` 的生成方式）：`./gradlew -Prelease :miuix-core:publishAllPublicationsToLocalRepository :miuix-squircle:publishAllPublicationsToLocalRepository :miuix-material:publishAllPublicationsToLocalRepository :miuix-icons-symbol:publishAllPublicationsToLocalRepository :miuix-ui:publishAllPublicationsToLocalRepository :miuix-blur:publishAllPublicationsToLocalRepository :miuix-glass:publishAllPublicationsToLocalRepository :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain`，再 `python3 tools/package_egui_maven.py`（默认输出 `/home/user/egui-build/dist/EGUI-0.8.0-maven.zip`）。
+- 源码仓发布 / 重新打包（维护者，`EGUI-0.8.0-maven.zip` 的生成方式）：`./gradlew -Prelease :miuix-core:publishAllPublicationsToLocalRepository :miuix-squircle:publishAllPublicationsToLocalRepository :miuix-material:publishAllPublicationsToLocalRepository :miuix-icons-symbol:publishAllPublicationsToLocalRepository :miuix-ui:publishAllPublicationsToLocalRepository :miuix-blur:publishAllPublicationsToLocalRepository :miuix-glass:publishAllPublicationsToLocalRepository :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain`，再 `python3 tools/package_egui_maven.py`（默认输出 `<EGUI 构建产物目录>/EGUI-0.8.0-maven.zip`）。
 - 传递依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.5`（api）、`miuix-blur:0.9.5`（runtime）、`miuix-glass:0.9.5`（runtime）、`org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`；经 `miuix-ui-android` / `miuix-blur-android` / `miuix-glass-android` 传递出 `miuix-core-android` / `miuix-squircle-android` / `miuix-material-android` / `miuix-icons-symbol-android`。这些 `0.9.5` 坐标全部在 0.8.0 的 maven zip 内；宿主 `dependencies` **只声明 EGUI 坐标**，不单独引入 Miuix、不改其版本。
 - 仓库形态：仓库只保留 SDK（10 个 `miuix-*` + `:egui` + `:egui-native`）；Demo / 示例 App / APK / Demo 构建与文案工具已彻底移除（Demo 由用户另行独立项目维护）；`egui-native` 是独立 View 层 UI SDK，不属于 Compose `:egui`。0.8.0 不再生成或发布 APK。
 - 精简方案包：源仓库 `simplify/EGUI-SIMPLIFY-0.8.0.zip`（可读 `overlay/` + `manifest.json` + 独立脚本 `apply_egui_simplification.py`，支持 `--dry-run` / `--verify` / `--force`，幂等，可把全部精简 / 改动应用到干净上游 Miuix 0.9.5 快照；细节见 `R/simplify/README.md`）。仓库静态门禁：`python3 tools/check_egui_simplification.py`（A–H 组：导航变体清零 / 唯一公开 API 与模块边界 / 参数锁定 / 固定主题色 / 纯 UI 面板 / 无 Demo 残留 / 精简包与仓库互相校验 / 文档 Skill 一致）。

@@ -28,7 +28,7 @@ EGUI 是 [Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）的�
 | `build-logic` | Gradle 约定插件（AGP 9.5.3 / Kotlin 2.5.0 / Compose 1.13 / compileSdk·targetSdk 37 / minSdk 26 / JDK 21 toolchain）；`module.egui-publication` 为 EGUI SDK 专用发布约定；`BuildConfig.EGUI_SDK_VERSION = 0.8.0`、`LIBRARY_VERSION = 0.9.5` |
 | `simplify/` | **上游精简方案包**：`README.md`、`manifest.json`（95 overlay / 20 deletions，基线 Miuix 0.9.5）、`apply_egui_simplification.py`、`overlay/**`、`EGUI-SIMPLIFY-0.8.0.zip` |
 | `tools/` | `check_egui_simplification.py`（A–H 组：导航变体清零 / 唯一公开 API 与模块边界 / 参数锁定 / 固定主题色 / 纯 UI 面板 / 无 Demo 残留 / 精简包与仓库互相校验 / 文档 Skill 一致性）；`build_egui_simplify.py`（从上游快照重建 `simplify/` 与 zip）；`package_egui_maven.py`（打包自包含 Maven 仓库 zip）；`SDK-MAVEN-README.md`（zip 内说明模板） |
-| `docs/` | 上游文档（参考用）；`docs/EGUI-SKILL.md` 为面向接入方 AI 的 EGUI SDK 0.8.0 使用手册（文档版本 `V1.5.0`） |
+| `docs/` | 上游文档（参考用）；`docs/EGUI-SKILL.md` 为面向接入方 AI 的 EGUI SDK 0.8.0 使用手册（文档版本 `V1.5.1`） |
 
 仓库不再包含任何 Demo / 示例 app 模块、Demo APK、i18n 工具或 APK 发布配置；`settings.gradle.kts` 仅 include 10 个 `miuix-*` + `:egui` + `:egui-native`。
 
@@ -78,7 +78,7 @@ python3 tools/package_egui_maven.py
 
 ### 3. Agent Skill / 接入开发文档
 
-- [docs/EGUI-SKILL.md](docs/EGUI-SKILL.md)（`V1.5.0`）：接入方 AI 的 EGUI SDK 0.8.0 使用手册——Gradle 依赖（单坐标自包含仓库）、`EgTheme` 固定主题色、`EgPopupDeck` 接线、`EgNavigationBar` 唯一导航栏、`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板、手势硬参数、常见坑与验收；可直接作为 Agent Skill `egui` 使用（仓库 `docs/EGUI-SKILL.md`、`.user_skills/egui/SKILL.md` 与本地开发文档三份逐字节一致）。
+- [docs/EGUI-SKILL.md](docs/EGUI-SKILL.md)（`V1.5.1`）：接入方 AI 的 EGUI SDK 0.8.0 使用手册——Gradle 依赖（单坐标自包含仓库）、`EgTheme` 固定主题色、`EgPopupDeck` 接线、`EgNavigationBar` 唯一导航栏、`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板、手势硬参数、常见坑与验收；可直接作为 Agent Skill `egui` 使用（仓库 `docs/EGUI-SKILL.md`、`.user_skills/egui/SKILL.md` 与本地开发文档三份逐字节一致）。
 
 ## 固定主题色（`EgTheme`）
 
@@ -206,7 +206,7 @@ python3 tools/package_egui_maven.py
 
 ## 版本与发布
 
-- 当前版本：`0.8.0`（`com.elegantgeek.egui:egui:0.8.0`；Miuix 基线 `0.9.5`；文档版本 `V1.5.0`）。
+- 当前版本：`0.8.0`（`com.elegantgeek.egui:egui:0.8.0`；Miuix 基线 `0.9.5`；文档版本 `V1.5.1`）。
 - Release 资产：`EGUI-0.8.0-maven.zip`（自包含本地 Maven 仓库：EGUI SDK + 精简 Miuix 0.9.5 必要模块）、`EGUI-0.8.0-src.zip`（源码包）、`EGUI-CHANGELOG-v0.8.0.md`、`EGUI-SHA256SUMS-v0.8.0.txt`、`EGUI-SIMPLIFY-0.8.0.zip`（精简方案包）；**不含 APK**。
 - 仓库：<https://github.com/ElegantGeek/egui>，Release：<https://github.com/ElegantGeek/egui/releases/tag/v0.8.0>，最新 Release：<https://github.com/ElegantGeek/egui/releases/latest>。
 

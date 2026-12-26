@@ -181,7 +181,7 @@ EXTERNAL_SKILLS = [
     Path("/home/user/Doubao/chats/38461138180043522/EGUI-Skill-开发文档.md"),
 ]
 BUILD_CONFIG = ROOT / "build-logic/src/main/kotlin/BuildConfig.kt"
-DOC_VERSION = "V1.5.0"
+DOC_VERSION = "V1.5.1"
 
 DOC_REQUIRED_TOKENS = [
     "EgNavigationBar", "EgNavItem", "EgEglcPanel", "EgEgmPanel",
