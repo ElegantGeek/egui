@@ -92,10 +92,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import androidx.compose.ui.graphics.luminance
 import top.yukonga.miuix.kmp.material.EdgeStroke
-import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
-import top.yukonga.miuix.kmp.material.GlassMaterials
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassMaterial
 import top.yukonga.miuix.kmp.material.GlassShadow
@@ -142,17 +139,11 @@ object GlassSearchOverlayDefaults {
     val ProgressiveBlurOverhang = 24.dp
 
     @Composable
-    fun material(): GlassMaterial = dynamicGlassMaterial(
-        GlassMaterials.puredThinGlass(
-            isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f,
-        ),
-    )
+    fun material(): GlassMaterial = GlassNavigationRailDefaults.material()
 
     @Composable
     @ReadOnlyComposable
-    fun stroke(): EdgeStroke = GlassEdgeStrokes.forTheme(
-        isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f,
-    )
+    fun stroke(): EdgeStroke = GlassNavigationRailDefaults.stroke()
 
     fun shadow(): GlassShadow = GlassShadows.Float
 }

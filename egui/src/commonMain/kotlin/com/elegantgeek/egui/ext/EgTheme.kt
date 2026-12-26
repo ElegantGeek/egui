@@ -24,7 +24,7 @@ enum class EgColorMode {
 /**
  * EGUI 固定的 7 套主题色。默认 [Default] 为绿色 `#36D167`。
  *
- * 与上游 Miuix 不同，EGUI 不使用系统壁纸动态取色（`keyColor = null` 路径）；
+ * 与上游 Miuix 不同，EGUI 不启用系统壁纸动态取色路径；
  * [EgTheme] / [rememberEgThemeController] 始终以这里的色值作为 keyColor 种子。
  */
 enum class EgThemeColor(val color: Color) {

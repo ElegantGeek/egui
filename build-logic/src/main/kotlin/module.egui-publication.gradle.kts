@@ -23,7 +23,7 @@ publishing {
     publications.withType<MavenPublication> {
         pom {
             name.set("egui")
-            description.set("EGUI SDK — Compose + Miuix component library (PopupDeck and gesture primitives)")
+            description.set("EGUI SDK — Miuix add-on component layer (PopupDeck, fixed theme colors, glass floating navigation bar, pure UI panels)")
             url.set(projectUrl)
             licenses {
                 license {

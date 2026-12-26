@@ -2,17 +2,30 @@
 // SPDX-License-Identifier: Apache-2.0
 
 object BuildConfig {
+    // ---- Upstream Miuix baseline (kept identical to upstream 0.9.5) ----
     const val LIBRARY_VERSION = "0.9.5"
     const val LIBRARY_ID = "top.yukonga.miuix.kmp"
-    const val EGUI_SDK_GROUP = "com.elegantgeek.egui"
-    const val EGUI_SDK_ARTIFACT = "egui"
-    const val EGUI_SDK_VERSION = "0.8.0"
+    const val APPLICATION_NAME = "Miuix"
+    const val APPLICATION_VERSION_NAME = "1.1.0"
+    const val APPLICATION_ID = "top.yukonga.miuix.uitest"
+    const val APPLICATION_SHARED_ID = "top.yukonga.miuix.shared"
     const val COMPILE_SDK = 37
     const val COMPILE_SDK_MINOR = 2
     const val TARGET_SDK = 37
-    const val MIN_SDK = 26
+    const val MIN_SDK = 24
     const val BUILD_TOOLS_VERSION = "37.0.0"
     const val JDK_VERSION = 21
+
+    // ---- EGUI add-on layer (separate from upstream Miuix; only additive) ----
+    const val EGUI_SDK_GROUP = "com.elegantgeek.egui"
+    const val EGUI_SDK_ARTIFACT = "egui"
+    const val EGUI_SDK_VERSION = "0.9.0"
+}
+
+fun org.gradle.api.Project.getGitVersionCode(): Int {
+    return providers.exec {
+        commandLine("git", "rev-list", "--count", "HEAD")
+    }.standardOutput.asText.get().trim().toInt()
 }
 
 fun org.gradle.api.Project.getGitHashShort(): String {

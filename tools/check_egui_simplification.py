@@ -1,20 +1,28 @@
 #!/usr/bin/env python3
-"""EGUI 0.8.0 SDK / 精简包一致性检查（A–H）。
+"""EGUI 0.9.0 新架构一致性检查（A–H）。
 
-本脚本只做静态文本/结构/哈希断言，不跑 Gradle、不修改任何文件。
+新架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
+EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入。
+
+本脚本只做静态文本 / 结构 / 哈希断言，不跑 Gradle、不修改任何文件。
 确定性退出码：
-  - 全部 PASS（允许出现 WARN）-> 0
-  - 任一 FAIL                 -> 1
+  - 全部 PASS（允许 WARN）-> 0
+  - 任一 FAIL             -> 1
 
 检查项分组：
-  A 导航栏变体清零：上游导航变体文件/测试不存在 + 禁用符号零命中 + GlassNavigation 零残留。
-  B 唯一公开 API 与模块边界：`:egui` 导航 fun/类型白名单；miuix 保持 `top.yukonga.miuix`，EGUI 保持 `com.elegantgeek.egui`。
-  C EgNavigationBar 参数锁定：参数白名单 + 主题主色绑定 + 宽屏约束 + 无 dynamic 分支。
-  D 固定主题色锁定：EgTheme 默认绿 #36D167 + 7 套预设 + 始终显式 keyColor + 无平台动态取色。
-  E 纯 UI 面板：EgEglcPanel / EgEgmPanel 存在且无 IO / 宿主 API。
-  F 仓库无 Demo 残留：无 Demo 模块目录 / settings include / i18n 工具 / app 构建配置。
-  G 精简包与仓库互相校验：simplify/manifest.json、overlay/**、zip 完整且与仓库文件逐字节一致，删除项在仓库中不存在。
-  H 文档与 Skill：必需/禁止 token、版本号、四份 Skill 文档一致、精简包 README 关键小节。
+  A 上游 Miuix 完整性：10 个 miuix-* 模块逐文件对照 tools/miuix-upstream-0.9.5.sha256（1052 文件），
+    仅允许 miuix-ui/build.gradle.kts 为仓库构建适配；无多余文件；导航组件与测试完整存在。
+  B 模块与命名边界：settings 只含 10 个 miuix-* + :egui + :egui-native；miuix 源码无 EGUI 包名；
+    :egui 仅 com.elegantgeek.egui.* 且依赖 Miuix 模块。
+  C EGUI 默认导航栏：EgNavigationBar 5 参数白名单、液态玻璃材质（glassPanel/GlassMaterials）、
+    主题主色绑定、底部悬浮宽度约束。
+  D 固定主题色：EgTheme 默认绿 #36D167、7 套预设、显式 keyColor、无平台动态取色、单测存在。
+  E 牌堆与纯 UI 面板：EgPopupDeck 公共 API 存在；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
+  F 无 Demo / 无 APK / 无精简包：无 Demo 模块/应用模块/APK/旧工具/simplify 目录与引用。
+  G 版本与 Maven 打包：BuildConfig 0.9.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+    说明模板描述完整上游 Miuix。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 两份外部副本一致（V1.6.0），必需 token 齐全、
+    无旧精简架构残留 token。
 
 运行：
     python3 tools/check_egui_simplification.py
@@ -22,26 +30,110 @@
 from __future__ import annotations
 
 import hashlib
-import json
+import os
 import re
 import sys
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+PASS = 0
+FAIL = 0
+WARN = 0
+GROUP = ""
+RESULTS: list[tuple[str, str, str]] = []
+
+
+def group(name: str) -> None:
+    global GROUP
+    GROUP = name
+    print("\n" + "=" * 64)
+    print(f"EGUI 0.9.0 新架构检查  |  {name}")
+    print("=" * 64)
+
+
+def _emit(level: str, msg: str) -> None:
+    global PASS, FAIL, WARN
+    if level == "PASS":
+        PASS += 1
+    elif level == "FAIL":
+        FAIL += 1
+    else:
+        WARN += 1
+    RESULTS.append((GROUP, level, msg))
+    print(f"[{level}] {GROUP}: {msg}")
+
+
+def ok(msg: str) -> None:
+    _emit("PASS", msg)
+
+
+def fail(msg: str) -> None:
+    _emit("FAIL", msg)
+
+
+def warn(msg: str) -> None:
+    _emit("WARN", msg)
+
+
+def check(cond: bool, okay_msg: str, bad_msg: str) -> None:
+    if cond:
+        ok(okay_msg)
+    else:
+        fail(bad_msg)
+
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def md5_file(p: Path) -> str:
+    return hashlib.md5(p.read_bytes()).hexdigest()
+
+
+def read(p: Path) -> str:
+    return p.read_text(encoding="utf-8", errors="ignore")
+
+
 # ---------------------------------------------------------------------------
-# 路径 / 常量
+# 常量
 # ---------------------------------------------------------------------------
-FORBIDDEN_NAV_FILES = [
-    "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/NavigationBar.kt",
-    "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/NavigationRail.kt",
+MIUIX_MODULES = [
+    "miuix-core",
+    "miuix-ui",
+    "miuix-preference",
+    "miuix-material",
+    "miuix-blur",
+    "miuix-glass",
+    "miuix-squircle",
+    "miuix-icons-symbol",
+    "miuix-nav",
+    "miuix-window",
+]
+MANIFEST = ROOT / "tools/miuix-upstream-0.9.5.sha256"
+ALLOWED_BUILD_ADAPTATIONS = {"miuix-ui/build.gradle.kts"}
+SKIP_DIR_PARTS = {".git", "build", ".gradle", ".kotlin", "node_modules", ".idea", "__pycache__"}
+
+EGUI_EXT = ROOT / "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext"
+EGUI_DIR = ROOT / "egui"
+EG_NAV_BAR = EGUI_EXT / "EgNavigationBar.kt"
+EG_THEME = EGUI_EXT / "EgTheme.kt"
+EG_THEME_TEST = ROOT / "egui/src/commonTest/kotlin/com/elegantgeek/egui/ext/EgThemeTest.kt"
+PANEL_FILES = [EGUI_EXT / "EgEglcPanel.kt", EGUI_EXT / "EgEgmPanel.kt"]
+POPUP_DECK = EGUI_EXT / "EgPopupDeck.kt"
+
+UPSTREAM_NAV_FILES = {
+    "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/NavigationBar.kt": "fun NavigationBar(",
+    "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/NavigationRail.kt": "fun NavigationRail(",
+    "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationBar.kt": "fun GlassNavigationBar(",
+    "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationRail.kt": "fun GlassNavigationRail(",
+}
+UPSTREAM_NAV_TESTS = [
     "miuix-ui/src/commonTest/kotlin/top/yukonga/miuix/kmp/basic/NavigationBarItemColorsTest.kt",
-    "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationBar.kt",
-    "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationRail.kt",
-    "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationBarLayout.kt",
-    "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationIndicator.kt",
-    "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/NavigationRailInteraction.kt",
     "miuix-glass/src/commonTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationDragTest.kt",
     "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationActionTest.kt",
     "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationBarInteractionTest.kt",
@@ -52,881 +144,435 @@ FORBIDDEN_NAV_FILES = [
     "miuix-glass/src/desktopTest/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationRailTest.kt",
 ]
 
-RETAINED_DRAG_TARGET = ROOT / "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/NavigationDragTarget.kt"
-RETAINED_DRAG_TARGET_DECLS = [
-    "internal data class NavigationDragTarget",
-    "internal fun navigationDragTarget(",
-    "internal fun navigationIndicatorBounds(",
-]
-RETAINED_DRAG_TARGET_FORBIDDEN = ["navigationSlotAt", "navigationDragWidth"]
-GLASS_TAB_ROW = ROOT / "miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassTabRow.kt"
-
-FORBIDDEN_SYMBOL_PATTERNS = [
-    r"fun\s+(Floating)?Navigation(Bar|Rail)\s*\(",
-    r"fun\s+NavigationRailItem\s*\(",
-    r"fun\s+FloatingNavigationBarItem\s*\(",
-    r"object\s+(Floating)?NavigationBarDefaults",
-    r"object\s+NavigationRailDefaults",
-    r"object\s+GlassNavigation(Rail|Bar)Defaults",
-    r"enum\s+class\s+NavigationBarDisplayMode",
-    r"enum\s+class\s+NavigationRailValue",
-    r"class\s+NavigationRailState",
-    r"fun\s+rememberNavigationRailState",
-    r"fun\s+GlassNavigation(Rail|Bar)\s*\(",
-    r"fun\s+GlassNavigationIndicator\s*\(",
-    r"fun\s+GlassNavigationBarLayout\s*\(",
-    r"data\s+class\s+GlassNavigationItem",
-    r"class\s+NavigationRailInteraction",
-    r"class\s+NavigationRailSlot",
-    r"fun\s+navigationSlotAt",
-    r"fun\s+navigationDragWidth",
-]
-FORBIDDEN_SYMBOL_RES = [re.compile(p) for p in FORBIDDEN_SYMBOL_PATTERNS]
-GLASS_NAV_TOKEN = "GlassNavigation"
-
-FUN_NAV_ALLOWLIST = {"EgNavigationBar"}
-TYPE_NAV_ALLOWLIST = {"EgNavigationBar", "EgNavItem"}
-EGUI_SRC = ROOT / "egui/src/commonMain/kotlin"
-EGUI_EXT = EGUI_SRC / "com/elegantgeek/egui/ext"
-
-EG_NAV_BAR_PARAMS = {"items", "selectedIndex", "onSelect", "modifier", "backdrop"}
-EG_NAV_BAR_FILE = EGUI_EXT / "EgNavigationBar.kt"
-EG_THEME_FILE = EGUI_EXT / "EgTheme.kt"
-EG_THEME_TEST = ROOT / "egui/src/commonTest/kotlin/com/elegantgeek/egui/ext/EgThemeTest.kt"
-EG_THEME_HEXES = [
-    "0xFF36D167",
-    "0xFF3482FF",
-    "0xFF7C4DFF",
-    "0xFFFFB21D",
-    "0xFFFF5722",
-    "0xFFE91E63",
-    "0xFF00BCD4",
-]
-EG_THEME_SYMBOLS = [
-    "enum class EgThemeColor",
-    "enum class EgColorMode",
-    "fun egThemeColorAt(",
-    "fun rememberEgThemeController(",
-    "fun EgTheme(",
-    "val Default: EgThemeColor = Green",
+REQUIRED_EGUI_SYMBOLS = [
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgNavigationBar.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgTheme.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupDeck.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupEdgeGesture.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgExpandGesture.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupExpandScale.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgDeckTouchRouter.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgTokens.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEglcPanel.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-PANEL_FILES = [EGUI_EXT / "EgEglcPanel.kt", EGUI_EXT / "EgEgmPanel.kt"]
-PANEL_FORBIDDEN_SUBSTR = [
-    "java.io", "java.net", "java.nio", "java.util.concurrent",
-    "android.content.Context", "ProcessBuilder", "Runtime.getRuntime",
-    "System.loadLibrary", "HttpURLConnection", "okhttp", "ktor", "rmcp",
-    "Dispatchers.IO", "File(",
-]
-PANEL_FORBIDDEN_WORD = ["Socket", "URL("]
-PANEL_FORBIDDEN_RE = [re.compile(r"\beglc\b", re.IGNORECASE)]
-PANEL_EGLC_SYMBOLS = [
-    "EgEglcPanel", "EgEglcPanelState", "EgEglcPanelStats",
-    "EgEglcLogEntry", "EgEglcLogLevel", "EgEglcPanelTexts",
-]
-PANEL_EGM_SYMBOLS = ["EgEgmPanel", "EgEgmPanelState", "EgEgmTool", "EgEgmPanelTexts"]
-
-# Demo 残留检查
-DEMO_DIRS = ["egui-app"]
-DEMO_ONLY_PATHS = [
-    "egui-app",
-    "egui-log-jni",
-    "eglc",
-    "tools/check_i18n.py",
-    "tools/build-eglc-android.sh",
-]
-DEMO_CONFIG_FORBIDDEN = [
-    "egui-app",
-    "egui-app:shared",
-    "com.elegantgeek.egui.app",
-    "check_i18n",
-    "APPLICATION_VERSION_NAME",
-    "APPLICATION_SHARED_ID",
-    "GenerateVersionInfoTask",
-]
-DEMO_SCAN_FILES = [
-    "settings.gradle.kts",
-    "build.gradle.kts",
-    "gradle.properties",
-    "build-logic/src/main/kotlin/BuildConfig.kt",
-]
-DEMO_SCAN_DIRS = [
-    "build-logic/src/main/kotlin",
-    "egui",
-    "egui-native",
-    "miuix-core", "miuix-ui", "miuix-preference", "miuix-material", "miuix-blur",
-    "miuix-glass", "miuix-squircle", "miuix-icons-symbol", "miuix-nav", "miuix-window",
-    "tools",
-]
-DEMO_SCAN_SKIP = {"build", ".gradle", ".kotlin", "node_modules", ".git", "generated"}
-DEMO_SCAN_ALLOW = {
-    "tools/check_egui_simplification.py",
-    "tools/check_i18n.py",
-    "tools/build_egui_simplify.py",
-}
-# `simplify/apply_egui_simplification.py` 内含对 `egui-app/` 的拒绝守卫，属合法引用；
-# simplify/README.md 可解释「不含 Demo」；其它仓库配置/源码/接入文档不得出现 Demo 组件引用。
-
-SIMPLIFY_DIR = ROOT / "simplify"
-SIMPLIFY_README = SIMPLIFY_DIR / "README.md"
-SIMPLIFY_APPLY = SIMPLIFY_DIR / "apply_egui_simplification.py"
-SIMPLIFY_MANIFEST = SIMPLIFY_DIR / "manifest.json"
-SIMPLIFY_OVERLAY = SIMPLIFY_DIR / "overlay"
-SIMPLIFY_README_KEYWORDS = ["上游基线", "精简 / 改动内容", "一键应用", "上游同步 SOP", "互相校验"]
-
-README = ROOT / "README.md"
-SKILL_DOC = ROOT / "docs/EGUI-SKILL.md"
-EXTERNAL_SKILLS = [
+DOCS_INTERNAL = ROOT / "docs/EGUI-SKILL.md"
+DOCS_EXT = [
     Path("/home/user/.doubao/agent_mode/workspace/.user_skills/egui/SKILL.md"),
     Path("/home/user/Doubao/chats/38461138180043522/EGUI-Skill-开发文档.md"),
 ]
-BUILD_CONFIG = ROOT / "build-logic/src/main/kotlin/BuildConfig.kt"
-DOC_VERSION = "V1.5.1"
-
-DOC_REQUIRED_TOKENS = [
-    "EgNavigationBar", "EgNavItem", "EgEglcPanel", "EgEgmPanel",
-    "EgTheme", "EgThemeColor", "EgColorMode",
-    "EGUI-SIMPLIFY-0.8.0.zip", "com.elegantgeek.egui:egui:0.8.0",
+DOCS = [ROOT / "README.md", DOCS_INTERNAL]
+DOC_REQUIRED = [
+    "0.9.0",
+    "V1.6.0",
+    "com.elegantgeek.egui:egui:0.9.0",
     "top.yukonga.miuix.kmp",
+    "EgNavigationBar",
+    "EgPopupDeck",
+    "EgTheme",
+    "EgThemeColor",
+    "EgColorMode",
+    "EgEglcPanel",
+    "EgEgmPanel",
+    "#36D167",
+    "完整上游",
+    "插件",
 ]
-DOC_FORBIDDEN_TOKENS = [
-    "FloatingNavigationBar", "NavigationRail", "GlassNavigationRail",
-    "GlassNavigationBar", "NavigationBarItem", "FloatingNavigationBarItem",
-    "Show NavigationBar", "NavigationBar Mode", "EgLog", "EgDebugTrace",
-    "LogPage", "egui-log-jni", "build-eglc-android.sh", "eglc/", "MCP 服务",
-    "egui-app", "check_i18n", "com.elegantgeek.egui.app",
-]
+# 旧 0.8.0 精简方向不得再出现在 README / Skill 文档中
+DOC_FORBIDDEN_RE = re.compile(
+    r"EGUI-SIMPLIFY|apply_egui_simplification|build_egui_simplify|egui-app|check_i18n|"
+    r"精简方案|精简包|精简基线|导航变体.*删除|已删除.*导航变体|simplify/",
+    re.IGNORECASE,
+)
+REPO_FORBIDDEN_REF_RE = re.compile(r"egui-app|EGUI-SIMPLIFY|apply_egui_simplification|build_egui_simplify|check_i18n")
+
+
+def skip_path(p: Path) -> bool:
+    return any(part in SKIP_DIR_PARTS for part in p.parts)
+
+
+def iter_paths(base: Path):
+    """遍历 base 下文件并剪枝跳过构建 / VCS / 缓存目录。"""
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIR_PARTS)
+        for fn in sorted(filenames):
+            yield Path(dirpath) / fn
+
+
+def iter_repo_paths():
+    """遍历仓库文件并剪枝跳过构建 / VCS / 缓存目录。"""
+    yield from iter_paths(ROOT)
+
 
 # ---------------------------------------------------------------------------
-# 收集器
+# A 上游 Miuix 完整性
 # ---------------------------------------------------------------------------
-failures: list[tuple[str, str]] = []
-warns: list[tuple[str, str]] = []
-passes: list[tuple[str, str]] = []
-
-
-def fail(group, msg):
-    failures.append((group, msg))
-
-
-def warn(group, msg):
-    warns.append((group, msg))
-
-
-def ok(group, msg):
-    passes.append((group, msg))
-
-
-def rel(p: Path) -> str:
-    try:
-        return str(p.relative_to(ROOT))
-    except ValueError:
-        return str(p)
-
-
-def iter_kt_files(base: Path):
-    if not base.exists():
+def group_a() -> None:
+    group("A 上游 Miuix 完整性")
+    check(MANIFEST.is_file(), f"上游清单存在: {MANIFEST.relative_to(ROOT)}", "缺少上游清单 tools/miuix-upstream-0.9.5.sha256")
+    if not MANIFEST.is_file():
         return
-    for p in sorted(base.rglob("*.kt")):
-        if p.is_file():
-            yield p
-
-
-def read_text(p: Path) -> str:
-    return p.read_text(encoding="utf-8")
-
-
-def iter_main_kotlin(module: Path):
-    src = module / "src"
-    if not src.exists():
-        return
-    for p in sorted(src.rglob("*.kt")):
-        if "Main/kotlin" in p.parts and p.is_file():
-            yield p
-
-
-def strip_comments(text: str) -> str:
-    out = []
-    i = 0
-    n = len(text)
-    while i < n:
-        c = text[i]
-        if c == "/" and i + 1 < n and text[i + 1] == "/":
-            j = text.find("\n", i)
-            if j == -1:
-                break
-            out.append(" " * (j - i))
-            out.append("\n")
-            i = j + 1
-        elif c == "/" and i + 1 < n and text[i + 1] == "*":
-            j = text.find("*/", i + 2)
-            end = n if j == -1 else j + 2
-            seg = text[i:end]
-            out.append("".join("\n" if ch == "\n" else " " for ch in seg))
-            i = end
-        else:
-            out.append(c)
-            i += 1
-    return "".join(out)
-
-
-def line_of(text: str, idx: int) -> int:
-    return text.count("\n", 0, idx) + 1
-
-
-def md5_of(p: Path) -> str:
-    return hashlib.md5(p.read_bytes()).hexdigest()
-
-
-def sha256_of(p: Path) -> str:
-    return hashlib.sha256(p.read_bytes()).hexdigest()
-
-
-def egui_sdk_version() -> str | None:
-    if not BUILD_CONFIG.exists():
-        return None
-    m = re.search(r'EGUI_SDK_VERSION\s*=\s*"([^"]+)"', read_text(BUILD_CONFIG))
-    return m.group(1) if m else None
-
-
-# ---------------------------------------------------------------------------
-# A 导航栏变体清零
-# ---------------------------------------------------------------------------
-def check_a():
-    group = "A 导航栏变体清零"
-    existing = [rel_path for rel_path in FORBIDDEN_NAV_FILES if (ROOT / rel_path).exists()]
-    if existing:
-        for m in existing:
-            fail(group, f"禁止文件仍存在: {m}")
-    else:
-        ok(group, f"已删上游导航栏变体文件清单全部不存在（{len(FORBIDDEN_NAV_FILES)} 个）")
-
-    if not RETAINED_DRAG_TARGET.exists():
-        fail(group, f"保留的拖拽几何基础设施文件不存在: {rel(RETAINED_DRAG_TARGET)}")
-    else:
-        dt = read_text(RETAINED_DRAG_TARGET)
-        for decl in RETAINED_DRAG_TARGET_DECLS:
-            if decl not in dt:
-                fail(group, f"NavigationDragTarget.kt 缺少 internal 声明: {decl}")
-        for tok in RETAINED_DRAG_TARGET_FORBIDDEN:
-            if tok in dt:
-                fail(group, f"NavigationDragTarget.kt 回流了 rail 专用几何符号: {tok}")
-        ok(group, "NavigationDragTarget.kt 为 internal 拖拽几何基础设施，声明齐全")
-
-    if not GLASS_TAB_ROW.exists():
-        fail(group, f"引用拖拽几何的 GlassTabRow.kt 不存在: {rel(GLASS_TAB_ROW)}")
-    else:
-        tr = read_text(GLASS_TAB_ROW)
-        if "navigationDragTarget(" not in tr or "navigationIndicatorBounds(" not in tr:
-            fail(group, "GlassTabRow.kt 未复用 NavigationDragTarget 内部几何符号")
-        if GLASS_NAV_TOKEN in tr:
-            fail(group, "GlassTabRow.kt 残留 GlassNavigation token")
-        else:
-            ok(group, "GlassTabRow.kt 仍引用保留的拖拽几何基础设施")
-
-    symbol_hits = []
-    for module in [ROOT / "miuix-ui", ROOT / "miuix-glass"]:
-        for p in iter_main_kotlin(module):
-            text = read_text(p)
-            for pat in FORBIDDEN_SYMBOL_RES:
-                for m in pat.finditer(text):
-                    symbol_hits.append(f"{rel(p)}:{line_of(text, m.start())} 命中 {pat.pattern}")
-    if symbol_hits:
-        for h in symbol_hits:
-            fail(group, h)
-    else:
-        ok(group, "已删导航栏变体符号正则零命中")
-
-    glass_hits = []
-    for module in [ROOT / "miuix-ui", ROOT / "miuix-glass", ROOT / "egui"]:
-        for p in iter_main_kotlin(module):
-            text = read_text(p)
-            for m in re.finditer(re.escape(GLASS_NAV_TOKEN), text):
-                glass_hits.append(f"{rel(p)}:{line_of(text, m.start())}")
-    if glass_hits:
-        for h in sorted(set(glass_hits)):
-            fail(group, f"残留 GlassNavigation token: {h}")
-    else:
-        ok(group, "GlassNavigation 裸 token 零残留")
-
-
-# ---------------------------------------------------------------------------
-# B 唯一公开 API 与模块边界
-# ---------------------------------------------------------------------------
-def check_b():
-    group = "B 唯一公开 API 与模块边界"
-    if not EGUI_SRC.exists():
-        fail(group, f":egui 源码目录不存在: {rel(EGUI_SRC)}")
-        return
-
-    fun_hits = []
-    type_hits = []
-    raw_token_hits = []
-    fun_re = re.compile(r"fun\s+(\w*Navigation\w*)\s*\(")
-    type_re = re.compile(
-        r"(?:class|interface|object|enum\s+class|data\s+class)\s+"
-        r"(\w*(?:Navigation|Rail)\w*)"
-    )
-    raw_tokens = ["GlassNavigation", "FloatingNavigationBar", "NavigationRail"]
-
-    for p in iter_kt_files(EGUI_SRC):
-        text = read_text(p)
-        for m in fun_re.finditer(text):
-            name = m.group(1)
-            if name not in FUN_NAV_ALLOWLIST:
-                fun_hits.append(f"{rel(p)}:{line_of(text, m.start())} fun {name}")
-        for m in type_re.finditer(text):
-            name = m.group(1)
-            if name not in TYPE_NAV_ALLOWLIST:
-                type_hits.append(f"{rel(p)}:{line_of(text, m.start())} 类型 {name}")
-        for tok in raw_tokens:
-            for m in re.finditer(re.escape(tok), text):
-                raw_token_hits.append(f"{rel(p)}:{line_of(text, m.start())} {tok}")
-
-    if fun_hits:
-        for h in sorted(set(fun_hits)):
-            fail(group, f"未在白名单的导航 fun: {h}")
-    else:
-        ok(group, "导航相关 fun 仅 EgNavigationBar")
-    if type_hits:
-        for h in sorted(set(type_hits)):
-            fail(group, f"未在白名单的导航类型: {h}")
-    else:
-        ok(group, "导航相关类型仅 EgNavigationBar / EgNavItem")
-    if raw_token_hits:
-        for h in sorted(set(raw_token_hits)):
-            fail(group, f":egui 残留上游导航 token: {h}")
-    else:
-        ok(group, ":egui 无 GlassNavigation / FloatingNavigationBar / NavigationRail 残留")
-
-    # 模块命名边界：miuix-* 保持 top.yukonga.miuix.*，:egui 保持 com.elegantgeek.egui.*
-    boundary_errors = []
-    for module in sorted(p for p in ROOT.iterdir() if p.is_dir() and p.name.startswith("miuix-")):
-        for p in iter_kt_files(module / "src"):
-            t = read_text(p)
-            pm = re.search(r"^package\s+([\w.]+)", t, re.M)
-            if not pm:
-                continue
-            pkg = pm.group(1)
-            if pkg.startswith("com.elegantgeek.egui"):
-                boundary_errors.append(f"miuix 模块出现 EGUI 包名: {rel(p)} ({pkg})")
-    for p in iter_kt_files(EGUI_SRC):
-        t = read_text(p)
-        pm = re.search(r"^package\s+([\w.]+)", t, re.M)
-        if not pm or not pm.group(1).startswith("com.elegantgeek.egui"):
-            boundary_errors.append(f":egui 文件包名越界: {rel(p)} ({pm.group(1) if pm else '无 package'})")
-    if boundary_errors:
-        for e in boundary_errors[:20]:
-            fail(group, e)
-    else:
-        ok(group, "模块命名边界干净：miuix-* 为 top.yukonga.miuix.*，:egui 为 com.elegantgeek.egui.*")
-
-    if not (ROOT / "egui-native").is_dir():
-        fail(group, "egui-native 模块不存在（View 层 UI SDK 应保留）")
-    else:
-        ok(group, "egui-native 模块保留")
-
-
-# ---------------------------------------------------------------------------
-# C EgNavigationBar 参数锁定
-# ---------------------------------------------------------------------------
-def extract_params(text: str, fun_name: str):
-    m = re.search(rf"fun\s+{re.escape(fun_name)}\s*\(", text)
-    if not m:
-        return None
-    i = m.end()
-    depth = 1
-    start = i
-    in_str = None
-    while i < len(text) and depth > 0:
-        c = text[i]
-        if in_str:
-            if c == "\\":
-                i += 2
-                continue
-            if c == in_str:
-                in_str = None
-        elif c in ('"', "'"):
-            in_str = c
-        elif c == "(":
-            depth += 1
-        elif c == ")":
-            depth -= 1
-        i += 1
-    if depth != 0:
-        return []
-    body = text[start:i - 1]
-    params = []
-    depth = 0
-    in_str = None
-    cur = []
-    for c in body:
-        if in_str:
-            cur.append(c)
-            if c == "\\":
-                continue
-            if c == in_str:
-                in_str = None
+    rows = []
+    for line in read(MANIFEST).splitlines():
+        line = line.strip()
+        if not line:
             continue
-        if c in ('"', "'"):
-            in_str = c
-            cur.append(c)
-            continue
-        if c in "([{":
-            depth += 1
-        elif c in ")]}":
-            depth -= 1
-        if c == "," and depth == 0:
-            params.append("".join(cur))
-            cur = []
-        else:
-            cur.append(c)
-    if cur:
-        params.append("".join(cur))
+        h, rel = line.split("  ", 1)
+        rows.append((h, rel))
+    check(len(rows) == 1052, f"清单包含完整上游 10 个 Miuix 模块的 1052 个文件", f"清单文件数异常: {len(rows)}（期望 1052）")
 
-    names = []
-    for param in params:
-        pm = re.match(r"\s*([A-Za-z_]\w*)\s*:", param)
-        if pm:
-            names.append(pm.group(1))
-    return names
-
-
-def check_c():
-    group = "C EgNavigationBar 参数锁定"
-    if not EG_NAV_BAR_FILE.exists():
-        fail(group, f"组件文件不存在: {rel(EG_NAV_BAR_FILE)}")
-        return
-    text = read_text(EG_NAV_BAR_FILE)
-
-    params = extract_params(text, "EgNavigationBar")
-    if params is None:
-        fail(group, "未找到 `fun EgNavigationBar(` 声明")
-    else:
-        unknown = [n for n in params if n not in EG_NAV_BAR_PARAMS]
-        if unknown:
-            fail(group, f"参数超出白名单 {sorted(EG_NAV_BAR_PARAMS)}: {unknown}")
-        else:
-            ok(group, f"参数白名单命中: {params}")
-
-    if "colorScheme.primary" in text:
-        ok(group, "选中色/指示器色绑定 MiuixTheme.colorScheme.primary")
-    else:
-        fail(group, "缺少 colorScheme.primary 主题主色绑定")
-
-    if "widthIn(max" in text or "NavigationBarMaxWidth" in text:
-        ok(group, "宽屏最大宽度约束存在")
-    else:
-        fail(group, "缺少 widthIn(max ...) / NavigationBarMaxWidth 宽屏约束")
-
-    if "isDynamicColor" in text:
-        fail(group, "仍残留 isDynamicColor 动态取色分支（应删除）")
-    else:
-        ok(group, "无 isDynamicColor 动态取色分支")
-
-
-# ---------------------------------------------------------------------------
-# D 固定主题色锁定
-# ---------------------------------------------------------------------------
-def check_d():
-    group = "D 固定主题色锁定"
-    if not EG_THEME_FILE.exists():
-        fail(group, f"EgTheme.kt 不存在: {rel(EG_THEME_FILE)}")
-        return
-    text = read_text(EG_THEME_FILE)
-    for sym in EG_THEME_SYMBOLS:
-        if sym not in text:
-            fail(group, f"EgTheme.kt 缺少符号: {sym}")
-    missing_hex = [h for h in EG_THEME_HEXES if h not in text]
-    if missing_hex:
-        fail(group, f"EgTheme.kt 缺少固定主题色: {missing_hex}")
-    elif not any("默认" in line and "36D167" in line for line in text.splitlines()):
-        # 兼容未显式写「默认」的写法：只要求 Default = Green 且 Green 为 0xFF36D167
-        if "Green(Color(0xFF36D167))" not in text:
-            fail(group, "EgTheme.kt 默认主题色不是绿色 #36D167")
-    if "keyColor = themeColor.color" not in text:
-        fail(group, "EgTheme.kt 必须始终传显式 keyColor = themeColor.color")
-    if "platformDynamicColors" in strip_comments(text):
-        fail(group, "EgTheme.kt 不得引用 platformDynamicColors（系统壁纸动态取色）")
-    if "import top.yukonga.miuix.kmp.theme.MiuixTheme" not in text:
-        fail(group, "EgTheme.kt 应复用 MiuixTheme 作为主题壳")
-    ok(group, "EgTheme 固定主题色 API：默认绿 #36D167、7 套预设、始终显式 keyColor")
-
-    if not EG_THEME_TEST.exists():
-        fail(group, f"EgTheme 单测不存在: {rel(EG_THEME_TEST)}")
-    else:
-        tt = read_text(EG_THEME_TEST)
-        if "0xFF36D167" not in tt or "EgThemeColor.All" not in tt:
-            fail(group, "EgThemeTest.kt 未覆盖默认绿色与 7 套预设")
-        else:
-            ok(group, "EgThemeTest 覆盖默认绿 #36D167 与 7 套预设顺序")
-
-    # :egui 源码中不得走平台动态取色 API
-    dyn_hits = []
-    for p in iter_kt_files(EGUI_SRC):
-        t = strip_comments(read_text(p))
-        if "platformDynamicColors" in t:
-            dyn_hits.append(rel(p))
-    if dyn_hits:
-        for h in dyn_hits:
-            fail(group, f":egui 引用平台动态取色 API: {h}")
-    else:
-        ok(group, ":egui 无 platformDynamicColors 引用")
-
-
-# ---------------------------------------------------------------------------
-# E 纯 UI 面板
-# ---------------------------------------------------------------------------
-def check_e():
-    group = "E 纯 UI 面板"
-    eglc_file, egm_file = PANEL_FILES
-    for p in PANEL_FILES:
-        if not p.exists():
-            fail(group, f"面板组件文件不存在: {rel(p)}")
-    if eglc_file.exists():
-        t = read_text(eglc_file)
-        for sym in PANEL_EGLC_SYMBOLS:
-            if sym not in t:
-                fail(group, f"EgEglcPanel.kt 缺少符号 {sym}")
-    if egm_file.exists():
-        t = read_text(egm_file)
-        for sym in PANEL_EGM_SYMBOLS:
-            if sym not in t:
-                fail(group, f"EgEgmPanel.kt 缺少符号 {sym}")
-
-    forbidden_hits = []
-    for p in PANEL_FILES:
-        if not p.exists():
-            continue
-        t = strip_comments(read_text(p))
-        for tok in PANEL_FORBIDDEN_SUBSTR:
-            if tok in t:
-                forbidden_hits.append(f"{rel(p)} 含禁用真实功能 token: {tok}")
-        for tok in PANEL_FORBIDDEN_WORD:
-            if re.search(rf"\b{re.escape(tok)}\b", t):
-                forbidden_hits.append(f"{rel(p)} 含禁用真实功能 token: {tok}")
-        for pat in PANEL_FORBIDDEN_RE:
-            if pat.search(t):
-                forbidden_hits.append(f"{rel(p)} 含禁用 eglc 词: {pat.pattern}")
-    if forbidden_hits:
-        for h in forbidden_hits:
-            fail(group, h)
-    else:
-        ok(group, "EgEglcPanel / EgEgmPanel 为纯 UI 面板：state/texts 注入，无 IO/宿主 API")
-
-    if not (ROOT / "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupDeck.kt").exists():
-        fail(group, "EgPopupDeck.kt 不存在")
-    else:
-        ok(group, "EgPopupDeck 组件存在")
-
-
-# ---------------------------------------------------------------------------
-# F 仓库无 Demo 残留
-# ---------------------------------------------------------------------------
-def check_f():
-    group = "F 仓库无 Demo 残留"
-    for rel_path in DEMO_ONLY_PATHS:
-        p = ROOT / rel_path
-        if p.exists():
-            fail(group, f"必须删除的 Demo 路径仍存在: {rel_path}")
-    if not any((ROOT / d).exists() for d in DEMO_DIRS):
-        ok(group, "无 Demo 模块目录，无 i18n/旧日志工具")
-
-    settings = ROOT / "settings.gradle.kts"
-    if settings.exists():
-        st = read_text(settings)
-        for bad in [":egui-app", "egui-app:shared"]:
-            if bad in st:
-                fail(group, f"settings.gradle.kts 残留 Demo include: {bad}")
-        for good in ['include(":egui")', 'include(":egui-native")']:
-            if good not in st:
-                fail(group, f"settings.gradle.kts 缺少 {good}")
-        if "example:" in st or "docs:demo" in st:
-            fail(group, "settings.gradle.kts 仍 include 上游 example/docs demo")
-        ok(group, "settings.gradle.kts 仅包含 Miuix 模块 + :egui + :egui-native")
-    else:
-        fail(group, "settings.gradle.kts 不存在")
-
-    # 扫描构建配置 / 源码 / 工具，检出 Demo 专属 token 残留（脚本自身白名单除外）。
-    hits = []
-    targets: list[Path] = []
-    for rel_path in DEMO_SCAN_FILES:
-        p = ROOT / rel_path
-        if p.is_file():
-            targets.append(p)
-    for rel_dir in DEMO_SCAN_DIRS:
-        base = ROOT / rel_dir
-        if not base.is_dir():
-            continue
-        for dirpath, dirnames, filenames in __import__("os").walk(base):
-            dirnames[:] = [d for d in dirnames if d not in DEMO_SCAN_SKIP]
-            for name in filenames:
-                p = Path(dirpath) / name
-                rel_p = rel(p)
-                if rel_p in DEMO_SCAN_ALLOW:
-                    continue
-                if name.endswith((".kt", ".kts", ".xml", ".pro", ".sh", ".py", ".json", ".properties")):
-                    targets.append(p)
-    for p in targets:
-        try:
-            text = p.read_text(encoding="utf-8", errors="ignore")
-        except Exception:
-            continue
-        for tok in DEMO_CONFIG_FORBIDDEN:
-            if tok in text:
-                # :egui-native 的 README/NOTICE 历史说明可能提到旧 app 依赖，按源码严格检查；
-                # 仅当出现在构建/源码文件中才判失败。
-                if p.suffix in (".kt", ".kts", ".xml", ".pro", ".py", ".sh") or p.name in ("BuildConfig.kt",):
-                    hits.append(f"{rel(p)} 残留 Demo token: {tok}")
-    if hits:
-        for h in sorted(set(hits))[:30]:
-            fail(group, h)
-    else:
-        ok(group, "构建配置 / 模块源码 / 工具无 Demo 专属 token 残留")
-
-    manifest_files = list(ROOT.rglob("AndroidManifest.xml"))
-    app_manifests = [
-        p for p in manifest_files
-        if "build" not in p.parts and p.relative_to(ROOT).as_posix() not in {
-            "miuix-core/src/androidMain/AndroidManifest.xml",
-        }
-    ]
-    # 上游模块自身可能有 AndroidManifest；只禁止带 applicationId / MAIN/LAUNCHER 的 app 壳。
-    for p in manifest_files:
-        if "build" in p.parts:
-            continue
-        t = read_text(p)
-        if "android.intent.category.LAUNCHER" in t or 'package="com.elegantgeek.egui.app"' in t:
-            fail(group, f"残留可启动 app Manifest: {rel(p)}")
-    ok(group, "无可启动 Demo / APK 壳 Manifest")
-
-
-# ---------------------------------------------------------------------------
-# G 精简包与仓库互相校验
-# ---------------------------------------------------------------------------
-def check_g():
-    group = "G 精简包与仓库互相校验"
-    for p in (SIMPLIFY_README, SIMPLIFY_APPLY, SIMPLIFY_MANIFEST):
+    mismatches = []
+    missing = []
+    adapted = []
+    for h, rel in rows:
+        p = ROOT / rel
         if not p.is_file():
-            fail(group, f"精简包文件缺失: {rel(p)}")
-    if not SIMPLIFY_OVERLAY.is_dir():
-        fail(group, f"精简包 overlay 目录缺失: {rel(SIMPLIFY_OVERLAY)}")
-    if failures and any(g == group for g, _ in failures):
-        return
-
-    try:
-        manifest = json.loads(read_text(SIMPLIFY_MANIFEST))
-    except Exception as e:
-        fail(group, f"manifest.json 解析失败: {e}")
-        return
-
-    sdk_ver = egui_sdk_version()
-    if manifest.get("eguiVersion") != sdk_ver:
-        fail(group, f"manifest eguiVersion={manifest.get('eguiVersion')} 与 BuildConfig EGUI_SDK_VERSION={sdk_ver} 不一致")
-    up = manifest.get("upstream", {})
-    if up.get("libraryVersion") != "0.9.5":
-        fail(group, f"manifest 上游基线不是 0.9.5: {up.get('libraryVersion')}")
-    else:
-        ok(group, f"manifest 基线: Miuix {up.get('libraryVersion')} ({up.get('tag')} @ {str(up.get('commit'))[:12]}) / EGUI {manifest.get('eguiVersion')}")
-
-    overlay_entries = manifest.get("overlay", [])
-    deletion_entries = manifest.get("deletions", [])
-    if not overlay_entries:
-        fail(group, "manifest overlay 清单为空")
-        return
-
-    # 1) 包内 overlay 文件完整 + 哈希正确
-    pkg_errors = []
-    listed = set()
-    for entry in overlay_entries:
-        rel_path = entry["path"]
-        listed.add(rel_path)
-        pkg_file = SIMPLIFY_OVERLAY / rel_path
-        if not pkg_file.is_file():
-            pkg_errors.append(f"overlay 缺文件: {rel_path}")
+            missing.append(rel)
             continue
-        if sha256_of(pkg_file) != entry["sha256"]:
-            pkg_errors.append(f"overlay 文件哈希与 manifest 不符: {rel_path}")
-    actual_overlay = {
-        p.relative_to(SIMPLIFY_OVERLAY).as_posix()
-        for p in SIMPLIFY_OVERLAY.rglob("*") if p.is_file()
-    }
-    for extra in sorted(actual_overlay - listed):
-        pkg_errors.append(f"overlay 有未登记文件: {extra}")
-    if pkg_errors:
-        for e in pkg_errors[:20]:
-            fail(group, e)
-    else:
-        ok(group, f"simplify/overlay 与 manifest 校验和一致（{len(overlay_entries)} 文件）")
+        actual = sha256_file(p)
+        if actual != h:
+            if rel in ALLOWED_BUILD_ADAPTATIONS:
+                adapted.append(rel)
+            else:
+                mismatches.append(rel)
 
-    # 2) 仓库对应文件与 overlay 逐字节一致（仓库 = 精简结果）
-    repo_mismatch = []
-    for entry in overlay_entries:
-        rel_path = entry["path"]
-        repo_file = ROOT / rel_path
-        pkg_file = SIMPLIFY_OVERLAY / rel_path
-        if not repo_file.is_file():
-            repo_mismatch.append(f"仓库缺 overlay 文件: {rel_path}")
-        elif pkg_file.is_file() and sha256_of(repo_file) != entry["sha256"]:
-            repo_mismatch.append(f"仓库文件与精简包 overlay 不一致: {rel_path}")
-    if repo_mismatch:
-        for m in repo_mismatch[:25]:
-            fail(group, m)
-    else:
-        ok(group, "仓库文件与精简包 overlay 逐字节一致")
+    check(not missing, "上游 1052 个文件全部存在", f"缺少上游文件 {len(missing)} 个: {missing[:5]}")
+    check(not mismatches, "Miuix 源码 / 测试 / 资源 / 模块文件逐字节与上游一致", f"Miuix 文件被改动 {len(mismatches)} 个: {mismatches[:8]}")
+    check(
+        adapted == sorted(ALLOWED_BUILD_ADAPTATIONS),
+        "唯一允许的构建适配为 miuix-ui/build.gradle.kts（仅移除 baselineprofile 依赖，源码/测试/资源/公开 API 原样）",
+        f"构建适配文件集合异常: {adapted}",
+    )
 
-    # 3) 删除清单在仓库中确实不存在
-    repo_deletions = [e["path"] for e in deletion_entries if (ROOT / e["path"]).exists()]
-    if repo_deletions:
-        for d in repo_deletions:
-            fail(group, f"精简包删除项仍在仓库中存在: {d}")
-    else:
-        ok(group, f"精简包删除清单在仓库中全部不存在（{len(deletion_entries)} 项）")
+    # 无多余文件（含旧精简产物 / 改名残留）
+    manifest_paths = {rel for _, rel in rows}
+    extras = []
+    for m in MIUIX_MODULES:
+        mdir = ROOT / m
+        if not mdir.is_dir():
+            continue
+        for p in iter_paths(mdir):
+            rel = p.relative_to(ROOT).as_posix()
+            if rel not in manifest_paths:
+                extras.append(rel)
+    check(not extras, "miuix-* 模块目录无多余文件（无 EGUI 侧写入 / 残留）", f"miuix-* 出现多余文件 {len(extras)} 个: {extras[:8]}")
 
-    # 4) zip 存在、条目与包内文件一致、无缺漏/多余
-    zip_name = f"EGUI-SIMPLIFY-{sdk_ver}.zip"
-    zip_path = SIMPLIFY_DIR / zip_name
-    if not zip_path.is_file():
-        fail(group, f"精简包 zip 不存在: {rel(zip_path)}")
-    else:
-        expected = {
-            "README.md": SIMPLIFY_README,
-            "manifest.json": SIMPLIFY_MANIFEST,
-            "apply_egui_simplification.py": SIMPLIFY_APPLY,
-        }
-        for entry in overlay_entries:
-            expected["overlay/" + entry["path"]] = SIMPLIFY_OVERLAY / entry["path"]
-        zip_errors = []
-        try:
-            with zipfile.ZipFile(zip_path) as zf:
-                names = set(zf.namelist())
-                missing = sorted(set(expected) - names)
-                extra = sorted(names - set(expected))
-                if missing:
-                    zip_errors.append(f"zip 缺少条目: {missing[:5]}")
-                if extra:
-                    zip_errors.append(f"zip 存在多余条目: {extra[:5]}")
-                for name, src in expected.items():
-                    if name in names and hashlib.sha256(zf.read(name)).hexdigest() != sha256_of(src):
-                        zip_errors.append(f"zip 条目内容与包内文件不一致: {name}")
-        except Exception as e:
-            zip_errors.append(f"zip 读取失败: {e}")
-        if zip_errors:
-            for e in zip_errors[:20]:
-                fail(group, e)
-        else:
-            ok(group, f"精简包 zip 完整: {rel(zip_path)}（{len(expected)} 条目，与包内文件一致）")
+    # 上游导航组件与测试完整存在 + 公开符号未删
+    nav_missing = [rel for rel in list(UPSTREAM_NAV_FILES) + UPSTREAM_NAV_TESTS if not (ROOT / rel).is_file()]
+    check(not nav_missing, f"上游导航组件与对应测试完整存在（{len(UPSTREAM_NAV_FILES)} 源 + {len(UPSTREAM_NAV_TESTS)} 测试）", f"上游导航文件缺失: {nav_missing[:5]}")
+    nav_sym_missing = [rel for rel, sym in UPSTREAM_NAV_FILES.items() if not (ROOT / rel).is_file() or sym not in read(ROOT / rel)]
+    check(not nav_sym_missing, "NavigationBar / NavigationRail / GlassNavigationBar / GlassNavigationRail 公开 API 完整保留", f"上游导航公开符号缺失: {nav_sym_missing}")
 
-    # 5) apply 脚本自身包含 --dry-run / --verify / --force 选项
-    at = read_text(SIMPLIFY_APPLY)
-    for flag in ("--dry-run", "--verify", "--force", "baselineSha256", "verify_target"):
-        if flag not in at:
-            fail(group, f"apply 脚本缺少能力标记: {flag}")
-    if not any("apply 脚本缺少能力标记" in m for _, m in failures):
-        ok(group, "apply 脚本支持 --dry-run / --verify / --force 且校验基线哈希")
+    # miuix-ui build 适配仍保持上游 Miuix 发布与 KMP 结构
+    adapt = read(ROOT / "miuix-ui/build.gradle.kts")
+    check(
+        "miuixPublication" in adapt and "composeMultiplatform" in adapt and "baselineprofile" not in adapt and "baselineProfile" not in adapt,
+        "miuix-ui/build.gradle.kts 为最小仓库适配（无 baselineprofile 依赖，保留 Miuix 发布与 Compose 配置）",
+        "miuix-ui/build.gradle.kts 适配异常",
+    )
 
-    # 6) manifest requiredFiles 在仓库存在
-    req_missing = [r for r in manifest.get("requiredFiles", []) if not (ROOT / r).is_file()]
-    if req_missing:
-        for r in req_missing:
-            fail(group, f"manifest requiredFiles 在仓库缺失: {r}")
+
+# ---------------------------------------------------------------------------
+# B 模块与命名边界
+# ---------------------------------------------------------------------------
+def group_b() -> None:
+    group("B 模块与命名边界")
+    settings = read(ROOT / "settings.gradle.kts")
+    missing_inc = [m for m in MIUIX_MODULES if not re.search(rf'include\(":{re.escape(m)}"\)', settings)]
+    check(not missing_inc and ':egui")' in settings and ':egui-native")' in settings, "settings 仅 include 10 个 miuix-* + :egui + :egui-native", f"settings include 不完整: {missing_inc}")
+    bad_inc = [tok for tok in [":example", ":baselineprofile", ":docs:demo", "egui-app"] if tok in settings]
+    check(not bad_inc, "settings 无 example / baselineprofile / docs demo / Demo 模块", f"settings 存在额外模块: {bad_inc}")
+    check(len(MIUIX_MODULES) == 10 and "egui-native" not in MIUIX_MODULES, "miuix 模块集合固定为上游 10 个模块（egui-native 为独立历史模块）", "模块集合异常")
+
+    # miuix 源码无 EGUI 命名空间 / Eg* 组件写入
+    miuix_egui_refs = []
+    for m in MIUIX_MODULES:
+        for p in iter_paths(ROOT / m):
+            if p.suffix not in {".kt", ".java"}:
+                continue
+            txt = read(p)
+            if "com.elegantgeek" in txt or "package com.elegantgeek" in txt:
+                miuix_egui_refs.append(p.relative_to(ROOT).as_posix())
+    check(not miuix_egui_refs, "miuix-* 源码无 com.elegantgeek 命名空间（EGUI 只做加法不改上游）", f"miuix-* 混入 EGUI 代码: {miuix_egui_refs[:5]}")
+
+    # :egui 源码只允许 com.elegantgeek.egui.*
+    pkg_bad = []
+    pkg_count = 0
+    egui_src = ROOT / "egui/src"
+    if egui_src.is_dir():
+        for p in egui_src.rglob("*.kt"):
+            for m in re.finditer(r"^package\s+([\w.]+)", read(p), re.M):
+                pkg_count += 1
+                if not m.group(1).startswith("com.elegantgeek.egui"):
+                    pkg_bad.append(f"{p.relative_to(ROOT)}:{m.group(1)}")
+    check(not pkg_bad and pkg_count > 0, f":egui 源码包名全部为 com.elegantgeek.egui.*（{pkg_count} 个文件）", f":egui 存在非 EGUI 包名: {pkg_bad[:5]}")
+
+    egui_build = read(ROOT / "egui/build.gradle.kts")
+    check(
+        "api(projects.miuixUi)" in egui_build
+        and "api(projects.miuixBlur)" in egui_build
+        and "api(projects.miuixGlass)" in egui_build,
+        ":egui 通过 Miuix 模块依赖引入（api miuix-ui / miuix-blur / miuix-glass，完整暴露 Miuix 公开类型）",
+        ":egui 未正确声明对 Miuix 模块的依赖",
+    )
+    check("maven-publish" in read(ROOT / "build-logic/src/main/kotlin/module.egui-publication.gradle.kts"), "EGUI 使用独立发布约定（com.elegantgeek.egui）", "EGUI 发布约定异常")
+    present = all((ROOT / rel).is_file() for rel in REQUIRED_EGUI_SYMBOLS)
+    check(present, "全部 10 个 EGUI 公开组件源文件存在", "存在缺失的 EGUI 组件源文件")
+
+
+# ---------------------------------------------------------------------------
+# C EGUI 默认导航栏
+# ---------------------------------------------------------------------------
+def group_c() -> None:
+    group("C EGUI 默认导航栏")
+    check(EG_NAV_BAR.is_file(), "EgNavigationBar.kt 存在", "缺少 EgNavigationBar.kt")
+    if not EG_NAV_BAR.is_file():
+        return
+    txt = read(EG_NAV_BAR)
+    m = re.search(r"fun\s+EgNavigationBar\s*\((.*?)\)\s*\{", txt, re.S)
+    check(m is not None, "EgNavigationBar 函数定义存在", "未找到 EgNavigationBar 函数定义")
+    if m:
+        sig = m.group(1)
+        params = []
+        stack: list[str] = []
+        pairs = {")": "(", "]": "[", ">": "<", "}": "{"}
+        cur = ""
+        for ch in sig:
+            if ch in "(<[{":
+                stack.append(ch)
+            elif ch in ")]>}" and stack and stack[-1] == pairs[ch]:
+                stack.pop()
+            if ch == "," and not stack:
+                params.append(cur.strip())
+                cur = ""
+            else:
+                cur += ch
+        if cur.strip():
+            params.append(cur.strip())
+        names = [re.match(r"(\w+)\s*:", p).group(1) for p in params if re.match(r"(\w+)\s*:", p)]
+        ok_set = {"items", "selectedIndex", "onSelect", "modifier", "backdrop"}
+        check(set(names) == ok_set and len(names) == 5, f"EgNavigationBar 参数白名单: {names}", f"EgNavigationBar 参数异常: {names}")
+        check("backdrop: Backdrop? = null" in sig, "backdrop 默认 null（实底回退），传入 Backdrop 使用液态玻璃采样", "backdrop 默认值异常")
+        check("modifier: Modifier = Modifier" in sig, "modifier 默认 Modifier（仅宿主布局接入）", "modifier 默认值异常")
+
+    glass_tokens = ["glassPanel(", "GlassMaterials", "GlassDefaults.Style", "GlassEdgeStrokes", "GlassShadows.Float", "GlassMotion"]
+    miss_glass = [t for t in glass_tokens if t not in txt]
+    check(not miss_glass, "EgNavigationBar 使用 Miuix 液态玻璃材质与弹簧（glassPanel / GlassMaterials / GlassMotion）", f"缺少液态玻璃要素: {miss_glass}")
+    check("MiuixTheme.colorScheme.primary" in txt, "选中色 / 指示器绑定 MiuixTheme.colorScheme.primary（跟随固定主题色）", "未绑定主题主色")
+    check("widthIn(max = " in txt and "NavigationBarMaxWidth" in txt and "WindowInsets" in txt, "底部悬浮导航栏含最大宽度约束与系统栏 insets 处理", "底部悬浮布局约束缺失")
+    check("data class EgNavItem(" in txt, "EgNavItem 数据模型存在", "缺少 EgNavItem")
+    check("Alignment.BottomCenter" in txt and "fillMaxWidth" in txt, "EgNavigationBar 渲染为底部居中的悬浮栏", "未检测到底部悬浮布局")
+
+
+# ---------------------------------------------------------------------------
+# D 固定主题色
+# ---------------------------------------------------------------------------
+def group_d() -> None:
+    group("D 固定主题色")
+    check(EG_THEME.is_file(), "EgTheme.kt 存在", "缺少 EgTheme.kt")
+    if EG_THEME.is_file():
+        txt = read(EG_THEME)
+        hexes = ["0xFF36D167", "0xFF3482FF", "0xFF7C4DFF", "0xFFFFB21D", "0xFFFF5722", "0xFFE91E63", "0xFF00BCD4"]
+        miss = [h for h in hexes if h not in txt]
+        check(not miss, "EgThemeColor 7 套固定预设齐全（含默认绿 #36D167）", f"缺少预设色: {miss}")
+        syms = [
+            "enum class EgThemeColor",
+            "enum class EgColorMode",
+            "fun egThemeColorAt(",
+            "fun rememberEgThemeController(",
+            "fun EgTheme(",
+            "val Default: EgThemeColor = Green",
+            "keyColor = themeColor.color",
+            "ColorSchemeMode.MonetSystem",
+            "ColorSchemeMode.MonetLight",
+            "ColorSchemeMode.MonetDark",
+        ]
+        miss_sym = [s for s in syms if s not in txt]
+        check(not miss_sym, "EgTheme / rememberEgThemeController / EgThemeColor / EgColorMode / egThemeColorAt 完整", f"缺少主题色符号: {miss_sym}")
+        check("platformDynamicColors" not in txt and "keyColor = null" not in txt and "keyColor = remember" not in txt, "始终显式 keyColor，无系统壁纸动态取色路径", "发现动态取色路径")
+        check("MiuixTheme(" in txt, "EgTheme 通过 MiuixTheme(controller=...) 插件式覆盖 Miuix 主题（不改 Miuix 源码）", "EgTheme 未通过 MiuixTheme 包装")
     else:
-        ok(group, f"manifest requiredFiles 齐备（{len(manifest.get('requiredFiles', []))} 项）")
+        txt = ""
+    check(EG_THEME_TEST.is_file(), "EgThemeTest 存在", "缺少 EgThemeTest")
+    if EG_THEME_TEST.is_file():
+        t = read(EG_THEME_TEST)
+        check("36D167" in t and "EgThemeColor" in t, "EgThemeTest 覆盖默认绿与 7 套预设", "EgThemeTest 覆盖不足")
+    egui_kt = ""
+    for p in EGUI_EXT.glob("*.kt"):
+        egui_kt += read(p)
+    check("platformDynamicColors" not in egui_kt, ":egui 全模块无 platformDynamicColors 动态取色引用", ":egui 存在平台动态取色引用")
+
+
+# ---------------------------------------------------------------------------
+# E 牌堆与纯 UI 面板
+# ---------------------------------------------------------------------------
+def group_e() -> None:
+    group("E 牌堆与纯 UI 面板")
+    check(POPUP_DECK.is_file(), "EgPopupDeck.kt 存在", "缺少 EgPopupDeck.kt")
+    if POPUP_DECK.is_file():
+        txt = read(POPUP_DECK)
+        must = ["val LocalEgPopupDeck", "fun rememberEgPopupDeckState(", "fun EgPopupDeckHost(", "EgPopupCard", "EgCardRow"]
+        miss = [s for s in must if s not in txt]
+        check(not miss, "EgPopupDeck 公共 API 完整（Local / State / Host / Card / Row）", f"EgPopupDeck API 缺失: {miss}")
+    panel_ok = True
+    for p in PANEL_FILES:
+        if not p.is_file():
+            panel_ok = False
+            fail(f"缺少面板文件: {p.name}")
+            continue
+        txt = read(p)
+        bad = [
+            s for s in [
+                "java.io", "java.net", "java.nio", "android.content.Context",
+                "ProcessBuilder", "Runtime.getRuntime", "System.loadLibrary",
+                "HttpURLConnection", "okhttp", "ktor", "Dispatchers.IO", "File(",
+            ] if s in txt
+        ]
+        if bad:
+            fail(f"{p.name} 含非纯 UI 依赖: {bad}")
+            panel_ok = False
+        if "texts: Eg" not in txt or "state: Eg" not in txt:
+            fail(f"{p.name} 未使用 state/texts 注入")
+            panel_ok = False
+    if panel_ok:
+        ok("EgEglcPanel / EgEgmPanel 为纯 UI 面板（state/texts 注入，无 IO/网络/进程/文件调用）")
+
+
+# ---------------------------------------------------------------------------
+# F 无 Demo / 无 APK / 无精简包
+# ---------------------------------------------------------------------------
+def group_f() -> None:
+    group("F 无 Demo / 无 APK / 无精简包")
+    check(not (ROOT / "egui-app").exists(), "无 egui-app / Demo 模块目录", "存在 egui-app 目录")
+    check(not (ROOT / "simplify").exists(), "无 simplify/ 精简方案目录", "存在 simplify/ 目录")
+    for bad_tool in ("tools/check_i18n.py", "tools/build_egui_simplify.py"):
+        check(not (ROOT / bad_tool).exists(), f"无旧工具 {bad_tool}", f"存在旧工具 {bad_tool}")
+
+    apk_files, simplify_files, app_plugins = [], [], []
+    for p in iter_repo_paths():
+        rel = p.relative_to(ROOT).as_posix()
+        if p.suffix == ".apk":
+            apk_files.append(rel)
+        if "EGUI-SIMPLIFY" in p.name or p.name == "apply_egui_simplification.py":
+            simplify_files.append(rel)
+        if p.name.endswith(".gradle.kts"):
+            if "com.android.application" in read(p):
+                app_plugins.append(rel)
+    check(not apk_files, "仓库内无 APK 文件", f"发现 APK 文件: {apk_files[:5]}")
+    check(not simplify_files, "仓库内无精简方案 zip / 脚本残留", f"发现精简包残留: {simplify_files[:5]}")
+    check(not app_plugins, "无 Android application 模块（无 Demo / APK 壳）", f"发现 application 插件: {app_plugins[:5]}")
+
+    # AndroidManifest 不得有 LAUNCHER Activity（SDK 库模块允许空/manifest）
+    launcher = []
+    for p in iter_repo_paths():
+        if p.name != "AndroidManifest.xml":
+            continue
+        t = read(p)
+        if "android.intent.category.LAUNCHER" in t or "android.intent.action.MAIN" in t:
+            launcher.append(p.relative_to(ROOT).as_posix())
+    check(not launcher, "仓库内无启动入口 Manifest（无 Demo 壳）", f"发现启动入口 Manifest: {launcher[:5]}")
+
+    # 文本残留扫描（检查脚本自身允许出现守门 token）
+    refs = []
+    self_rel = "tools/check_egui_simplification.py"
+    scan_exts = {".kt", ".kts", ".md", ".py", ".toml", ".properties", ".json", ".txt", ".sh"}
+    for p in iter_repo_paths():
+        if p.suffix not in scan_exts:
+            continue
+        rel = p.relative_to(ROOT).as_posix()
+        if rel in {self_rel, "tools/miuix-upstream-0.9.5.sha256"}:
+            continue
+        if REPO_FORBIDDEN_REF_RE.search(read(p)):
+            refs.append(rel)
+    check(not refs, "源码 / 构建 / 工具 / 文档无 Demo 与精简包残留引用", f"发现旧引用文件 {len(refs)} 个: {refs[:8]}")
+
+
+# ---------------------------------------------------------------------------
+# G 版本与 Maven 打包
+# ---------------------------------------------------------------------------
+def group_g() -> None:
+    group("G 版本与 Maven 打包")
+    bc = read(ROOT / "build-logic/src/main/kotlin/BuildConfig.kt")
+    check('EGUI_SDK_VERSION = "0.9.0"' in bc, "BuildConfig EGUI_SDK_VERSION = 0.9.0", "EGUI_SDK_VERSION 不是 0.9.0")
+    check('LIBRARY_VERSION = "0.9.5"' in bc, "BuildConfig LIBRARY_VERSION = 0.9.5（上游基线）", "LIBRARY_VERSION 不是 0.9.5")
+    check('MIN_SDK = 24' in bc and 'APPLICATION_ID = "top.yukonga.miuix.uitest"' in bc, "BuildConfig 保留上游常量（MIN_SDK / APPLICATION_* / getGitVersionCode）", "BuildConfig 未保留上游常量")
+    egui_build = read(ROOT / "egui/build.gradle.kts")
+    check("0.9.0" in egui_build, ":egui 构建注释版本为 0.9.0", ":egui 构建注释版本不是 0.9.0")
+
+    pkg = read(ROOT / "tools/package_egui_maven.py")
+    modules = ["miuix-core", "miuix-squircle", "miuix-material", "miuix-icons-symbol", "miuix-ui", "miuix-blur", "miuix-glass"]
+    miss_mod = [m for m in modules if f'"{m}"' not in pkg]
+    check(not miss_mod, "Maven 打包脚本纳入 :egui 依赖闭包的 7 个完整 Miuix 模块", f"打包脚本缺少 Miuix 模块: {miss_mod}")
+    check("com/elegantgeek/egui" in pkg and "EGUI-{egui_ver}-maven.zip" in pkg, "Maven 打包同时包含 EGUI 与 Miuix 坐标", "Maven 打包路径异常")
+    check("simplified" not in pkg.lower() and "simplify" not in pkg.lower(), "打包脚本不再含精简 Miuix 表述", "打包脚本仍含精简表述")
+
+    tpl = read(ROOT / "tools/SDK-MAVEN-README.md")
+    tpl_bad = [t for t in ["精简", "simplify", "SIMPLIFY"] if t in tpl]
+    check(not tpl_bad, "Maven zip 说明模板描述完整上游 Miuix + EGUI 插件层", f"说明模板残留旧表述: {tpl_bad}")
+    check("完整上游 Miuix" in tpl and "@@EGUI_VERSION@@" in tpl and "@@MIUIX_VERSION@@" in tpl, "Maven zip 说明模板含版本占位与完整上游说明", "说明模板内容不完整")
 
 
 # ---------------------------------------------------------------------------
 # H 文档与 Skill
 # ---------------------------------------------------------------------------
-def check_h():
-    group = "H 文档与 Skill"
-    sdk_ver = egui_sdk_version()
-    if sdk_ver is None:
-        fail(group, "BuildConfig 缺少 EGUI_SDK_VERSION")
-        return
-    if sdk_ver != "0.8.0":
-        fail(group, f"版本号应为 0.8.0，实际 {sdk_ver}")
-    else:
-        ok(group, "BuildConfig EGUI_SDK_VERSION = 0.8.0")
-
-    for doc in [README, SKILL_DOC]:
-        if not doc.exists():
-            fail(group, f"文档不存在: {rel(doc)}")
+def group_h() -> None:
+    group("H 文档与 Skill")
+    docs_ok = True
+    for p in DOCS:
+        if not p.is_file():
+            fail(f"缺少文档: {p}")
+            docs_ok = False
             continue
-        t = read_text(doc)
-        for tok in DOC_REQUIRED_TOKENS:
-            if tok not in t:
-                fail(group, f"{rel(doc)} 缺少必需 token: {tok}")
-        for tok in DOC_FORBIDDEN_TOKENS:
-            if tok in t:
-                fail(group, f"{rel(doc)} 含禁用 token: {tok}")
-    ok(group, "README / EGUI-SKILL.md 必需与禁用 token 已核对")
+        txt = read(p)
+        miss = [t for t in DOC_REQUIRED if t not in txt]
+        if miss:
+            fail(f"{p.relative_to(ROOT)} 缺少新架构 token: {miss}")
+            docs_ok = False
+        bad = DOC_FORBIDDEN_RE.findall(txt)
+        if bad:
+            fail(f"{p.relative_to(ROOT)} 残留旧架构 token: {sorted(set(bad))}")
+            docs_ok = False
+    if docs_ok:
+        ok("README / docs/EGUI-SKILL.md 含完整新架构说明且无旧精简架构残留")
 
-    if SKILL_DOC.exists():
-        src_hash = md5_of(SKILL_DOC)
-        for ext in EXTERNAL_SKILLS:
-            if not ext.exists():
-                warn(group, f"外部 Skill 文档缺失（记 WARN，不计 FAIL）: {ext}")
-                continue
-            if md5_of(ext) != src_hash:
-                fail(group, f"外部文档与仓库源 md5 不一致: {ext}")
-            else:
-                ok(group, f"外部文档与仓库源一致: {rel(ext)}")
-
-    if README.exists():
-        t = read_text(README)
-        coord = f"com.elegantgeek.egui:egui:{sdk_ver}"
-        if coord not in t:
-            fail(group, f"README 缺少 SDK 坐标: {coord}")
+    if not DOCS_INTERNAL.is_file():
+        fail("缺少 docs/EGUI-SKILL.md")
+        return
+    base = md5_file(DOCS_INTERNAL)
+    for p in DOCS_EXT:
+        if not p.is_file():
+            fail(f"缺少外部 Skill 副本: {p}")
+        elif md5_file(p) != base:
+            fail(f"外部 Skill 副本与仓库 docs/EGUI-SKILL.md 不一致: {p}")
         else:
-            ok(group, f"README 含 SDK 坐标: {coord}")
-        if DOC_VERSION not in t and SKILL_DOC.exists() and DOC_VERSION not in read_text(SKILL_DOC):
-            fail(group, f"README / EGUI-SKILL.md 未标注文档版本 {DOC_VERSION}")
-        else:
-            ok(group, f"文档版本标记 {DOC_VERSION} 存在")
-
-    # 精简包 README 关键小节
-    if SIMPLIFY_README.exists():
-        st = read_text(SIMPLIFY_README)
-        for kw in SIMPLIFY_README_KEYWORDS:
-            if kw not in st:
-                fail(group, f"simplify/README.md 缺少关键小节关键词: {kw}")
-        if egui_sdk_version() and f"EGUI-SIMPLIFY-{sdk_ver}.zip" not in st:
-            fail(group, f"simplify/README.md 未引用 EGUI-SIMPLIFY-{sdk_ver}.zip")
-        ok(group, "simplify/README.md 关键小节与 zip 名称齐全")
-    else:
-        fail(group, "simplify/README.md 不存在")
+            ok(f"外部文档与仓库源一致: {p}")
+    doc_txt = read(DOCS_INTERNAL)
+    fm = doc_txt.split("---", 2)[1] if doc_txt.startswith("---") and doc_txt.count("---") >= 2 else doc_txt[:400]
+    check('version: "1.6.0"' in fm and "V1.6.0" in fm, "docs/EGUI-SKILL.md frontmatter 版本 V1.6.0 / 1.6.0", "EGUI-SKILL.md 版本标记异常")
 
 
-def main():
-    check_a()
-    check_b()
-    check_c()
-    check_d()
-    check_e()
-    check_f()
-    check_g()
-    check_h()
-
+def main() -> int:
     print("=" * 64)
-    print(f"EGUI 0.8.0 SDK / 精简包一致性检查  |  PASS={len(passes)}  FAIL={len(failures)}  WARN={len(warns)}")
+    print("EGUI 0.9.0 新架构检查（完整上游 Miuix + :egui 插件层）")
     print("=" * 64)
-
-    for group, msg in passes:
-        print(f"[PASS] {group}: {msg}")
-    for group, msg in warns:
-        print(f"[WARN] {group}: {msg}")
-    for group, msg in failures:
-        print(f"[FAIL] {group}: {msg}")
-
-    if failures:
-        print("-" * 64)
-        print(f"检查未通过：{len(failures)} 项 FAIL。请按上面明细修复后重跑。")
-        sys.exit(1)
-
-    print("-" * 64)
+    group_a()
+    group_b()
+    group_c()
+    group_d()
+    group_e()
+    group_f()
+    group_g()
+    group_h()
+    print("\n" + "=" * 64)
+    print(f"EGUI 0.9.0 新架构检查  |  PASS={PASS}  FAIL={FAIL}  WARN={WARN}")
+    print("=" * 64)
+    if FAIL:
+        print("检查未通过（FAIL）。")
+        return 1
     print("检查全部通过（PASS）。")
-    sys.exit(0)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

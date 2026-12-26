@@ -1,6 +1,8 @@
 // Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
+@file:Suppress("ktlint:standard:function-naming", "FunctionName")
+
 package top.yukonga.miuix.kmp.window.platform.macos
 
 import androidx.compose.ui.awt.ComposeDialog
@@ -369,7 +371,6 @@ private class MacOSNativeVibrancy private constructor(
     }
 }
 
-@Suppress("ktlint:standard:function-naming", "FunctionName")
 private interface Dispatch : com.sun.jna.Library {
     fun dispatch_sync_f(queue: Pointer, context: Pointer?, callback: DispatchCallback)
 }

@@ -125,7 +125,7 @@ fun SliderPreference(
             {
                 Row(
                     modifier = Modifier
-                        .padding(end = if (showArrow) 8.dp else 0.dp)
+                        .padding(end = 8.dp)
                         .align(Alignment.CenterVertically)
                         .weight(1f, fill = false),
                 ) {
@@ -271,7 +271,7 @@ fun RangeSliderPreference(
             {
                 Row(
                     modifier = Modifier
-                        .padding(end = if (showArrow) 8.dp else 0.dp)
+                        .padding(end = 8.dp)
                         .align(Alignment.CenterVertically)
                         .weight(1f, fill = false),
                 ) {

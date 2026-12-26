@@ -149,18 +149,6 @@ internal class LayerBackdropNode(
     }
 
     override fun ContentDrawScope.draw() {
-        val recordings = activeBackdropRecordings
-        if (recordings.any { it === graphicsLayer }) {
-            println(
-                "EGUI_BLUR_NESTED backdrop=${backdrop.hashCode()} layer=${graphicsLayer.hashCode()} " +
-                    "node=${this@LayerBackdropNode.hashCode()} depth=${recordings.size}",
-            )
-            println("EGUI_BLUR_STACK\n${Throwable().stackTraceToString()}")
-            val bg = backdrop.backgroundColor()
-            if (bg.isSpecified) drawRect(bg)
-            drawContent()
-            return
-        }
         val underlay = backdrop.onDrawUnderlay()
         if (underlay == null) {
             recordBackdropLayer(graphicsLayer, defaultRecordBlock)

@@ -137,19 +137,22 @@ private val EgNavBarIndicatorOverhang: Dp = 5.dp
 private const val EgNavBarPressedAlpha: Float = 0.6f
 private val EgNavBarShape: GlassShape = GlassShape(CornerSize(50), CornerSize(50), CornerSize(50), CornerSize(50))
 
-// ---- 宽屏 / 平板 / 折叠屏统一策略：永远只有这一条底部悬浮导航栏，只做最大宽度与边距适配 ----
+// ---- EGUI 默认底部悬浮导航栏：任何宽度保持同一条底部悬浮形态，只做最大宽度与边距适配 ----
 
 private val NavigationBarMaxWidth: Dp = 480.dp
 private val NavigationBarHorizontalMargin: Dp = 16.dp
 
 /**
- * EGUI 唯一导航栏：液态玻璃质感的底部悬浮导航栏。
+ * EGUI 默认导航栏：液态玻璃质感的底部悬浮导航栏（基于 Miuix 玻璃材质拼造的 EGUI 组件）。
  *
  * 视觉、交互与形态固定（上游 Miuix 玻璃导航栏的胶囊材质、`GlassMotion` 弹簧、
- * 拖动指示器与按下反馈原样保留），不提供任何样式、形状、高度、颜色、对齐或显示模式参数；
+ * 拖动指示器与按下反馈对齐保留），不提供任何样式、形状、高度、颜色、对齐或显示模式参数；
  * 颜色固定跟随 `MiuixTheme` 主题主色（`colorScheme.primary`），选中项与指示器都取主题主色。
- * 任何屏幕宽度（手机 / 平板 / 折叠屏 / 桌面）下都只渲染这一条底部悬浮导航栏，
- * 内部仅做最大宽度（480dp）居中、16dp 水平边距与系统栏 insets 适配，不切换侧边栏 / 导航导轨。
+ * 任何屏幕宽度（手机 / 平板 / 折叠屏 / 桌面）下都保持底部悬浮形态，
+ * 内部仅做最大宽度（480dp）居中、16dp 水平边距与系统栏 insets 适配。
+ *
+ * 本组件是 EGUI 插件层提供的默认导航栏；上游 Miuix 的原生导航组件（`NavigationBar` /
+ * `NavigationRail` / `GlassNavigationBar` / `GlassNavigationRail`）完整保留、互不冲突，宿主按需选用即可。
  *
  * 使用方只需提供目的地列表、当前选中下标与选中回调；玻璃采样源由 [backdrop] 传入：
  * 宿主用 miuix-blur 的 `rememberLayerBackdrop` 记录页面层并加到内容上，再把同一 backdrop 传入本组件

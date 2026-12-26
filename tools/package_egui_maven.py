@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026, EGUI contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Bundle the published EGUI SDK + simplified Miuix 0.9.5 artifacts into one local Maven repo zip.
+"""Bundle the published EGUI SDK + full upstream Miuix 0.9.5 artifacts into one local Maven repo zip.
 
 Prerequisite: publish artifacts to each module's local repository (see README / SDK-MAVEN-README):
   ./gradlew -Prelease \
@@ -142,7 +142,8 @@ def main() -> int:
         if not (staging / required).is_file():
             raise SystemExit(f"ERROR: required EGUI artifact missing in staging: {required} (published under {egui_repo}?)")
 
-    # 2) Simplified Miuix artifacts: root module metadata + -android artifacts for the 7 required modules.
+    # 2) Full upstream Miuix artifacts (unmodified 0.9.5): root module metadata + -android artifacts
+    #    for the 7 modules required by :egui (dependency closure).
     for module in MIUIX_MODULES:
         repo = ROOT / module / "build/repository/local"
         base = f"top/yukonga/miuix/kmp"

@@ -3,6 +3,8 @@
 
 package top.yukonga.miuix.kmp.glass
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
@@ -13,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,7 +27,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.internal.GlassHeaderContext
 import top.yukonga.miuix.kmp.glass.internal.LocalGlassHeaderContext
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.GlassDefaults
@@ -85,9 +88,16 @@ fun GlassIconButton(
         onDispose { callback?.invoke(-1) }
     }
     val materialContext = headerContext.takeIf { inheritTopBarMaterial }
+    val resolvedSurfaceAlpha = surfaceAlpha * (headerContext?.alpha ?: 1f)
+    val headerProgress = headerContext?.materialProgress
+    val shadowAlpha = remember(resolvedSurfaceAlpha, headerProgress) {
+        { resolvedSurfaceAlpha * (headerProgress?.value ?: 1f) }
+    }
     GlassButtonSurface(
         backdrop = materialContext?.buttonBackdrop ?: backdrop ?: headerContext?.buttonBackdrop,
-        surfaceAlpha = surfaceAlpha * (headerContext?.alpha ?: 1f),
+        floating = headerContext?.floating ?: true,
+        surfaceAlpha = resolvedSurfaceAlpha,
+        shadowAlpha = shadowAlpha,
         style = style,
         material = remember(material, materialContext?.buttonUnderlayMaterial) {
             material?.withUnderlayBlur(materialContext?.buttonUnderlayMaterial)
@@ -98,7 +108,8 @@ fun GlassIconButton(
         fill = fill,
         stroke = stroke,
         shadow = shadow,
-        headerContext = headerContext,
+        sharedProgress = headerContext?.materialProgress,
+        sharedKeepMaterial = headerContext?.keepMaterial,
         interactionSource = interactionSource,
         modifier = modifier
             .clickable(
@@ -110,12 +121,15 @@ fun GlassIconButton(
     )
 }
 
-// foldIn reads the anchor marker. Only the root Box applies the modifier.
+/** The material surface and press feedback shared by glass icon buttons. */
 @Composable
-@Suppress("ktlint:compose:modifier-reused-check")
+// foldIn only reads the anchor marker; the modifier is still applied to exactly one root Box.
+@Suppress("ktlint:compose:modifier-reused-check", "ktlint:compose:state-param-check")
 internal fun GlassButtonSurface(
     backdrop: Backdrop?,
+    floating: Boolean,
     surfaceAlpha: Float,
+    shadowAlpha: () -> Float,
     style: GlassStyle,
     material: GlassMaterial,
     underlayMaterial: GlassMaterial?,
@@ -126,7 +140,9 @@ internal fun GlassButtonSurface(
     shadow: GlassShadow?,
     modifier: Modifier = Modifier,
     interactionSource: InteractionSource? = null,
-    headerContext: GlassHeaderContext? = null,
+    // Retain State for draw-phase reads; the bar owns the shared animation clock.
+    sharedProgress: State<Float>? = null,
+    sharedKeepMaterial: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
     val popupAnchor = modifier.foldIn<GlassPopupAnchor?>(null) { found, element ->
@@ -135,11 +151,18 @@ internal fun GlassButtonSurface(
     DisposableEffect(popupAnchor) {
         onDispose { popupAnchor?.surface = null }
     }
-    val progress = headerContext?.materialProgress
-    val keepMaterial = headerContext?.keepMaterial ?: true
-    val shadowAlpha = remember(surfaceAlpha, progress) {
-        { surfaceAlpha * (progress?.value ?: 1f) }
+    val progress = sharedProgress ?: run {
+        val floatingTransition = updateTransition(targetState = floating, label = "glassTopBarButtonFloat")
+        floatingTransition.animateFloat(
+            transitionSpec = { GlassMotion.topBarButtonFloat() },
+            label = "glassTopBarButtonMaterial",
+        ) { active ->
+            if (active) 1f else 0f
+        }
     }
+    val keepMaterial = sharedKeepMaterial ?: remember(floating, progress) {
+        computedStateOf { floating || progress.value > 0f }
+    }.value
     val opacity = surfaceAlpha.coerceIn(0f, 1f)
     val effectiveBackdrop = backdrop?.takeIf { isRuntimeShaderSupported() }
     val anchorSurface = if (popupAnchor != null) {
@@ -154,7 +177,7 @@ internal fun GlassButtonSurface(
         anchor.surface = anchorSurface
         anchor.surfaceProgress = progress
         anchor.surfaceMaterialAlpha = opacity
-        anchor.surfaceFloating = headerContext?.floating ?: true
+        anchor.surfaceFloating = floating
     }
     val pressedOverlay = GlassTopAppBarDefaults.buttonPressedOverlay()
 
@@ -167,7 +190,7 @@ internal fun GlassButtonSurface(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .graphicsLayer { alpha = progress?.value ?: 1f }
+                .graphicsLayer { alpha = progress.value }
                 .then(
                     if (effectiveBackdrop != null) {
                         if (underlayMaterial != null) {

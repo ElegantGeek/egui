@@ -1,6 +1,8 @@
 // Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
+@file:Suppress("ktlint:compose:multiple-emitters-check")
+
 package top.yukonga.miuix.kmp.glass
 
 import androidx.compose.foundation.background
@@ -158,7 +160,7 @@ internal fun placeGlassPopup(
 }
 
 /**
- * The dismiss layer and the panel are siblings so that only the panel follows the transition.
+ * Shared glass popup surface with outside-tap dismissal and fixed-size content during transitions.
  *
  * @param onDismissRequest Called when a tap outside should close the menu.
  * @param backdrop The [Backdrop] behind the glass. `null` uses [GlassPopupVisuals.containerColor]
@@ -179,9 +181,10 @@ internal fun placeGlassPopup(
  * @param scrollable Whether rows scroll within the safe-area-constrained viewport.
  * @param content The rows.
  */
+// The full-page dismiss layer and positioned panel must be siblings in the popup host.
 @OptIn(ExperimentalScrollBarApi::class)
 @Composable
-internal fun BoxScope.GlassPopupSurface(
+internal fun GlassPopupSurface(
     onDismissRequest: () -> Unit,
     backdrop: Backdrop?,
     sizing: GlassPopupSizing,

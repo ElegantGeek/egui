@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -53,6 +54,8 @@ import top.yukonga.miuix.kmp.material.internal.graphicsResourceGeneration
 import top.yukonga.miuix.kmp.material.internal.graphicsResourceLifecycle
 import top.yukonga.miuix.kmp.material.internal.observeGraphicsResourceResets
 import top.yukonga.miuix.kmp.material.isRuntimeShaderBrushImmutable
+import top.yukonga.miuix.kmp.squircle.internal.BakedSquircleSdf
+import top.yukonga.miuix.kmp.squircle.internal.makeLinearAlphaShaderFactory
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -64,8 +67,8 @@ import kotlin.math.floor
  *
  * @param color The fill [Color] of the squircle background.
  * @param cornerRadius The radius applied uniformly to all four corners.
- * @param extension The corner size multiplier. Use 1 for circular arcs and larger values for
- *   continuous corners. Clamped to [SquircleDefaults.ExtensionMin]..[SquircleDefaults.ExtensionMax].
+ * @param extension The corner-tile size as a multiple of [cornerRadius]: 1.0 matches a circular
+ *   arc, 1.1 is the default continuous-corner look. Clamped to [SquircleDefaults.ExtensionMin]..[SquircleDefaults.ExtensionMax].
  */
 @Composable
 @ReadOnlyComposable
@@ -112,7 +115,12 @@ fun Modifier.squircleBackground(
     }
     return this then SquircleBackgroundElement(
         color = color,
-        corners = SquircleCorners(ts, te, be, bs, sanitizeExtension(extension), layoutDirectionAware = true),
+        topStart = ts,
+        topEnd = te,
+        bottomEnd = be,
+        bottomStart = bs,
+        extension = sanitizeExtension(extension),
+        layoutDirectionAware = true,
     )
 }
 
@@ -151,7 +159,27 @@ fun Modifier.squircleClip(
     bottomEnd: Dp,
     bottomStart: Dp,
     extension: Float = SquircleDefaults.Extension,
-): Modifier = squircleSurface(Color.Unspecified, topStart, topEnd, bottomEnd, bottomStart, extension)
+): Modifier {
+    val ts = sanitizePositiveDp(topStart)
+    val te = sanitizePositiveDp(topEnd)
+    val be = sanitizePositiveDp(bottomEnd)
+    val bs = sanitizePositiveDp(bottomStart)
+    if (ts.value == 0f && te.value == 0f && be.value == 0f && bs.value == 0f) {
+        return this
+    }
+    if (!isSquircleEnabled()) {
+        return this.clip(RoundedCornerShape(ts, te, be, bs))
+    }
+    return this.squircleShaderMask(
+        fillColor = null,
+        topStart = ts,
+        topEnd = te,
+        bottomEnd = be,
+        bottomStart = bs,
+        extension = sanitizeExtension(extension),
+        layoutDirectionAware = true,
+    )
+}
 
 /**
  * Fill + clip behind a squircle silhouette — drop-in replacement for
@@ -206,7 +234,12 @@ fun Modifier.squircleSurface(
     }
     return this.squircleShaderMask(
         fillColor = effectiveFillColor,
-        corners = SquircleCorners(ts, te, be, bs, sanitizeExtension(extension), layoutDirectionAware = true),
+        topStart = ts,
+        topEnd = te,
+        bottomEnd = be,
+        bottomStart = bs,
+        extension = sanitizeExtension(extension),
+        layoutDirectionAware = true,
     )
 }
 
@@ -250,7 +283,12 @@ fun Modifier.absoluteSquircleBackground(
     }
     return this then SquircleBackgroundElement(
         color = color,
-        corners = SquircleCorners(tl, tr, br, bl, sanitizeExtension(extension), layoutDirectionAware = false),
+        topStart = tl,
+        topEnd = tr,
+        bottomEnd = br,
+        bottomStart = bl,
+        extension = sanitizeExtension(extension),
+        layoutDirectionAware = false,
     )
 }
 
@@ -272,7 +310,27 @@ fun Modifier.absoluteSquircleClip(
     bottomRight: Dp,
     bottomLeft: Dp,
     extension: Float = SquircleDefaults.Extension,
-): Modifier = absoluteSquircleSurface(Color.Unspecified, topLeft, topRight, bottomRight, bottomLeft, extension)
+): Modifier {
+    val tl = sanitizePositiveDp(topLeft)
+    val tr = sanitizePositiveDp(topRight)
+    val br = sanitizePositiveDp(bottomRight)
+    val bl = sanitizePositiveDp(bottomLeft)
+    if (tl.value == 0f && tr.value == 0f && br.value == 0f && bl.value == 0f) {
+        return this
+    }
+    if (!isSquircleEnabled()) {
+        return this.clip(AbsoluteRoundedCornerShape(tl, tr, br, bl))
+    }
+    return this.squircleShaderMask(
+        fillColor = null,
+        topStart = tl,
+        topEnd = tr,
+        bottomEnd = br,
+        bottomStart = bl,
+        extension = sanitizeExtension(extension),
+        layoutDirectionAware = false,
+    )
+}
 
 /**
  * Absolute-positioning variant of [squircleSurface]. See [absoluteSquircleBackground] for semantics.
@@ -310,7 +368,12 @@ fun Modifier.absoluteSquircleSurface(
     }
     return this.squircleShaderMask(
         fillColor = effectiveFillColor,
-        corners = SquircleCorners(tl, tr, br, bl, sanitizeExtension(extension), layoutDirectionAware = false),
+        topStart = tl,
+        topEnd = tr,
+        bottomEnd = br,
+        bottomStart = bl,
+        extension = sanitizeExtension(extension),
+        layoutDirectionAware = false,
     )
 }
 
@@ -324,106 +387,112 @@ private val CapsuleLayerBlock: GraphicsLayerScope.() -> Unit = {
     compositingStrategy = CompositingStrategy.Auto
 }
 
-// The layer isolates the mask's DstIn from the surrounding surface.
+/**
+ * Shared squircle clip/surface chain for [squircleClip] / [squircleSurface] and their absolute
+ * variants:
+ * - Pure capsules (`tile >= min(w, h) / 2` on all four corners) clip via hardware [CircleShape]
+ *   with [CompositingStrategy.Auto] — zero offscreen buffer and zero shader passes.
+ * - Nodes within [fitsInOffscreenLayer] composite through one [CompositingStrategy.Offscreen]
+ *   layer (`clip = false`, cached across scroll frames) and carve only the corner quads via `DstIn`.
+ * - Oversize / ultra-tall nodes skip `placeWithLayer` altogether (`placeable.place(0, 0)`), keeping
+ *   offscreen memory at zero and pointer hit-testing unrestricted at arbitrary height while
+ *   clipping drawing via a cached squircle [Path].
+ */
 private fun Modifier.squircleShaderMask(
     fillColor: Color?,
-    corners: SquircleCorners,
-): Modifier = this then SquircleLayerElement(corners) then SquircleShaderMaskElement(fillColor, corners)
+    topStart: Dp,
+    topEnd: Dp,
+    bottomEnd: Dp,
+    bottomStart: Dp,
+    extension: Float,
+    layoutDirectionAware: Boolean,
+): Modifier = this
+    .then(
+        SquircleLayerElement(
+            topStart = topStart,
+            topEnd = topEnd,
+            bottomEnd = bottomEnd,
+            bottomStart = bottomStart,
+            extension = extension,
+        ),
+    )
+    .then(
+        SquircleShaderMaskElement(
+            fillColor = fillColor,
+            topStart = topStart,
+            topEnd = topEnd,
+            bottomEnd = bottomEnd,
+            bottomStart = bottomStart,
+            extension = extension,
+            layoutDirectionAware = layoutDirectionAware,
+        ),
+    )
+
+private fun cornerScale(density: Float, extension: Float): Float = density * sanitizeExtension(extension)
+
+private fun cornerTilePx(radius: Dp, scale: Float, halfMin: Float): Float = if (radius.value > 0f) (radius.value * scale).coerceAtMost(halfMin) else 0f
 
 private fun fitsInOffscreenLayer(width: Float, height: Float): Boolean = width > 0f &&
     height > 0f &&
     maxOf(width, height) <= MAX_OFFSCREEN_PX &&
     width * height <= MAX_OFFSCREEN_AREA_PX
 
-private data class SquircleCorners(
+private fun resolveLayerBlock(
+    width: Float,
+    height: Float,
+    density: Float,
+    topStart: Dp,
+    topEnd: Dp,
+    bottomEnd: Dp,
+    bottomStart: Dp,
+    extension: Float,
+): (GraphicsLayerScope.() -> Unit)? {
+    if (!fitsInOffscreenLayer(width, height)) return null
+    val halfMin = minOf(width, height) * 0.5f
+    val scale = cornerScale(density, extension)
+    val ts = cornerTilePx(topStart, scale, halfMin)
+    val te = cornerTilePx(topEnd, scale, halfMin)
+    val be = cornerTilePx(bottomEnd, scale, halfMin)
+    val bs = cornerTilePx(bottomStart, scale, halfMin)
+    if (ts <= 0f && te <= 0f && be <= 0f && bs <= 0f) return null
+    return if (ts >= halfMin && te >= halfMin && be >= halfMin && bs >= halfMin) {
+        CapsuleLayerBlock
+    } else {
+        OffscreenLayerBlock
+    }
+}
+
+private data class SquircleBackgroundElement(
+    val color: Color,
     val topStart: Dp,
     val topEnd: Dp,
     val bottomEnd: Dp,
     val bottomStart: Dp,
     val extension: Float,
     val layoutDirectionAware: Boolean,
-) {
-    private val smallestRadius = minOf(minOf(topStart.value, topEnd.value), minOf(bottomEnd.value, bottomStart.value))
-
-    fun capsuleRadius(width: Float, height: Float, density: Float): Float {
-        if (extension != 1f) return 0f
-        val halfMin = minOf(width, height) * 0.5f
-        return if (smallestRadius * density >= halfMin) halfMin else 0f
-    }
-
-    fun resolve(size: Size, density: Float, flip: Boolean): SquircleGeometry {
-        val ts = topStart.value * density
-        val te = topEnd.value * density
-        val be = bottomEnd.value * density
-        val bs = bottomStart.value * density
-        return SquircleGeometry(
-            width = size.width,
-            height = size.height,
-            topLeftRadius = if (flip) te else ts,
-            topRightRadius = if (flip) ts else te,
-            bottomRightRadius = if (flip) bs else be,
-            bottomLeftRadius = if (flip) be else bs,
-            extension = extension,
-        )
-    }
-
-    fun inspect(info: InspectorInfo) {
-        info.properties["topStart"] = topStart
-        info.properties["topEnd"] = topEnd
-        info.properties["bottomEnd"] = bottomEnd
-        info.properties["bottomStart"] = bottomStart
-        info.properties["extension"] = extension
-    }
-}
-
-private class SquircleGeometryCache {
-    private var corners: SquircleCorners? = null
-    private var size = Size.Unspecified
-    private var density = Float.NaN
-    private var flip = false
-    private var geometry: SquircleGeometry? = null
-    private var path: Path? = null
-    private var pathDirty = true
-
-    fun resolve(corners: SquircleCorners, size: Size, density: Float, layoutDirection: LayoutDirection): SquircleGeometry {
-        val flip = corners.layoutDirectionAware && layoutDirection == LayoutDirection.Rtl
-        val cached = geometry
-        if (cached != null && this.corners == corners && this.size == size && this.density == density && this.flip == flip) {
-            return cached
-        }
-        this.corners = corners
-        this.size = size
-        this.density = density
-        this.flip = flip
-        pathDirty = true
-        return corners.resolve(size, density, flip).also { geometry = it }
-    }
-
-    fun pathFor(geometry: SquircleGeometry): Path {
-        val path = path ?: Path().also { path = it }
-        if (pathDirty) {
-            path.rewind()
-            geometry.addPath(path)
-            pathDirty = false
-        }
-        return path
-    }
-}
-
-private data class SquircleBackgroundElement(
-    val color: Color,
-    val corners: SquircleCorners,
 ) : ModifierNodeElement<SquircleBackgroundNode>() {
-    override fun create(): SquircleBackgroundNode = SquircleBackgroundNode(color, corners)
+    override fun create(): SquircleBackgroundNode = SquircleBackgroundNode(
+        color = color,
+        topStart = topStart,
+        topEnd = topEnd,
+        bottomEnd = bottomEnd,
+        bottomStart = bottomStart,
+        extension = extension,
+        layoutDirectionAware = layoutDirectionAware,
+    )
 
     override fun update(node: SquircleBackgroundNode) {
-        node.updateParams(color, corners)
+        node.updateParams(color, topStart, topEnd, bottomEnd, bottomStart, extension, layoutDirectionAware)
     }
 
     override fun InspectorInfo.inspectableProperties() {
         name = "squircleBackground"
         properties["color"] = color
-        corners.inspect(this)
+        properties["topStart"] = topStart
+        properties["topEnd"] = topEnd
+        properties["bottomEnd"] = bottomEnd
+        properties["bottomStart"] = bottomStart
+        properties["extension"] = extension
     }
 }
 
@@ -456,40 +525,67 @@ private abstract class SquircleGraphicsNode :
 
 private class SquircleBackgroundNode(
     private var color: Color,
-    private var corners: SquircleCorners,
+    private var topStart: Dp,
+    private var topEnd: Dp,
+    private var bottomEnd: Dp,
+    private var bottomStart: Dp,
+    private var extension: Float,
+    private var layoutDirectionAware: Boolean,
 ) : SquircleGraphicsNode(),
     DrawModifierNode {
 
-    private val geometryCache = SquircleGeometryCache()
     private val shaderHolder = SquircleShaderHolder()
 
-    fun updateParams(color: Color, corners: SquircleCorners) {
-        if (this.color != color || this.corners != corners) {
+    fun updateParams(
+        color: Color,
+        topStart: Dp,
+        topEnd: Dp,
+        bottomEnd: Dp,
+        bottomStart: Dp,
+        extension: Float,
+        layoutDirectionAware: Boolean,
+    ) {
+        if (this.color != color ||
+            this.topStart != topStart ||
+            this.topEnd != topEnd ||
+            this.bottomEnd != bottomEnd ||
+            this.bottomStart != bottomStart ||
+            this.extension != extension ||
+            this.layoutDirectionAware != layoutDirectionAware
+        ) {
             this.color = color
-            this.corners = corners
+            this.topStart = topStart
+            this.topEnd = topEnd
+            this.bottomEnd = bottomEnd
+            this.bottomStart = bottomStart
+            this.extension = extension
+            this.layoutDirectionAware = layoutDirectionAware
             invalidateDraw()
         }
     }
 
     override fun ContentDrawScope.draw() {
-        val width = size.width
-        val height = size.height
-        if (width > 0f && height > 0f) {
-            val capsule = corners.capsuleRadius(width, height, density)
-            if (capsule > 0f) {
-                drawRoundRect(color = color, cornerRadius = CornerRadius(capsule))
+        val w = size.width
+        val h = size.height
+        if (w > 0f && h > 0f) {
+            val halfMin = minOf(w, h) * 0.5f
+            val scale = cornerScale(density, extension)
+            val sTop = cornerTilePx(topStart, scale, halfMin)
+            val eTop = cornerTilePx(topEnd, scale, halfMin)
+            val eBottom = cornerTilePx(bottomEnd, scale, halfMin)
+            val sBottom = cornerTilePx(bottomStart, scale, halfMin)
+            val flip = layoutDirectionAware && layoutDirection == LayoutDirection.Rtl
+            val tl = if (flip) eTop else sTop
+            val tr = if (flip) sTop else eTop
+            val br = if (flip) sBottom else eBottom
+            val bl = if (flip) eBottom else sBottom
+            if (tl <= 0f && tr <= 0f && br <= 0f && bl <= 0f) {
+                drawRect(color = color)
+            } else if (tl >= halfMin && tr >= halfMin && br >= halfMin && bl >= halfMin) {
+                drawRoundRect(color = color, cornerRadius = CornerRadius(halfMin, halfMin))
             } else {
-                val geometry = geometryCache.resolve(corners, size, density, layoutDirection)
-                when {
-                    geometry.isEmpty -> drawRect(color = color)
-
-                    !fitsInOffscreenLayer(width, height) -> drawPath(geometryCache.pathFor(geometry), color)
-
-                    else -> {
-                        val cache = currentValueOf(LocalRuntimeShaderCache)
-                        drawRect(brush = shaderHolder.obtainBrush(geometry, color, cache))
-                    }
-                }
+                val cache = currentValueOf(LocalRuntimeShaderCache)
+                drawRect(brush = shaderHolder.obtainBrush(size, color, tl, tr, br, bl, cache))
             }
         }
         drawContent()
@@ -507,12 +603,22 @@ private class SquircleBackgroundNode(
 }
 
 private data class SquircleLayerElement(
-    val corners: SquircleCorners,
+    val topStart: Dp,
+    val topEnd: Dp,
+    val bottomEnd: Dp,
+    val bottomStart: Dp,
+    val extension: Float,
 ) : ModifierNodeElement<SquircleLayerNode>() {
-    override fun create(): SquircleLayerNode = SquircleLayerNode(corners)
+    override fun create(): SquircleLayerNode = SquircleLayerNode(
+        topStart = topStart,
+        topEnd = topEnd,
+        bottomEnd = bottomEnd,
+        bottomStart = bottomStart,
+        extension = extension,
+    )
 
     override fun update(node: SquircleLayerNode) {
-        node.updateParams(corners)
+        node.updateParams(topStart, topEnd, bottomEnd, bottomStart, extension)
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -521,7 +627,11 @@ private data class SquircleLayerElement(
 }
 
 private class SquircleLayerNode(
-    private var corners: SquircleCorners,
+    private var topStart: Dp,
+    private var topEnd: Dp,
+    private var bottomEnd: Dp,
+    private var bottomStart: Dp,
+    private var extension: Float,
 ) : SquircleGraphicsNode(),
     LayoutModifierNode {
 
@@ -530,9 +640,24 @@ private class SquircleLayerNode(
         invalidatePlacement()
     }
 
-    fun updateParams(corners: SquircleCorners) {
-        if (this.corners != corners) {
-            this.corners = corners
+    fun updateParams(
+        topStart: Dp,
+        topEnd: Dp,
+        bottomEnd: Dp,
+        bottomStart: Dp,
+        extension: Float,
+    ) {
+        if (this.topStart != topStart ||
+            this.topEnd != topEnd ||
+            this.bottomEnd != bottomEnd ||
+            this.bottomStart != bottomStart ||
+            this.extension != extension
+        ) {
+            this.topStart = topStart
+            this.topEnd = topEnd
+            this.bottomEnd = bottomEnd
+            this.bottomStart = bottomStart
+            this.extension = extension
             invalidatePlacement()
         }
     }
@@ -542,14 +667,17 @@ private class SquircleLayerNode(
         constraints: Constraints,
     ): MeasureResult {
         val placeable = measurable.measure(constraints)
-        val width = placeable.width.toFloat()
-        val height = placeable.height.toFloat()
+        val w = placeable.width
+        val h = placeable.height
+        val wf = w.toFloat()
+        val hf = h.toFloat()
         val densityPx = density
-        return layout(placeable.width, placeable.height) {
-            when {
-                !fitsInOffscreenLayer(width, height) -> placeable.place(0, 0)
-                corners.capsuleRadius(width, height, densityPx) > 0f -> placeable.placeWithLayer(0, 0, layerBlock = CapsuleLayerBlock)
-                else -> placeable.placeWithLayer(0, 0, layerBlock = OffscreenLayerBlock)
+        return layout(w, h) {
+            val block = resolveLayerBlock(wf, hf, densityPx, topStart, topEnd, bottomEnd, bottomStart, extension)
+            if (block == null) {
+                placeable.place(0, 0)
+            } else {
+                placeable.placeWithLayer(0, 0, layerBlock = block)
             }
         }
     }
@@ -557,72 +685,165 @@ private class SquircleLayerNode(
 
 private data class SquircleShaderMaskElement(
     val fillColor: Color?,
-    val corners: SquircleCorners,
+    val topStart: Dp,
+    val topEnd: Dp,
+    val bottomEnd: Dp,
+    val bottomStart: Dp,
+    val extension: Float,
+    val layoutDirectionAware: Boolean,
 ) : ModifierNodeElement<SquircleShaderMaskNode>() {
-    override fun create(): SquircleShaderMaskNode = SquircleShaderMaskNode(fillColor, corners)
+    override fun create(): SquircleShaderMaskNode = SquircleShaderMaskNode(
+        fillColor = fillColor,
+        topStart = topStart,
+        topEnd = topEnd,
+        bottomEnd = bottomEnd,
+        bottomStart = bottomStart,
+        extension = extension,
+        layoutDirectionAware = layoutDirectionAware,
+    )
 
     override fun update(node: SquircleShaderMaskNode) {
-        node.updateParams(fillColor, corners)
+        node.updateParams(fillColor, topStart, topEnd, bottomEnd, bottomStart, extension, layoutDirectionAware)
     }
 
     override fun InspectorInfo.inspectableProperties() {
         name = "squircleShaderMask"
         properties["fillColor"] = fillColor
-        corners.inspect(this)
+        properties["topStart"] = topStart
+        properties["topEnd"] = topEnd
+        properties["bottomEnd"] = bottomEnd
+        properties["bottomStart"] = bottomStart
+        properties["extension"] = extension
     }
 }
 
 private class SquircleShaderMaskNode(
     private var fillColor: Color?,
-    private var corners: SquircleCorners,
+    private var topStart: Dp,
+    private var topEnd: Dp,
+    private var bottomEnd: Dp,
+    private var bottomStart: Dp,
+    private var extension: Float,
+    private var layoutDirectionAware: Boolean,
 ) : SquircleGraphicsNode(),
     DrawModifierNode {
 
-    private val geometryCache = SquircleGeometryCache()
     private val shaderHolder = SquircleShaderHolder()
+    private var clipPath: Path? = null
+    private var cachedPathSize: Size = Size.Unspecified
+    private var cachedPathTl: Float = Float.NaN
+    private var cachedPathTr: Float = Float.NaN
+    private var cachedPathBr: Float = Float.NaN
+    private var cachedPathBl: Float = Float.NaN
 
-    fun updateParams(fillColor: Color?, corners: SquircleCorners) {
-        if (this.fillColor != fillColor || this.corners != corners) {
+    fun updateParams(
+        fillColor: Color?,
+        topStart: Dp,
+        topEnd: Dp,
+        bottomEnd: Dp,
+        bottomStart: Dp,
+        extension: Float,
+        layoutDirectionAware: Boolean,
+    ) {
+        val geometryChanged = this.topStart != topStart ||
+            this.topEnd != topEnd ||
+            this.bottomEnd != bottomEnd ||
+            this.bottomStart != bottomStart ||
+            this.extension != extension ||
+            this.layoutDirectionAware != layoutDirectionAware
+        if (this.fillColor != fillColor || geometryChanged) {
             this.fillColor = fillColor
-            this.corners = corners
+            this.topStart = topStart
+            this.topEnd = topEnd
+            this.bottomEnd = bottomEnd
+            this.bottomStart = bottomStart
+            this.extension = extension
+            this.layoutDirectionAware = layoutDirectionAware
+            if (geometryChanged) {
+                cachedPathSize = Size.Unspecified
+            }
             invalidateDraw()
         }
     }
 
     override fun ContentDrawScope.draw() {
-        val width = size.width
-        val height = size.height
-        if (!(width > 0f && height > 0f)) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) {
             drawContent()
             return
         }
-        val offscreen = fitsInOffscreenLayer(width, height)
-        if (offscreen && corners.capsuleRadius(width, height, density) > 0f) {
-            drawSurfaceContent()
+        val halfMin = minOf(w, h) * 0.5f
+        val scale = cornerScale(density, extension)
+        val sTop = cornerTilePx(topStart, scale, halfMin)
+        val eTop = cornerTilePx(topEnd, scale, halfMin)
+        val eBottom = cornerTilePx(bottomEnd, scale, halfMin)
+        val sBottom = cornerTilePx(bottomStart, scale, halfMin)
+        val flip = layoutDirectionAware && layoutDirection == LayoutDirection.Rtl
+        val tl = if (flip) eTop else sTop
+        val tr = if (flip) sTop else eTop
+        val br = if (flip) sBottom else eBottom
+        val bl = if (flip) eBottom else sBottom
+
+        if (tl <= 0f && tr <= 0f && br <= 0f && bl <= 0f) {
+            clipPath = null
+            cachedPathSize = Size.Unspecified
+            fillColor?.let { drawRect(it) }
+            drawContent()
             return
         }
-        val geometry = geometryCache.resolve(corners, size, density, layoutDirection)
-        when {
-            geometry.isEmpty -> drawSurfaceContent()
-
-            offscreen -> {
-                drawSurfaceContent()
+        if (fitsInOffscreenLayer(w, h)) {
+            clipPath = null
+            cachedPathSize = Size.Unspecified
+            fillColor?.let { drawRect(it) }
+            drawContent()
+            if (!(tl >= halfMin && tr >= halfMin && br >= halfMin && bl >= halfMin)) {
                 val cache = currentValueOf(LocalRuntimeShaderCache)
-                val brush = shaderHolder.obtainBrush(geometry, Color.White, cache)
-                maskSquircleCorners(geometry, brush)
+                maskSquircleCorners(shaderHolder, cache, tl, tr, br, bl)
             }
-
-            else -> clipPath(geometryCache.pathFor(geometry)) { this@draw.drawSurfaceContent() }
+        } else {
+            val path = obtainOversizeClipPath(size, tl, tr, br, bl)
+            val fill = fillColor
+            clipPath(path) {
+                if (fill != null) drawRect(fill)
+                this@draw.drawContent()
+            }
         }
     }
 
-    private fun ContentDrawScope.drawSurfaceContent() {
-        fillColor?.let { drawRect(it) }
-        drawContent()
+    private fun obtainOversizeClipPath(
+        size: Size,
+        tl: Float,
+        tr: Float,
+        br: Float,
+        bl: Float,
+    ): Path {
+        val existing = clipPath
+        if (existing != null &&
+            cachedPathSize == size &&
+            cachedPathTl == tl &&
+            cachedPathTr == tr &&
+            cachedPathBr == br &&
+            cachedPathBl == bl
+        ) {
+            return existing
+        }
+        val path = (existing ?: Path().also { clipPath = it }).apply {
+            rewind()
+            addSquircleTilesRect(size.width, size.height, tl, tr, br, bl)
+        }
+        cachedPathSize = size
+        cachedPathTl = tl
+        cachedPathTr = tr
+        cachedPathBr = br
+        cachedPathBl = bl
+        return path
     }
 
     override fun onDetach() {
         super.onDetach()
+        clipPath = null
+        cachedPathSize = Size.Unspecified
         shaderHolder.releaseCache()
     }
 
@@ -632,61 +853,116 @@ private class SquircleShaderMaskNode(
     }
 }
 
-private fun ContentDrawScope.maskSquircleCorners(geometry: SquircleGeometry, brush: ShaderBrush) {
-    val width = geometry.width
-    val height = geometry.height
-    val tl = geometry.topLeft
-    val tr = geometry.topRight
-    val br = geometry.bottomRight
-    val bl = geometry.bottomLeft
+// Carve the corner squares (the shader is opaque elsewhere) using disjoint integer-aligned quads.
+// Must run inside an Offscreen layer already holding fill + content so DstIn carves against alpha.
+private fun ContentDrawScope.maskSquircleCorners(
+    holder: SquircleShaderHolder,
+    shaderCache: RuntimeShaderCache,
+    tl: Float,
+    tr: Float,
+    br: Float,
+    bl: Float,
+) {
+    val width = size.width
+    val height = size.height
+    val brush = holder.obtainBrush(size, Color.White, tl, tr, br, bl, shaderCache)
 
-    // At odd dimensions, the middle pixel's center belongs to the right or bottom shader quadrant.
-    val splitX = floor(width * 0.5f)
-    val splitY = floor(height * 0.5f)
-    val tlRight = ceil(tl.width).coerceAtMost(splitX)
-    val blRight = ceil(bl.width).coerceAtMost(splitX)
-    val trLeft = floor(width - tr.width)
-    val brLeft = floor(width - br.width)
-    val tlBottom = ceil(tl.height).coerceAtMost(splitY)
-    val trBottom = ceil(tr.height).coerceAtMost(splitY)
-    val blTop = floor(height - bl.height)
-    val brTop = floor(height - br.height)
+    val tlSide = minOf(ceil(tl), width, height)
+    val trSide = minOf(ceil(tr), width, height)
+    val brSide = minOf(ceil(br), width, height)
+    val blSide = minOf(ceil(bl), width, height)
 
-    // Merge touching tiles with matching bounds to mask long horizontal or vertical caps in one pass each.
-    if (tlRight == blRight && trLeft == brLeft && tlBottom == blTop && trBottom == brTop) {
-        if (tlRight == trLeft) {
+    val topH = maxOf(tlSide, trSide)
+    val blTop = if (blSide > 0f) floor(height - bl).coerceAtLeast(0f) else height
+    val brTop = if (brSide > 0f) floor(height - br).coerceAtLeast(0f) else height
+    val bottomBandTop = minOf(blTop, brTop)
+
+    val trLeft = if (trSide > 0f) floor(width - tr).coerceAtLeast(0f) else width
+    val brLeft = if (brSide > 0f) floor(width - br).coerceAtLeast(0f) else width
+
+    // Top and bottom corner bands touch vertically: split into disjoint left/right end-caps when
+    // wide enough, falling back to a single full-surface pass only when all four corners meet.
+    if (topH >= bottomBandTop) {
+        val leftW = maxOf(tlSide, blSide)
+        val rightBandLeft = minOf(trLeft, brLeft)
+        if (leftW > 0f && rightBandLeft < width && leftW >= rightBandLeft) {
             drawRect(brush = brush, blendMode = BlendMode.DstIn)
         } else {
-            drawCornerMask(brush, 0f, 0f, tlRight, height)
-            drawCornerMask(brush, trLeft, 0f, width, height)
+            if (leftW > 0f) {
+                drawRect(
+                    brush = brush,
+                    topLeft = Offset.Zero,
+                    size = Size(leftW, height),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (rightBandLeft < width) {
+                drawRect(
+                    brush = brush,
+                    topLeft = Offset(rightBandLeft, 0f),
+                    size = Size(width - rightBandLeft, height),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
         }
         return
     }
-    if (tlRight == trLeft && tlBottom == trBottom) {
-        drawCornerMask(brush, 0f, 0f, width, tlBottom)
-    } else {
-        drawCornerMask(brush, 0f, 0f, tlRight, tlBottom)
-        drawCornerMask(brush, trLeft, 0f, width, trBottom)
-    }
-    if (blRight == brLeft && blTop == brTop) {
-        drawCornerMask(brush, 0f, blTop, width, height)
-    } else {
-        drawCornerMask(brush, 0f, blTop, blRight, height)
-        drawCornerMask(brush, brLeft, brTop, width, height)
-    }
-}
 
-private fun ContentDrawScope.drawCornerMask(brush: ShaderBrush, left: Float, top: Float, right: Float, bottom: Float) {
-    if (left < right && top < bottom) {
-        drawRect(brush = brush, topLeft = Offset(left, top), size = Size(right - left, bottom - top), blendMode = BlendMode.DstIn)
+    if (topH > 0f) {
+        if (tlSide > 0f && trSide > 0f && tlSide >= trLeft) {
+            drawRect(
+                brush = brush,
+                topLeft = Offset.Zero,
+                size = Size(width, topH),
+                blendMode = BlendMode.DstIn,
+            )
+        } else {
+            if (tlSide > 0f) {
+                drawRect(
+                    brush = brush,
+                    topLeft = Offset.Zero,
+                    size = Size(tlSide, tlSide),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (trSide > 0f) {
+                drawRect(
+                    brush = brush,
+                    topLeft = Offset(trLeft, 0f),
+                    size = Size(width - trLeft, trSide),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
     }
-}
 
-internal expect fun RuntimeShader.squircleUniforms(): SquircleUniforms?
-
-internal class SquircleUniforms {
-    var geometry: SquircleGeometry? = null
-    var color: Color = Color.Unspecified
+    if (blSide > 0f || brSide > 0f) {
+        if (blSide > 0f && brSide > 0f && blSide >= brLeft) {
+            drawRect(
+                brush = brush,
+                topLeft = Offset(0f, bottomBandTop),
+                size = Size(width, height - bottomBandTop),
+                blendMode = BlendMode.DstIn,
+            )
+        } else {
+            if (brSide > 0f) {
+                drawRect(
+                    brush = brush,
+                    topLeft = Offset(brLeft, brTop),
+                    size = Size(width - brLeft, height - brTop),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (blSide > 0f) {
+                drawRect(
+                    brush = brush,
+                    topLeft = Offset(0f, blTop),
+                    size = Size(blSide, height - blTop),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
+    }
 }
 
 private class SquircleShaderHolder {
@@ -694,16 +970,23 @@ private class SquircleShaderHolder {
     private var graphicsShaderCache: RuntimeShaderCache? = null
     private var boundGeneration = 0L
     private var boundShader: RuntimeShader? = null
-    private var boundUniforms: SquircleUniforms? = null
     private var cachedBrush: ShaderBrush? = null
-    private var cachedGeometry: SquircleGeometry? = null
+    private var cachedWidth: Float = Float.NaN
+    private var cachedHeight: Float = Float.NaN
     private var cachedColor: Color = Color.Unspecified
+    private var cachedTl: Float = Float.NaN
+    private var cachedTr: Float = Float.NaN
+    private var cachedBr: Float = Float.NaN
+    private var cachedBl: Float = Float.NaN
+    private var w0: Float = 0f
+    private var w1: Float = 0f
+    private var w2: Float = 0f
+    private var w3: Float = 0f
 
     fun invalidateCache() {
         cachedBrush = null
-        cachedGeometry = null
         boundShader = null
-        boundUniforms = null
+        cachedWidth = Float.NaN
     }
 
     fun releaseCache() {
@@ -712,7 +995,15 @@ private class SquircleShaderHolder {
         graphicsShaderCache = null
     }
 
-    fun obtainBrush(geometry: SquircleGeometry, color: Color, shaderCache: RuntimeShaderCache): ShaderBrush {
+    fun obtainBrush(
+        size: Size,
+        color: Color,
+        tl: Float,
+        tr: Float,
+        br: Float,
+        bl: Float,
+        shaderCache: RuntimeShaderCache,
+    ): ShaderBrush {
         val generation = graphicsResourceGeneration
         if (boundGeneration != generation) {
             invalidateCache()
@@ -723,74 +1014,128 @@ private class SquircleShaderHolder {
             boundCache = shaderCache
             graphicsShaderCache = it
         }
-        val cached = cachedBrush
-        if (cached != null && cachedGeometry === geometry && cachedColor == color) return cached
-
-        val shader = boundShader ?: effectiveCache.obtainRuntimeShader(SQUIRCLE_SHADER_KEY, SQUIRCLE_SHADER).also {
-            boundShader = it
-            boundUniforms = it.squircleUniforms()
+        val geometryUnchanged = cachedWidth == size.width &&
+            cachedHeight == size.height &&
+            cachedTl == tl &&
+            cachedTr == tr &&
+            cachedBr == br &&
+            cachedBl == bl
+        if (isRuntimeShaderBrushImmutable()) {
+            val cached = cachedBrush
+            if (cached != null && geometryUnchanged && cachedColor == color) {
+                return cached
+            }
         }
-        shader.updateUniforms(geometry, color, boundUniforms)
+        if (!geometryUnchanged) {
+            val halfMin = minOf(size.width, size.height) * 0.5f
+            val threshold = halfMin * BLEND_THRESHOLD_RATIO
+            val range = halfMin - threshold
+            if (range <= 0f) {
+                w0 = 1f
+                w1 = 1f
+                w2 = 1f
+                w3 = 1f
+            } else {
+                val invRange = 1f / range
+                w0 = ((tl - threshold) * invRange).coerceIn(0f, 1f)
+                w1 = ((tr - threshold) * invRange).coerceIn(0f, 1f)
+                w2 = ((br - threshold) * invRange).coerceIn(0f, 1f)
+                w3 = ((bl - threshold) * invRange).coerceIn(0f, 1f)
+            }
+            cachedWidth = size.width
+            cachedHeight = size.height
+            cachedTl = tl
+            cachedTr = tr
+            cachedBr = br
+            cachedBl = bl
+        }
+        val shader = boundShader ?: effectiveCache.obtainRuntimeShader(SQUIRCLE_SHADER_KEY, SQUIRCLE_SHADER).apply {
+            setInputShader("cornerSdf", BakedSdfShaderCache.obtain(generation))
+            boundShader = this
+        }
+        shader.setColorUniform("color", color)
+        shader.setFloatUniform("size", size.width, size.height)
+        shader.setFloatUniform("cornerSizes", tl, tr, br, bl)
+        shader.setFloatUniform("blendWeights", w0, w1, w2, w3)
         val brush = shader.asBrush()
         if (isRuntimeShaderBrushImmutable()) {
             cachedBrush = brush
-            cachedGeometry = geometry
             cachedColor = color
         }
         return brush
     }
 }
 
-private fun RuntimeShader.updateUniforms(geometry: SquircleGeometry, color: Color, uniforms: SquircleUniforms?) {
-    val previous = uniforms?.geometry
-    if (uniforms?.color != color) {
-        setColorUniform("color", color)
-        uniforms?.color = color
-    }
-    if (previous === geometry) return
-    if (previous?.width != geometry.width || previous.height != geometry.height) {
-        setFloatUniform("size", geometry.width, geometry.height)
-    }
-    if (previous?.topLeft != geometry.topLeft) setCorner("topLeft", geometry.topLeft)
-    if (previous?.topRight != geometry.topRight) setCorner("topRight", geometry.topRight)
-    if (previous?.bottomRight != geometry.bottomRight) setCorner("bottomRight", geometry.bottomRight)
-    if (previous?.bottomLeft != geometry.bottomLeft) setCorner("bottomLeft", geometry.bottomLeft)
-    uniforms?.geometry = geometry
-}
-
-private fun RuntimeShader.setCorner(name: String, corner: SquircleCorner) {
-    setFloatUniform(name, corner.width, corner.height, corner.smoothingX, corner.smoothingY)
-}
-
 private const val SQUIRCLE_SHADER_KEY = "SquircleBackground"
 
-// Limit cacheable offscreen surfaces to typical cards and up to 4K screens.
+// Max single-axis dimension and pixel area composited in one offscreen layer. Keeps normal cards and
+// up-to-4K full-screen pages on a single cached offscreen layer while preventing oversize / ultra-tall
+// cards from overflowing GPU max texture dimensions or memory budgets.
 private const val MAX_OFFSCREEN_PX = 4096f
 private const val MAX_OFFSCREEN_AREA_PX = 4096f * 2160f
 
+// Keep the CPU image for fresh shader instances after Android graphics resource resets.
+private val bakedSdfShaderFactory by lazy {
+    makeLinearAlphaShaderFactory(BakedSquircleSdf.SIZE, BakedSquircleSdf.decodeBytes())
+}
+
+private object BakedSdfShaderCache {
+    private var generation = graphicsResourceGeneration
+    private var shader: Shader = bakedSdfShaderFactory()
+
+    fun obtain(currentGeneration: Long): Shader {
+        if (generation != currentGeneration) {
+            shader = bakedSdfShaderFactory()
+            generation = currentGeneration
+        }
+        return shader
+    }
+}
+
 private const val SQUIRCLE_SHADER = """
+uniform shader cornerSdf;
 uniform float2 size;
-uniform float4 topLeft;
-uniform float4 topRight;
-uniform float4 bottomRight;
-uniform float4 bottomLeft;
+uniform float4 cornerSizes;
+uniform float4 blendWeights;
 layout(color) uniform half4 color;
 
 half4 main(float2 coord) {
-    float2 opposite = size - coord;
-    bool left = coord.x < opposite.x;
-    bool top = coord.y < opposite.y;
-    float2 edgeDistance = min(coord, opposite);
-    float4 corner = top ? (left ? topLeft : topRight) : (left ? bottomLeft : bottomRight);
-    if (edgeDistance.x >= corner.x || edgeDistance.y >= corner.y) {
+    float dxL = coord.x;
+    float dxR = size.x - coord.x;
+    float dyT = coord.y;
+    float dyB = size.y - coord.y;
+    bool left = dxL < dxR;
+    bool top = dyT < dyB;
+    float dx = left ? dxL : dxR;
+    float dy = top ? dyT : dyB;
+    // vec4 swizzle: AGSL forbids dynamic indexing. Channel order: x=topLeft, y=topRight, z=bottomRight, w=bottomLeft.
+    float cornerSize = top
+        ? (left ? cornerSizes.x : cornerSizes.y)
+        : (left ? cornerSizes.w : cornerSizes.z);
+    if (dx >= cornerSize || dy >= cornerSize) {
         return color;
     }
-    float2 q = 1.0 - edgeDistance / corner.xy;
-    float2 excess = corner.zw;
-    float2 power = pow(max(q, float2(1e-10)), excess);
-    float field = dot(q * q, power) - 1.0;
-    float2 gradient = ((2.0 + excess) * q * power) / max(corner.xy, float2(0.000001));
-    float distance = field / max(length(gradient), 0.000001);
-    return color * half(clamp(0.5 - distance, 0.0, 1.0));
+    float blendWeight = top
+        ? (left ? blendWeights.x : blendWeights.y)
+        : (left ? blendWeights.w : blendWeights.z);
+    float dist;
+    if (blendWeight <= 0.0) {
+        float2 uv = float2(dx, dy) / cornerSize;
+        half sdfSample = cornerSdf.eval(uv * ${BakedSquircleSdf.SIZE}.0).a;
+        dist = (1.0 - 2.0 * float(sdfSample)) * (cornerSize * ${BakedSquircleSdf.HALF_RANGE});
+    } else if (blendWeight >= 1.0) {
+        float qx = cornerSize - dx;
+        float qy = cornerSize - dy;
+        dist = sqrt(qx * qx + qy * qy) - cornerSize;
+    } else {
+        float2 uv = float2(dx, dy) / cornerSize;
+        half sdfSample = cornerSdf.eval(uv * ${BakedSquircleSdf.SIZE}.0).a;
+        float squircleSdf = (1.0 - 2.0 * float(sdfSample)) * (cornerSize * ${BakedSquircleSdf.HALF_RANGE});
+        float qx = cornerSize - dx;
+        float qy = cornerSize - dy;
+        float circleSdf = sqrt(qx * qx + qy * qy) - cornerSize;
+        dist = mix(squircleSdf, circleSdf, blendWeight);
+    }
+    return color * half(smoothstep(0.5, -0.5, dist));
 }
 """

@@ -108,6 +108,7 @@ internal val LocalBottomSheetNestedScrollConnection = staticCompositionLocalOf<B
 /**
  * Shared overlay-hosted bottom sheet layout supporting an overlaid header over scrollable content.
  */
+@Suppress("ktlint:compose:modifier-not-used-at-root")
 @Composable
 fun BottomSheetOverlayLayout(
     show: Boolean,
@@ -277,16 +278,17 @@ internal fun BottomSheetContentLayout(
             internalVisible.value = true
             dragOffsetY.snapTo(0f)
             dimAlpha.floatValue = 1f
-            launch { dimProgress.animateTo(1f, SheetDimEnterSpec) }
+            launch { dimProgress.animateTo(1f, motionAtStart.dimEnterSpec()) }
             animationProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = SheetSlideSpec,
+                animationSpec = motionAtStart.slideSpec(),
             )
         } else {
             if (!internalVisible.value) return@LaunchedEffect
             val sheetHeight = sheetHeightPx.intValue.toFloat()
             val containerHeight = with(density) { windowInfo.containerDpSize.height.toPx() }
             val oneDpPx = with(density) { 1.dp.toPx() }
+            val slideSpec = motionAtStart.slideSpec()
             val offScreenTarget = if (sheetHeight > 0f && containerHeight > 0f) {
                 val distance = if (motionAtStart.isGlass) sheetHeight else containerHeight
                 ((distance - (sheetHeight - oneDpPx).coerceAtLeast(0f)) / distance).coerceIn(0f, 1f)
@@ -297,7 +299,7 @@ internal fun BottomSheetContentLayout(
                 0
             } else if (offScreenTarget != null) {
                 findExitThresholdMillis(
-                    animationSpec = SheetSlideSpec,
+                    animationSpec = slideSpec,
                     initialValue = animationProgress.value,
                     targetThreshold = offScreenTarget,
                     initialVelocity = animationProgress.velocity,
@@ -313,7 +315,7 @@ internal fun BottomSheetContentLayout(
                 val slideJob = launch {
                     animationProgress.animateTo(
                         targetValue = 0f,
-                        animationSpec = SheetSlideSpec,
+                        animationSpec = slideSpec,
                     )
                 }
                 snapshotFlow { animationProgress.value <= offScreenTarget }.first { it }
@@ -323,7 +325,7 @@ internal fun BottomSheetContentLayout(
                 // Sheet was never measured — animate normally
                 animationProgress.animateTo(
                     targetValue = 0f,
-                    animationSpec = SheetSlideSpec,
+                    animationSpec = slideSpec,
                 )
             }
             dimJob.cancel()
@@ -523,6 +525,7 @@ internal fun BottomSheetContentLayout(
     }
 }
 
+@Suppress("ktlint:compose:modifier-not-used-at-root")
 @Composable
 internal fun BottomSheetContent(
     title: String?,

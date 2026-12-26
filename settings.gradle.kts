@@ -50,7 +50,7 @@ dependencyResolutionManagement {
 
 includeBuild("build-logic")
 
-// ---- Miuix 源码（硬分叉基线，保持原样；内部包名 top.yukonga.miuix.*）----
+// ---- 完整上游 Miuix 0.9.5 基线（只做加法，原封不动整体保存在同仓库；包名 top.yukonga.miuix.*）----
 include(":miuix-core")
 include(":miuix-ui")
 include(":miuix-preference")
@@ -62,6 +62,6 @@ include(":miuix-icons-symbol")
 include(":miuix-nav")
 include(":miuix-window")
 
-// ---- EGUI 自有 SDK（只交付组件库，不含 Demo / 示例 app）----
+// ---- EGUI 插件层（独立于 Miuix 的加法组件包，不含 Demo / 示例 app；egui-native 为独立历史 View 模块）----
 include(":egui-native")
 include(":egui")
