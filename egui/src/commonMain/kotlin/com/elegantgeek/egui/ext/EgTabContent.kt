@@ -4,21 +4,31 @@
 package com.elegantgeek.egui.ext
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 切页转场时长（毫秒，取值区间 220–260）。 */
+internal const val EgTabTransitionDurationMs: Int = 240
+
+/** 新页从方向侧滑入的横向距离（dp，取值区间 16–24）。 */
+internal const val EgTabSlideDistanceDp: Int = 20
 
 /**
- * 底部 Tab 切页内容转场：EGUI 提供的默认页面切换动画（淡入淡出 + 轻微缩放 / 微横移，约 240ms，克制 Q 弹）。
+ * EGUI 提供的不透明页面覆盖式 Tab 转场：旧页静止不透明作底（`ExitTransition.None`），
+ * 新页带不透明 `MiuixTheme.colorScheme.background` 从方向侧滑入约 20dp / 240ms，
+ * 无交叉淡变、无透明度与缩放过渡、无整体尺寸变换，不黑闪不叠影。
  *
  * 标准宿主接法：
  * ```kotlin
@@ -42,23 +52,34 @@ fun EgTabContent(
     modifier: Modifier = Modifier,
     content: @Composable (Int) -> Unit,
 ) {
-    AnimatedContent(
-        targetState = selectedIndex,
-        modifier = modifier,
-        label = "EgTabContent",
-        contentKey = { it },
-        transitionSpec = {
-            val dir = egTabSlideDirection(initialState, targetState)
-            val enter = fadeIn(tween(220, delayMillis = 30)) +
-                scaleIn(initialScale = 0.965f, animationSpec = tween(240)) +
-                slideInHorizontally(tween(240)) { w -> dir * (w / 14) }
-            val exit = fadeOut(tween(150)) +
-                scaleOut(targetScale = 0.985f, animationSpec = tween(150))
-            (enter togetherWith exit).using(SizeTransform(clip = false))
-        },
-    ) { index ->
-        Box(Modifier.fillMaxSize()) {
-            content(index)
+    val pageBackground = MiuixTheme.colorScheme.background
+    val slideDistancePx = with(LocalDensity.current) { EgTabSlideDistanceDp.dp.roundToPx() }
+
+    Box(modifier = modifier.fillMaxSize().background(pageBackground)) {
+        AnimatedContent(
+            targetState = selectedIndex,
+            modifier = Modifier.fillMaxSize(),
+            label = "EgTabContent",
+            contentKey = { it },
+            transitionSpec = {
+                val dir = egTabSlideDirection(initialState, targetState)
+                slideInHorizontally(
+                    animationSpec = tween(
+                        durationMillis = EgTabTransitionDurationMs,
+                        easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f),
+                    ),
+                    initialOffsetX = { egTabSlideStartOffsetPx(dir, slideDistancePx) },
+                ) togetherWith ExitTransition.None
+            },
+        ) { index ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(pageBackground)
+                    .zIndex(if (index == selectedIndex) 1f else 0f),
+            ) {
+                content(index)
+            }
         }
     }
 }
@@ -69,3 +90,9 @@ fun EgTabContent(
  */
 internal fun egTabSlideDirection(initial: Int, target: Int): Int =
     if (target >= initial) 1 else -1
+
+/**
+ * 新页初始横向偏移（px）：前进 +1 从右侧 +distance 滑入；后退 -1 从左侧 -distance 滑入。
+ * 供 [EgTabContent] 转场与单测共用，保证偏移计算单一来源。
+ */
+internal fun egTabSlideStartOffsetPx(dir: Int, distancePx: Int): Int = dir * distancePx

@@ -18,14 +18,54 @@ class EgTabContentTest {
     }
 
     @Test
-    fun sourceContainsAnimatedContentAndFadeTransitions() {
+    fun slideStartOffsetPxFollowsDirection() {
+        assertEquals(60, egTabSlideStartOffsetPx(1, 60))
+        assertEquals(-60, egTabSlideStartOffsetPx(-1, 60))
+    }
+
+    @Test
+    fun transitionConstantsWithinRanges() {
+        assertTrue(EgTabTransitionDurationMs in 220..260, "durationMs out of 220..260: $EgTabTransitionDurationMs")
+        assertTrue(EgTabSlideDistanceDp in 16..24, "slideDistanceDp out of 16..24: $EgTabSlideDistanceDp")
+    }
+
+    @Test
+    fun sourceIsOpaqueOverlaySlideWithoutFadeOrScale() {
         val source = locateSourceFile()
         val text = source.readText()
-        assertTrue(text.contains("fun EgTabContent("), "declaration missing")
-        assertTrue(text.contains("AnimatedContent"), "AnimatedContent missing")
-        assertTrue(text.contains("fadeIn"), "fadeIn missing")
-        assertTrue(text.contains("fadeOut"), "fadeOut missing")
-        assertTrue(text.contains("scaleIn"), "scaleIn missing")
+
+        val required = listOf(
+            "fun EgTabContent(",
+            "AnimatedContent(",
+            "slideInHorizontally(",
+            "ExitTransition.None",
+            "togetherWith",
+            "MiuixTheme.colorScheme.background",
+            "CubicBezierEasing",
+            "tween(",
+            "zIndex(",
+            "contentKey",
+        )
+        for (token in required) {
+            assertTrue(text.contains(token), "required token missing: $token")
+        }
+
+        val backgroundCount = Regex("background\\(").findAll(text).count()
+        assertTrue(backgroundCount >= 2, "background( appears $backgroundCount times, expected >= 2 (outer + per-page)")
+
+        val forbidden = listOf(
+            "fadeIn",
+            "fadeOut",
+            "scaleIn",
+            "scaleOut",
+            "delayMillis",
+            "SizeTransform",
+            "AnimatedVisibility",
+            ".alpha(",
+        )
+        for (token in forbidden) {
+            assertTrue(!text.contains(token), "forbidden transition token present: $token")
+        }
     }
 
     private fun locateSourceFile(): File {
