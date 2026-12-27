@@ -1,8 +1,8 @@
 # EGUI — Elegant Geek UI
 
-> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.12.1`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（不透明页面覆盖式轻微滑入，无黑闪无叠影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
+> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.12.2`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.12.1**（在 0.12.0 之上：`EgTabContent` Tab 转场重写为**不透明页面覆盖式轻微滑入**（`MiuixTheme.colorScheme.background` 双层不透明底 + `slideInHorizontally` 20dp / 240ms + 旧页 `ExitTransition.None`，无交叉淡变 / 无 fade·scale / 无 `SizeTransform`），消除转场黑闪与文字叠影；0.12.0 左滑「只拉回来不推出去」与上滑等比展开逻辑不变；接入 Skill 文档 **V1.11.1**）。
+当前版本：**0.12.2**（在 0.12.1 之上：`EgTabContent` 改为**完整页面级切页转场**——新页整页宽度从方向侧滑入（`slideInHorizontally` 全宽 + `scaleIn` 0.98→1），旧页反向 **1/4 屏宽视差**滑出并轻微缩小（`slideOutHorizontally` + `scaleOut` 0.96），约 **300ms** `CubicBezierEasing(0.2, 0, 0, 1)`；双层 `MiuixTheme.colorScheme.background` 不透明底、全程无透明度淡变 → 有明确过渡感且无黑闪、无重影；0.12.0/0.12.1 的左滑「只拉回来不推出去」与上滑等比展开逻辑不变；接入 Skill 文档 **V1.11.2**）。
 
 ## 架构口径
 
@@ -16,11 +16,11 @@
 | 路径 | 说明 |
 | --- | --- |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`）。除 `miuix-ui/build.gradle.kts` 为仓库构建做最小适配（移除 baselineprofile 模块依赖）外，全部文件与上游逐字节一致 |
-| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.12.1`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.11.1**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
-| `tools/check_egui_architecture.py` | **0.12.1 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
+| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.12.2`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.11.2**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
+| `tools/check_egui_architecture.py` | **0.12.2 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
 | `tools/miuix-upstream-0.9.5.sha256` | 上游 Miuix 0.9.5 的 10 个模块全部 1052 个文件的 SHA-256 清单，用于验证 Miuix 未被 EGUI 改动 |
-| `tools/package_egui_maven.py` | 把 `EGUI-0.12.1-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
+| `tools/package_egui_maven.py` | 把 `EGUI-0.12.2-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
 | `tools/SDK-MAVEN-README.md` | Maven zip 内的接入说明模板 |
 | `AGENTS.md` | 本仓库开发规则（完整上游 Miuix 不改、EGUI 只做 `:egui` 加法、无 Demo/APK、校验与发布走 egr） |
 
@@ -35,24 +35,24 @@
 
 ## 接入 EGUI（自包含 Maven，单坐标）
 
-`EGUI-0.12.1-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
+`EGUI-0.12.2-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
 
-- `com.elegantgeek.egui:egui:0.12.1` / `egui-android:0.12.1`（pom / module / aar / sources / 校验和）；
+- `com.elegantgeek.egui:egui:0.12.2` / `egui-android:0.12.2`（pom / module / aar / sources / 校验和）；
 - **完整上游 Miuix 0.9.5** 的 7 个必要模块（Maven 坐标 `top.yukonga.miuix.kmp:*:0.9.5`：`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass`，各含 root 元数据 + `-android` AAR，未对 Miuix 做任何删改）；
 - `README-SDK.md` 接入说明。
 
 接入方解压一个目录、在宿主声明这个本地仓库 + 单坐标即可解析全部依赖（**无需 mavenLocal，无需手工发布 Miuix**）：
 
 ```kotlin
-// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.12.1-maven.zip 后的目录）
+// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.12.2-maven.zip 后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.12.1-maven") }
+    maven { url = uri("/path/to/EGUI-0.12.2-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.12.1")
+    implementation("com.elegantgeek.egui:egui:0.12.2")
     // 用 MiuixIcons.Symbol.* 时必加：miuix-ui-android 的 androidApiElements-published 不含 miuix-icons-symbol
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -118,7 +118,7 @@ Scaffold(
 
 - **`EgPopupDeck` 牌堆**：`rememberEgPopupDeckState()` / `LocalEgPopupDeck` / `EgPopupDeckHost` / `EgPopupCard` / `EgCardRow` / 手势与展开层控制器等，按 Miuix 组件与风格拼造的 EGUI 自有组件；边缘目标枚举统一命名为 `EgEdgeTargetKind`。
 - **`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板**：状态、文案、动作全由宿主注入（`state` / `texts` / 回调），不含文件读写、网络、进程或服务端实现。
-- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.11.1）。
+- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.11.2）。
 
 ## 构建、检查与本地打包
 
@@ -157,9 +157,21 @@ python3 tools/package_egui_maven.py
 ```
 
 - 架构检查脚本为 `tools/check_egui_architecture.py`（已由旧命名重命名），覆盖上游完整性、模块边界、`Eg*` 公开命名、固定主题、默认导航、牌堆与面板、仓库纯度、版本与 Maven 打包、文档一致。
-- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.12.1-maven.zip`。
+- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.12.2-maven.zip`。
 
-## 0.12.1 修复（Skill V1.11.1：EgTabContent 转场改不透明页面覆盖式轻微滑入，消除黑闪 / 叠影）
+## 0.12.2 修复（Skill V1.11.2：EgTabContent 改为完整页面级切页转场——整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms）
+
+- **问题**：0.12.1 的 `EgTabContent` 只有 20dp 微滑 + 旧页静止（`ExitTransition.None`），新页一开始就几乎盖满旧页，肉眼仍是“闪一下换页”，没有过渡感。
+- **重写 `EgTabContent` 转场**（公开签名 `EgTabContent(selectedIndex: Int, modifier: Modifier = Modifier, content: @Composable (Int) -> Unit)` 与 `EgNavigationBar` 5 参数白名单不变）：
+  - 不透明页面保留：外层 `Box(modifier.fillMaxSize().background(MiuixTheme.colorScheme.background))` + 每页 `Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.background).zIndex(if (index == selectedIndex) 1f else 0f))`，新页 `zIndex 1` 盖在旧页之上。
+  - 新页：`slideInHorizontally(initialOffsetX = { fullWidth -> egTabEnterOffsetPx(dir, fullWidth) }) + scaleIn(initialScale = EgTabEnterStartScale = 0.98f)` —— **整页宽度**从方向侧滑入（前进 `dir = +1` 从右 `+fullWidth → 0`，后退 `-1` 从左 `-fullWidth → 0`），同时缩放 0.98 → 1。
+  - 旧页：`slideOutHorizontally(targetOffsetX = { fullWidth -> egTabExitOffsetPx(dir, fullWidth) }) + scaleOut(targetScale = EgTabExitScale = 0.96f)` —— 向相反方向做 **1/4 屏宽**（`EgTabExitParallaxFraction = 0.25f`，`egTabExitOffsetPx(dir, w) = -dir × round(w × 0.25)`）视差平移，并轻微缩小 1 → 0.96，形成「旧页退后缩小 + 新页整页平移覆盖」的明显过渡。
+  - 时长 **300ms**（`EgTabTransitionDurationMs = 300`，280–320 区间），缓动 `CubicBezierEasing(0.2f, 0f, 0f, 1f)`；纯函数 `egTabSlideDirection(initial, target)`、`egTabEnterOffsetPx(dir, widthPx)`、`egTabExitOffsetPx(dir, widthPx)`。
+  - **全程不透明、无透明度淡变 / 无交叉淡变**：无 `fadeIn` / `fadeOut` / alpha / `delayMillis` / `SizeTransform`；已移除 0.12.1 的 `ExitTransition.None` 20dp 微滑；任何时刻整屏都是满不透明页面 → 无黑闪、无亮度凹陷、无重影、无尺寸抖动；任意 Tab 数 / 连续快速点击都不闪不叠。宿主标准接法不变（`EgTabContent(selectedIndex = selectedTab) { tab -> when (tab) { … } }`，禁止裸 `when (selectedTab)`）。
+- **回归测试与检查**：`EgTabContentTest` 重写为纯函数（方向 / 进入整页全宽偏移 / 旧页 1/4 视差偏移 / 常量区间 300ms·0.25·0.96·0.98）+ 源码结构断言（含 `slideInHorizontally`、`slideOutHorizontally`、`scaleOut`、`scaleIn`、`zIndex`、双层背景、全宽偏移 `egTabEnterOffsetPx(dir, fullWidth)` / `egTabExitOffsetPx(dir, fullWidth)`；禁含 `ExitTransition.None` / `fadeIn` / `fadeOut` / `delayMillis` / `SizeTransform` / `AnimatedVisibility` / `.alpha(`）；`tools/check_egui_architecture.py` 版本升 **0.12.2 / Skill V1.11.2** 并加对应断言；Android-only `:egui:assemble :egui:testAndroidHostTest` + 架构检查全 PASS（见下方测试行）。
+- **保持不变**：0.12.0 / 0.12.1 的左滑「只拉回来不推出去」（顶卡冻结 + `LayerEdgePreview` 覆盖拉回）与上滑等比展开 + 圆润圆角逻辑完全未动。
+
+## 0.12.1 修复（Skill V1.11.1：EgTabContent 转场改不透明页面覆盖式轻微滑入，消除黑闪 / 叠影）（历史：0.12.2 已改为完整页面级转场）
 
 - **问题（真机录屏逐帧）**：0.12.0 的 `EgTabContent` 在 `AnimatedContent` 里同时跑旧页淡出 + 延迟淡入新页 + 缩放，两页都没有不透明背景：转场中间帧整页发暗 / 发黑（亮度突然下陷、只剩底部导航），同时新旧页面文字重叠成幽灵叠影，非常刺眼。
 - **重写 `EgTabContent` 转场**（公开签名 `EgTabContent(selectedIndex: Int, modifier: Modifier = Modifier, content: @Composable (Int) -> Unit)` 不变，`EgNavigationBar` 不变）：外层 `Box(modifier.fillMaxSize().background(MiuixTheme.colorScheme.background))` + 每页 `Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.background).zIndex(if (index == selectedIndex) 1f else 0f))`，**双层不透明 Miuix 主题底色**、进入的新页永远盖在静止旧页之上；`AnimatedContent` 转场改为 `slideInHorizontally(tween(EgTabTransitionDurationMs = 240ms, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)), initialOffsetX = { egTabSlideStartOffsetPx(dir, slideDistancePx) }) togetherWith ExitTransition.None`（方向 `egTabSlideDirection(initial, target)`：前进 +1 从右侧 +`EgTabSlideDistanceDp = 20dp` 滑入，后退 −1 从左侧 −20dp 滑入；旧页 `ExitTransition.None` 静止不透明作底）。**无交叉淡变**、无 `fadeIn` / `fadeOut` / `scaleIn` / `scaleOut`、无延迟、无透明度动画、无 `SizeTransform`；任何时刻整屏都是满不透明页面 → 无黑闪、无亮度凹陷、无文字叠影，任意 Tab 数 / 连续快速点击都不闪不叠。宿主标准接法不变（`EgTabContent(selectedIndex = selectedTab) { tab -> when (tab) { … } }`，禁止裸 `when (selectedTab)`）。

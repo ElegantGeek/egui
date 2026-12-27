@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGUI 0.12.1 架构一致性检查（A–H）。
+"""EGUI 0.12.2 架构一致性检查（A–H）。
 
 架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
 EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
@@ -19,11 +19,11 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
     主题主色绑定、底部悬浮宽度约束。
   D 固定主题色：EgTheme 默认绿 #36D167、7 套预设、显式 keyColor、无平台动态取色、单测存在。
   E 牌堆、Tab 转场与纯 UI 面板：EgPopupDeck 公共 API 存在；左滑覆盖式拉回（顶卡冻结 + LayerEdgePreview 预览层）；
-    公开 EgTabContent Tab 内容转场（不透明页面覆盖式滑入，无交叉淡变 / 无 fade·scale / 无 SizeTransform）；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
+    公开 EgTabContent Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变 / 无 fade / 无 SizeTransform）；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
-  G 版本与 Maven 打包：BuildConfig 0.12.1 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  G 版本与 Maven 打包：BuildConfig 0.12.2 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.11.1），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.11.2），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -160,8 +160,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.12.1"
-SKILL_VERSION = "1.11.1"
+EGUI_VERSION = "0.12.2"
+SKILL_VERSION = "1.11.2"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -202,12 +202,14 @@ DOC_REQUIRED = [
     "historySpringEase",
     "LayerEdgePreview",
     "historyX",
-    "ExitTransition.None",
     "slideInHorizontally",
+    "slideOutHorizontally",
+    "scaleOut",
     "MiuixTheme.colorScheme.background",
     "不透明",
-    "覆盖式",
-    "无交叉淡变",
+    "视差",
+    "无黑闪",
+    "无重影",
 ]
 # 旧 0.8.0 减法 / 历史 View 模块 / 旧检查脚本命名不得再出现在仓库
 _FORBIDDEN_TOKENS = [
@@ -541,26 +543,35 @@ def group_e() -> None:
             "EgTabContent 不存在 / 非公开 / 签名不符",
         )
         tab_must = [
-            "AnimatedContent(", "slideInHorizontally(", "ExitTransition.None", "togetherWith",
-            "MiuixTheme.colorScheme.background", "CubicBezierEasing", "tween(", "zIndex(", "contentKey",
+            "AnimatedContent(", "slideInHorizontally(", "slideOutHorizontally(", "scaleOut(", "scaleIn(",
+            "togetherWith", "MiuixTheme.colorScheme.background", "CubicBezierEasing", "tween(", "zIndex(", "contentKey",
+            "egTabEnterOffsetPx(dir, fullWidth)", "egTabExitOffsetPx(dir, fullWidth)",
         ]
         miss_tab_api = [s for s in tab_must if s not in tab_txt]
-        check(not miss_tab_api, "EgTabContent 为不透明页面覆盖式滑入转场（AnimatedContent + slideInHorizontally + ExitTransition.None + MiuixTheme.colorScheme.background + zIndex）",
+        check(not miss_tab_api, "EgTabContent 为整页切页转场（AnimatedContent + slideInHorizontally + slideOutHorizontally + scaleIn/scaleOut + MiuixTheme.colorScheme.background + zIndex + 全宽偏移）",
               f"EgTabContent 转场实现缺失: {miss_tab_api}")
-        tab_banned = ["fadeIn", "fadeOut", "scaleIn", "scaleOut", "delayMillis", "SizeTransform", "AnimatedVisibility", ".alpha("]
+        tab_banned = ["ExitTransition.None", "fadeIn", "fadeOut", "delayMillis", "SizeTransform", "AnimatedVisibility", ".alpha("]
         hit_tab_banned = [s for s in tab_banned if s in tab_txt]
-        check(not hit_tab_banned, "EgTabContent 无交叉淡变 / 无 fade·scale·延迟 / 无 SizeTransform（消除黑闪与文字叠影）",
-              f"EgTabContent 残留 fade/scale/延迟/SizeTransform 路径: {hit_tab_banned}")
+        check(not hit_tab_banned, "EgTabContent 无淡变 / 无 alpha / 无延迟 / 无 SizeTransform / 无 ExitTransition.None（消除黑闪与文字叠影）",
+              f"EgTabContent 残留淡变/延迟/SizeTransform/ExitTransition.None 路径: {hit_tab_banned}")
+        slide_ok = re.search(r"slideInHorizontally[\s\S]{0,300}egTabEnterOffsetPx\(dir, fullWidth\)", tab_txt) is not None
+        exit_ok = re.search(r"slideOutHorizontally[\s\S]{0,300}egTabExitOffsetPx\(dir, fullWidth\)", tab_txt) is not None
+        check(slide_ok and exit_ok, "EgTabContent 新页按整页全宽滑入（egTabEnterOffsetPx(dir, fullWidth)）、旧页按全宽 1/4 视差滑出（egTabExitOffsetPx(dir, fullWidth)）",
+              f"EgTabContent 宽度偏移接线异常: enter={slide_ok} exit={exit_ok}")
         check(tab_txt.count("background(") >= 2, "EgTabContent 外层与每页均有不透明背景（background( ≥ 2）",
               f"EgTabContent 不透明背景层数不足: {tab_txt.count('background(')}")
         m_dur = re.search(r"const val EgTabTransitionDurationMs: Int = (\d+)", tab_txt)
-        m_dp = re.search(r"const val EgTabSlideDistanceDp: Int = (\d+)", tab_txt)
-        check(m_dur is not None and 220 <= int(m_dur.group(1)) <= 260
-              and m_dp is not None and 16 <= int(m_dp.group(1)) <= 24,
-              "EgTabContent 转场时长 220–260ms、滑入距离 16–24dp（常量断言）",
-              f"EgTabContent 转场常量异常: dur={m_dur.group(1) if m_dur else None} dp={m_dp.group(1) if m_dp else None}")
-        check("egTabSlideStartOffsetPx(" in tab_txt and "egTabSlideDirection(" in tab_txt,
-              "EgTabContent 方向与滑入偏移纯函数齐备", "EgTabContent 缺少方向 / 偏移纯函数")
+        m_frac = re.search(r"const val EgTabExitParallaxFraction: Float = ([0-9.]+)f", tab_txt)
+        m_exit = re.search(r"const val EgTabExitScale: Float = ([0-9.]+)f", tab_txt)
+        m_enter = re.search(r"const val EgTabEnterStartScale: Float = ([0-9.]+)f", tab_txt)
+        check(m_dur is not None and 280 <= int(m_dur.group(1)) <= 320
+              and m_frac is not None and abs(float(m_frac.group(1)) - 0.25) < 1e-6
+              and m_exit is not None and abs(float(m_exit.group(1)) - 0.96) < 1e-6
+              and m_enter is not None and abs(float(m_enter.group(1)) - 0.98) < 1e-6,
+              "EgTabContent 转场时长 280–320ms、旧页视差 0.25 屏宽、旧页缩放 0.96、新页起始缩放 0.98（常量断言）",
+              f"EgTabContent 转场常量异常: dur={m_dur.group(1) if m_dur else None} frac={m_frac.group(1) if m_frac else None} exit={m_exit.group(1) if m_exit else None} enter={m_enter.group(1) if m_enter else None}")
+        check("egTabSlideDirection(" in tab_txt and "egTabEnterOffsetPx(" in tab_txt and "egTabExitOffsetPx(" in tab_txt,
+              "EgTabContent 方向 / 整页进入偏移 / 旧页视差偏移纯函数齐备", "EgTabContent 缺少方向 / 进入偏移 / 退出偏移纯函数")
         old_uniform = re.search(r"scale[XY]\s*=\s*pose\.scale(?!X|Y)\b", txt)
         check("scaleX = pose.scaleX" in txt and "scaleY = pose.scaleY" in txt and not old_uniform,
               "EgPopupExpandLayer graphicsLayer 使用 pose.scaleX / pose.scaleY", "展开层仍用等比 pose.scale")
@@ -725,10 +736,10 @@ def group_h() -> None:
         "scaleX==scaleY", "scaleX == scaleY", "严格等比", "非等比",
         "restoreScale", "restoreY", "restoreRotation", "restoreX", "restoreDim", "restoreShadow", "restoreTintAlpha",
         "居中抬升",
-        "fadeIn(", "fadeOut(", "scaleIn(", "scaleOut(", "0.965f", "0.985f", "delayMillis", "SizeTransform(clip",
+        "fadeIn", "fadeOut", "0.965f", "0.985f", "delayMillis", "SizeTransform(clip",
     ] if t in doc_txt]
     check(not bad_expand, "docs/EGUI-SKILL.md 展开 / 左滑描述已更新（等比展开 + 左滑=顶卡冻结覆盖式拉回，无旧 restore* / 非等比）", f"文档残留旧动画表述: {bad_expand}")
-    tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase", "LayerEdgePreview", "ExitTransition.None", "slideInHorizontally", "MiuixTheme.colorScheme.background", "不透明", "覆盖式", "无交叉淡变"]
+    tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase", "LayerEdgePreview", "slideInHorizontally", "slideOutHorizontally", "scaleOut", "scaleIn", "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms"]
     miss_tab_doc = [t for t in tab_req if t not in doc_txt]
     check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法（EgTabContent 包裹 when，禁止裸 when(selectedTab)）与左滑覆盖拉回说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
     check("新加卡片" in doc_txt and "禁止" in doc_txt, "docs/EGUI-SKILL.md 明确宿主只放一个「新加卡片」按钮并禁止关闭按钮", "文档缺少宿主按钮规范")
