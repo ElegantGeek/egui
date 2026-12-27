@@ -155,8 +155,8 @@ enum class EgEdgeTargetKind {
     STACK_PREVIOUS,
 
     /**
-     * 下一张 / 历史恢复（覆盖语义）：把划走的恢复卡从屏外重新拉回并盖在当前顶卡之上；
-     * 当前顶卡全程原地不动，恢复卡按 [EgEdgeDrawPose.historyX] 从手势反方向屏外 1:1 线性滑入居中。
+     * 左滑拉回循环底卡（预览覆盖语义）：底卡从屏外带回弹曲线拉回并盖在当前顶卡之上；
+     * 顶卡与右滑一样跟手横移 / 倾斜 / 缩放 / 下沉，预览卡按 [EgEdgeDrawPose.historyX] 等弹簧姿态拉回居中。
      */
     HISTORY_RESTORE,
 }
@@ -167,10 +167,11 @@ enum class EgEdgeTargetKind {
  * 两种目标分别走独立的姿态插值：
  * - [EgEdgeTargetKind.STACK_PREVIOUS]：后卡按进度从其栈内深度姿态（缩放 <1、下移、旋转、压暗、阴影、交错位移）
  *   连续抬升到顶卡姿态；`p=0` 与栈内隐藏前完全一致，`p=1` 与顶卡姿态完全一致，端点无跳变。
- * - [EgEdgeTargetKind.HISTORY_RESTORE]：覆盖语义——当前顶卡（如 B）全程原地不动，恢复卡（如 A 后面的 C）
- *   按 [historyX] 从屏外 1:1 线性滑入并叠在顶卡之上，`p=1` 精确居中与顶卡重合，提交后由恢复卡无缝接管为顶卡。
+ * - [EgEdgeTargetKind.HISTORY_RESTORE]：左滑拉回预览卡——与右滑镜像对称：顶卡同样跟手横移 / 旋转 / 缩放 / 下沉，
+ *   拉回卡按 [historyX]（back-out 弹簧曲线）从屏外带回弹滑入并叠在顶卡之上，同时以 [historyScale] /
+ *   [historyRotation] / [historyY] 做背后抬升与轻微过冲回弹；`p=1` 精确居中与顶卡重合，提交后无缝接管为顶卡。
  *
- * 顶卡在 STACK_PREVIOUS / 边界 overscroll 时随手横移并带克制的旋转 / 缩放 / 下沉避让，后台其余卡仅做轻量视差；
+ * 顶卡在两种目标 / 边界 overscroll 下都随手横移并带克制的旋转 / 缩放 / 下沉避让，后台其余卡做镜像对称的轻量视差；
  * 所有值在宿主 `graphicsLayer {}` draw lambda 中读取，不参与 composition 计算。
  */
 object EgEdgeDrawPose {
@@ -273,21 +274,19 @@ object EgEdgeDrawPose {
     }
 
     /**
-     * 后台深度卡（非顶卡 / 非目标卡，且非预览层）的最终视差位移 px —— 宿主 draw lambda 的唯一入口：
-     * - `STACK_PREVIOUS` / 边界 overscroll：顶卡跟手横移，后台轻量视差并在 `p → 1` 收敛到 0（见 [backgroundOffsetX]）；
-     * - `HISTORY_RESTORE`（覆盖语义）：顶卡原地不动、恢复卡自屏外滑入，后台卡不参与任何视差，恒为 0
-     *   （否则后台会先逆着恢复卡方向轻晃一下再收回，多卡时很明显）。
+     * 后台深度卡（非顶卡 / 非目标卡，且非预览层）的最终视差位移 px —— 宿主 draw lambda 的唯一入口。
+     * 左右滑镜像对称：`STACK_PREVIOUS`、`HISTORY_RESTORE` 与边界 overscroll 都让后台卡轻量跟随顶卡，
+     * 并在 `p → 1` 收敛到 0（见 [backgroundOffsetX]），避免提交帧整叠跳回。
+     * [targetKind] 保留作签名兼容，不再对 HISTORY_RESTORE 特殊置零。
      */
+    @Suppress("UNUSED_PARAMETER")
     fun backgroundParallaxX(
         topOffsetX: Float,
         hasTarget: Boolean,
         targetKind: EgEdgeTargetKind,
         maxOverscrollPx: Float,
         progress: Float,
-    ): Float {
-        if (targetKind == EgEdgeTargetKind.HISTORY_RESTORE) return 0f
-        return backgroundOffsetX(topOffsetX, hasTarget, maxOverscrollPx, progress)
-    }
+    ): Float = backgroundOffsetX(topOffsetX, hasTarget, maxOverscrollPx, progress)
 
     /** 顶卡跟手缩放：行程占屏宽越大缩得越小，下限 1 - [TopScaleDrop]。 */
     fun topScale(p: Float): Float = 1f - TopScaleDrop * p.coerceIn(0f, 1f)
@@ -348,41 +347,57 @@ object EgEdgeDrawPose {
     fun targetTintAlpha(p: Float, depth: Int): Float =
         (1f - targetDim(p, depth)) * DepthTintStrength
 
-    // ---- 历史恢复卡出现过渡（HISTORY_RESTORE）----
+    // ---- 左滑拉回预览卡（HISTORY_RESTORE，与右滑划走对称的 Q 弹姿态）----
 
     /**
-     * 恢复卡出现缩放：始终保持顶卡同尺寸。
-     *
-     * 恢复卡是从屏幕另一侧被手指拉回来的「相邻整页」，不是从牌堆深处钻出来的后卡；
-     * 若在滑入途中做 0.86→1 缩放，前半段会明显小于顶卡并突然长大，叠在顶卡上抢位。
+     * 拉回预览卡的弹簧缓动（back-out，轻微过冲后回落）：0→0、1→1，约 p≈0.65 处峰值 ≈1.06。
+     * 用于位移 / 缩放 / 旋转 / 抬升的同一套弹性曲线，提交与取消都自然回弹。
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun historyScale(p: Float): Float = 1f
+    fun historySpringEase(p: Float): Float {
+        val t = p.coerceIn(0f, 1f)
+        val c1 = 1.35f
+        val c3 = c1 + 1f
+        val u = t - 1f
+        return 1f + c3 * u * u * u + c1 * u * u
+    }
 
-    /** 恢复卡垂直偏移：始终为 0，只做纯横向 1:1 拉回，避免从右下方斜着蹿入中心。 */
-    @Suppress("UNUSED_PARAMETER")
-    fun historyY(p: Float, hostHeight: Float): Float = 0f
+    /** 拉回预览卡起始缩放：从略小 / 背后状态抬升到 1（带轻微过冲回弹）。 */
+    const val HistoryRestoreStartScale: Float = 0.90f
+
+    /** 拉回预览卡轻微旋转角（度，进入时略倾斜，带过冲回正）。 */
+    const val HistoryRotationDeg: Float = 2.2f
+
+    /** 拉回预览卡起始下沉量（占宿主高度比例，随弹簧抬升回 0 并轻微过冲）。 */
+    const val HistoryRestoreLiftRatio: Float = 0.018f
+
+    /** 拉回预览卡缩放：0.90 → 1（back-out 弹簧，带轻微过冲后回落，端点精确 1）。 */
+    fun historyScale(p: Float): Float =
+        HistoryRestoreStartScale + (1f - HistoryRestoreStartScale) * historySpringEase(p)
+
+    /** 拉回预览卡垂直偏移 px：从略低位置抬升回 0，带轻微过冲（负值）后回落。 */
+    fun historyY(p: Float, hostHeight: Float): Float =
+        hostHeight.coerceAtLeast(0f) * HistoryRestoreLiftRatio * (1f - historySpringEase(p))
 
     /**
-     * 恢复卡透明度：p=0 完全隐藏（整卡停在屏外时连阴影也不从屏幕边缘渗出），
-     * 一旦开始拉回就整卡不透明，不在滑入过程中做淡入。
+     * 拉回预览卡透明度：p=0 完全隐藏（整卡停在屏外时连阴影也不从屏幕边缘渗出），
+     * 一旦开始拉回就整卡不透明，不在滑入过程中做淡入（避免与顶卡叠影）。
      */
     fun historyAlpha(p: Float): Float = if (p <= 0f) 0f else 1f
 
-    // ---- 历史恢复卡覆盖滑入（HISTORY_RESTORE，0.6.6 覆盖语义）----
+    // ---- 左滑拉回预览卡覆盖滑入（HISTORY_RESTORE）----
     //
-    // 恢复卡（如 A 后面被暂存的 C）从手势反方向的屏外 1:1 线性滑入，叠在当前顶卡（B）之上；
-    // 当前顶卡全程原地不动（B 停在居中顶卡位），恢复卡不缩放、不淡入、不下沉、不旋转，只做横向平移。
+    // 与右滑 STACK_PREVIOUS 镜像对称：顶卡在宿主里跟手横移 / 倾斜 / 缩放 / 下沉，后台轻量视差；
+    // 预览卡（循环队列最底部活跃卡）从手势反方向的屏外带着 back-out 弹簧曲线拉回，叠在顶卡之上，
+    // 同时从 0.90 略小 / 略低 / 轻微倾斜状态抬升，过冲回弹后落到 1 / 0 / 0。
     // 卡片宽 C、屏宽 W，左右留白 m=(W-C)/2，滑入行程 exitDist=W-m=(W+C)/2：
-    // - dir=-1（左滑拉 forward 恢复卡）：p=0 时预览位移 +exitDist，左缘 = m+exitDist = W（整卡在右侧屏外）；
-    // - dir=+1（右滑拉 closed 历史卡）：p=0 时预览位移 -exitDist，左缘 = m-exitDist = -C（整卡在左侧屏外）；
-    // - p=1 时位移精确为 0，恢复卡居中并与顶卡完全重合，提交后作为新顶卡无缝接管。
+    // - dir=-1（左滑把底卡升顶）：p=0 时预览位移 +exitDist，左缘 = m+exitDist = W（整卡在右侧屏外）；
+    // - p=1 时位移精确为 0，缩放 1、旋转 0、Y 0，预览卡居中并与顶卡完全重合，提交后作为新顶卡无缝接管。
 
     /**
-     * 恢复卡相对「居中位」的横向位移（px）：覆盖语义下只由恢复卡自己滑动，顶卡不动。
+     * 拉回预览卡相对「居中位」的横向位移（px），带 back-out 弹簧过冲（越过居中位一点再回弹）。
      *
-     * @param p 线性进度 0..1（行程占屏宽 W 的比例，由宿主 [progress] 归一化）。
-     * @param dir 手势语义方向：-1 左滑（从右侧屏外拉回）/ +1 右滑（从左侧屏外拉回）。
+     * @param p 进度 0..1（行程占屏宽 W 的比例，由宿主 [progress] 归一化）。
+     * @param dir 手势语义方向：-1 左滑（从右侧屏外拉回）/ +1 右滑（兼容镜像）。
      * @param hostWidth 宿主屏宽 W。
      * @param cardWidth 实测卡片宽 C（夹在 0..W），与顶卡同一个数。
      */
@@ -392,12 +407,12 @@ object EgEdgeDrawPose {
         val c = cardWidth.coerceIn(0f, w)
         val m = (w - c) / 2f
         val exitDist = w - m
-        return -dir * exitDist * (1f - t)
+        return -dir * exitDist * (1f - historySpringEase(t))
     }
 
-    /** 恢复卡旋转：始终回正，不做额外摆动。 */
-    @Suppress("UNUSED_PARAMETER")
-    fun historyRotation(p: Float, dir: Int): Float = 0f
+    /** 拉回预览卡轻微旋转（度）：进入时略倾斜，随弹簧回正并带轻微反向过冲。 */
+    fun historyRotation(p: Float, dir: Int): Float =
+        -dir * HistoryRotationDeg * (1f - historySpringEase(p))
 
     /** 提交切卡时顶卡滑出屏外的目标行程：完整屏宽。 */
     fun commitTravel(hostWidth: Float): Float = hostWidth.coerceAtLeast(1f)

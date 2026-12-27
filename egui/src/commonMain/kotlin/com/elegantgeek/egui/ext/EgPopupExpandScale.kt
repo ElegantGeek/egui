@@ -1,29 +1,36 @@
 // Copyright 2026, EGUI contributors
 // SPDX-License-Identifier: Apache-2.0
-// EGUI 横条上拉展开：同一张卡片连续等比放大到铺满宿主平面的纯计算姿态，
+// EGUI 横条上拉展开：高度先拉长、宽度滞后跟上的非等比展开纯计算姿态，
 // 以及缩放态 / 自适应全屏态交叉淡变与全屏布局规格的纯函数。
 
 package com.elegantgeek.egui.ext
 
+import kotlin.math.sqrt
+
 /**
  * 一张卡片在展开进度 `0..1` 下的几何姿态（宿主局部坐标，px）。
  *
- * - `scaleX == scaleY`：宽高等比放大，不做任何非等比拉伸；
+ * - 非等比展开：垂直进度领先（高度先按 easeOutCubic 拉长），宽度用更滞后的 smoothstep 慢跟上，
+ *   `p=0` 是原卡尺寸，`p=1` 两向都到达覆盖宿主的 `coverScale`；
  * - 卡片中心从原卡中心线性插值到宿主中心；
- * - 圆角随进度从 `cornerPx` 收到 0。
+ * - 圆角随几何平均缩放从 `cornerPx` 收到 0。
  */
 data class EgExpandPose(
     /** 归一化进度，已裁剪到 [0, 1]。 */
     val progress: Float,
-    /** 等比缩放系数，`1f` 为原卡尺寸。 */
+    /** 兼容字段：几何平均缩放 `sqrt(scaleX * scaleY)`，`1f` 为原卡尺寸。 */
     val scale: Float,
+    /** 宽度缩放系数（更滞后的 smoothstep 跟随，`1f` 为原卡宽度）。 */
+    val scaleX: Float,
+    /** 高度缩放系数（领先的 easeOutCubic 拉长，`1f` 为原卡高度）。 */
+    val scaleY: Float,
     /** 放大后视觉中心 x（宿主局部 px）。 */
     val scaledCenterX: Float,
     /** 放大后视觉中心 y（宿主局部 px）。 */
     val scaledCenterY: Float,
-    /** 放大后视觉宽度 = cardW * scale。 */
+    /** 放大后视觉宽度 = cardW * scaleX。 */
     val scaledWidth: Float,
-    /** 放大后视觉高度 = cardH * scale。 */
+    /** 放大后视觉高度 = cardH * scaleY。 */
     val scaledHeight: Float,
     /** 当前视觉圆角半径（px，未除以缩放系数；由宿主按需换算到图层局部坐标）。 */
     val cornerPx: Float,
@@ -57,11 +64,11 @@ object EgPopupExpandScale {
     /** 页面内容渐显进度达到该值后，正文滚动与底部按钮才可交互。 */
     const val PageRevealInteractiveThreshold: Float = 0.90f
 
-    /** 圆角开始向 0 收拢的进度：之前保持随卡片等比放大的圆角形态，接近铺满时才收成直角。 */
+    /** 圆角开始向 0 收拢的进度：之前保持随卡片几何平均缩放的圆角形态，接近铺满时才收成直角。 */
     const val CornerShrinkStart: Float = 0.72f
 
     /**
-     * 缩放态（随外框等比放大的旧卡内容）透明度。
+     * 缩放态（随外框非等比拉大的旧卡内容）透明度。
      *
      * - `progress <= FadeStart`：1，保持与牌堆态一致；
      * - `FadeStart .. ScaledFadeEnd`：smoothstep 1 → 0；
@@ -147,17 +154,21 @@ object EgPopupExpandScale {
         val hostCenterX = hw / 2f
         val hostCenterY = hh / 2f
 
-        // 保证宽、高同时覆盖宿主：取两个方向覆盖比的较大值；scaleX == scaleY。
+        // 目标为覆盖宿主：两向终点都用 coverScale；中间进度高度领先、宽度滞后，形成“先纵向拉长再拉大”。
         val coverScale = maxOf(hw / cw, hh / ch)
-        val scale = 1f + (coverScale - 1f) * p
+        val easeY = 1f - (1f - p) * (1f - p) * (1f - p) // easeOutCubic：高度先快速拉长
+        val easeX = smoothstep(p) // 宽度用更滞后的 smoothstep 慢慢跟上
+        val scaleX = 1f + (coverScale - 1f) * easeX
+        val scaleY = 1f + (coverScale - 1f) * easeY
+        val scale = sqrt(scaleX * scaleY)
 
         val centerX = cardCenterX + (hostCenterX - cardCenterX) * p
         val centerY = cardCenterY + (hostCenterY - cardCenterY) * p
 
-        val scaledWidth = cw * scale
-        val scaledHeight = ch * scale
-        // 视觉圆角随卡片等比放大，像整张圆角卡片一起 scale；接近铺满（CornerShrinkStart 之后）
-        // 才平滑收到 0，保留“缩放中始终是圆角卡”的形态。
+        val scaledWidth = cw * scaleX
+        val scaledHeight = ch * scaleY
+        // 视觉圆角按几何平均缩放随框架放大；接近铺满（CornerShrinkStart 之后）才平滑收到 0，
+        // 保留“缩放中始终是圆角卡”的形态。
         val cornerT = smoothstep(
             ((p - CornerShrinkStart) / (1f - CornerShrinkStart)).coerceIn(0f, 1f),
         )
@@ -166,6 +177,8 @@ object EgPopupExpandScale {
         return EgExpandPose(
             progress = p,
             scale = scale,
+            scaleX = scaleX,
+            scaleY = scaleY,
             scaledCenterX = centerX,
             scaledCenterY = centerY,
             scaledWidth = scaledWidth,
@@ -179,7 +192,7 @@ object EgPopupExpandScale {
     /**
      * 全屏自适应布局规格（纯数据，供 Compose 布局与 JVM 单测共同引用）。
      *
-     * 自适应层不参与外框等比放大：字号恒为正常 token 字号（[textScale] = 1f），
+     * 自适应层不参与外框拉伸：字号恒为正常 token 字号（[textScale] = 1f），
      * 宽度按宿主宽度扣两侧安全留白，正文区域在扣掉顶部区 / 底部按钮条后取剩余高度滚动。
      */
     data class EgExpandLayoutSpec(

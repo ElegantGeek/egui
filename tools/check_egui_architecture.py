@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGUI 0.10.2 架构一致性检查（A–H）。
+"""EGUI 0.11.0 架构一致性检查（A–H）。
 
 架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
 EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
@@ -20,9 +20,9 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   D 固定主题色：EgTheme 默认绿 #36D167、7 套预设、显式 keyColor、无平台动态取色、单测存在。
   E 牌堆与纯 UI 面板：EgPopupDeck 公共 API 存在；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
-  G 版本与 Maven 打包：BuildConfig 0.10.2 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  G 版本与 Maven 打包：BuildConfig 0.11.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.9.1），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.10.0），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -125,6 +125,7 @@ EG_THEME = EGUI_EXT / "EgTheme.kt"
 EG_THEME_TEST = ROOT / "egui/src/commonTest/kotlin/com/elegantgeek/egui/ext/EgThemeTest.kt"
 PANEL_FILES = [EGUI_EXT / "EgEglcPanel.kt", EGUI_EXT / "EgEgmPanel.kt"]
 POPUP_DECK = EGUI_EXT / "EgPopupDeck.kt"
+EXPAND_SCALE = EGUI_EXT / "EgPopupExpandScale.kt"
 
 UPSTREAM_NAV_FILES = {
     "miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/NavigationBar.kt": "fun NavigationBar(",
@@ -157,8 +158,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.10.2"
-SKILL_VERSION = "1.9.1"
+EGUI_VERSION = "0.11.0"
+SKILL_VERSION = "1.10.0"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -191,6 +192,10 @@ DOC_REQUIRED = [
     "overrideLibrary",
     "Skipping backdrop self-sampling",
     "insideMargin",
+    "scaleX",
+    "scaleY",
+    "新加卡片",
+    "nextId=1",
 ]
 # 旧 0.8.0 减法 / 历史 View 模块 / 旧检查脚本命名不得再出现在仓库
 _FORBIDDEN_TOKENS = [
@@ -475,6 +480,24 @@ def group_e() -> None:
         must = ["val LocalEgPopupDeck", "fun rememberEgPopupDeckState(", "fun EgPopupDeckHost(", "EgPopupCard", "EgCardRow"]
         miss = [s for s in must if s not in txt]
         check(not miss, "EgPopupDeck 公共 API 完整（Local / State / Host / Card / Row）", f"EgPopupDeck API 缺失: {miss}")
+        internal_close = ["internal fun dismissTop(", "internal fun dismissCard(", "internal fun clear(", "internal fun clearImmediately("]
+        miss_close = [t for t in internal_close if t not in txt]
+        check(not miss_close, "关闭 API 收口为 internal（dismissTop / dismissCard / clear / clearImmediately）", f"关闭 API 未 internal: {miss_close}")
+        pub_close = re.findall(r"(?m)^\s*fun\s+(dismissTop|dismissCard|clear|clearImmediately)\s*\(", txt)
+        check(not pub_close, "关闭 API 不再以公开函数暴露", f"发现公开关闭 API: {pub_close}")
+        check("nextId = 1L" in txt and "_closed.clear()" in txt and "_leaving.clear()" in txt,
+              "全关 / clear 后整副重置 nextId=1、清空 _closed 与残留 _leaving", "缺少整副重置状态逻辑")
+        check("isHistoryEdge" not in txt, "HISTORY_RESTORE 顶卡不再特殊静止（无 isHistoryEdge 分支）", "仍保留 isHistoryEdge 顶卡冻结分支")
+        old_uniform = re.search(r"scale[XY]\s*=\s*pose\.scale(?!X|Y)\b", txt)
+        check("scaleX = pose.scaleX" in txt and "scaleY = pose.scaleY" in txt and not old_uniform,
+              "EgPopupExpandLayer graphicsLayer 使用 pose.scaleX / pose.scaleY", "展开层仍用等比 pose.scale")
+    if EXPAND_SCALE.is_file():
+        ex = read(EXPAND_SCALE)
+        ex_miss = [t for t in ["val scaleX: Float", "val scaleY: Float", "sqrt(scaleX * scaleY)", "easeOutCubic", "smoothstep"] if t not in ex]
+        check(not ex_miss, "EgPopupExpandScale 非等比（scaleX/scaleY + easeOutCubic 高领先 + smoothstep 宽滞后）", f"展开姿态缺少: {ex_miss}")
+        check("scaleX == scaleY" not in ex and "scaleX==scaleY" not in ex, "EgPopupExpandScale 不再严格等比", "仍残留严格等比实现")
+    else:
+        fail("缺少 EgPopupExpandScale.kt")
     panel_ok = True
     for p in PANEL_FILES:
         if not p.is_file():
@@ -600,7 +623,7 @@ def group_h() -> None:
             fail(f"{p.relative_to(ROOT)} 仍含旧公开类型名 EdgeTargetKind（应为 EgEdgeTargetKind）")
             docs_ok = False
     if docs_ok:
-        ok("README / docs/EGUI-SKILL.md 含完整 0.10.2 架构说明且无旧残留")
+        ok(f"README / docs/EGUI-SKILL.md 含完整 {EGUI_VERSION} 架构说明且无旧残留")
 
     if not DOCS_INTERNAL.is_file():
         fail("缺少 docs/EGUI-SKILL.md")
@@ -616,6 +639,11 @@ def group_h() -> None:
     doc_txt = read(DOCS_INTERNAL)
     fm = doc_txt.split("---", 2)[1] if doc_txt.startswith("---") and doc_txt.count("---") >= 2 else doc_txt[:400]
     check(f'version: "{SKILL_VERSION}"' in fm and SKILL_VERSION_TAG in fm, f"docs/EGUI-SKILL.md frontmatter 版本 {SKILL_VERSION_TAG} / {SKILL_VERSION}", "EGUI-SKILL.md 版本标记异常")
+    bad_expand = [t for t in ["scaleX==scaleY", "scaleX == scaleY", "严格等比", "全程顶卡不动"] if t in doc_txt]
+    check(not bad_expand, "docs/EGUI-SKILL.md 展开 / 拉回描述已更新（无旧等比 / 顶卡静止表述）", f"文档残留旧动画表述: {bad_expand}")
+    check("新加卡片" in doc_txt and "禁止" in doc_txt, "docs/EGUI-SKILL.md 明确宿主只放一个「新加卡片」按钮并禁止关闭按钮", "文档缺少宿主按钮规范")
+    check(not re.search(r"\| 状态方法 \|[^\n]*`dismissTop\(\)`", doc_txt), "状态方法表不再把关闭 API 列为宿主公开方法", "状态方法表仍公开关闭 API")
+    check("dismissTop()" in doc_txt and "internal" in doc_txt, "docs/EGUI-SKILL.md 说明关闭 API internal 收口", "文档缺少关闭 API 收口说明")
 
 
 def main() -> int:

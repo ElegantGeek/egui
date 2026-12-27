@@ -73,7 +73,7 @@ class EgPopupDeckClosedTest {
     }
 
     @Test
-    fun closedCardsStayOutAfterAllClosedAndNewPush() {
+    fun allClosedClearsClosedCardsAndNewPushStartsFreshDeck() {
         val deck = EgPopupDeckState()
         deck.push("A")
         deck.push("B")
@@ -81,10 +81,12 @@ class EgPopupDeckClosedTest {
         deck.dismissTop()
         deck.checkInvariants()
         assertEquals(0, deck.count)
-        assertEquals(listOf("B", "A"), deck.closedCards.map { it.title })
+        assertEquals(0, deck.closedCount)
+        assertTrue(deck.closedCards.isEmpty())
 
         val x = deck.push("X")
         deck.checkInvariants()
+        assertEquals(1L, x.id)
         assertTrue(!deck.canGoPrevious && !deck.canGoNext)
         assertEquals(EgPopupNavResult.BOUNDARY, deck.goPrevious())
         assertEquals(EgPopupNavResult.BOUNDARY, deck.goNext())
@@ -93,10 +95,11 @@ class EgPopupDeckClosedTest {
         deck.checkInvariants()
         assertEquals(listOf("X"), deck.titles())
         assertEquals(x.id, deck.topCard?.id)
-        assertEquals(listOf("B", "A"), deck.closedCards.map { it.title })
+        assertTrue(deck.closedCards.isEmpty())
 
         val y = deck.push("Y")
         deck.checkInvariants()
+        assertEquals(2L, y.id)
         assertEquals(EgPopupNavResult.MOVED, deck.goPrevious())
         deck.checkInvariants()
         assertEquals(listOf("Y", "X"), deck.titles())
@@ -105,7 +108,7 @@ class EgPopupDeckClosedTest {
         deck.checkInvariants()
         assertEquals(listOf("X", "Y"), deck.titles())
         assertEquals(y.id, deck.topCard?.id)
-        assertEquals(listOf("B", "A"), deck.closedCards.map { it.title })
+        assertTrue(deck.closedCards.isEmpty())
     }
 
     @Test
@@ -160,5 +163,88 @@ class EgPopupDeckClosedTest {
         assertEquals(0, deck.closedCount)
         assertTrue(deck.closedCards.isEmpty())
         assertTrue(deck.forwardCards.isEmpty())
+    }
+
+    @Test
+    fun allClosedResetsDeckAndNextIdStartsAtOne() {
+        val deck = EgPopupDeckState()
+        val a = deck.push("A")
+        val b = deck.push("B")
+        assertEquals(1L, a.id)
+        assertEquals(2L, b.id)
+        deck.checkInvariants()
+        deck.dismissTop()
+        deck.checkInvariants()
+        assertEquals(1, deck.closedCount)
+        assertEquals(EgPopupNavResult.BOUNDARY, deck.goPrevious())
+        deck.dismissTop()
+        deck.checkInvariants()
+        assertEquals(0, deck.count)
+        assertEquals(0, deck.closedCount)
+        assertTrue(deck.closedCards.isEmpty())
+
+        val c = deck.push("C")
+        deck.checkInvariants()
+        assertEquals(1L, c.id)
+        assertEquals(listOf("C"), deck.titles())
+        assertEquals(0, deck.closedCount)
+    }
+
+    @Test
+    fun partialCloseKeepsIncreasingWhileClearResetsToStart() {
+        val deck = EgPopupDeckState()
+        deck.push("A")
+        deck.push("B")
+        deck.dismissTop()
+        deck.checkInvariants()
+        assertEquals(1, deck.closedCount)
+        val c = deck.push("C")
+        assertEquals(3L, c.id) // partial close 后编号继续递增
+        assertEquals(1, deck.closedCount)
+
+        deck.clear()
+        deck.checkInvariants()
+        assertEquals(0, deck.count)
+        assertEquals(0, deck.closedCount)
+        val d = deck.push("D")
+        assertEquals(1L, d.id)
+        deck.push("E")
+        assertEquals(2L, deck.topCard?.id)
+        deck.checkInvariants()
+
+        deck.clearImmediately()
+        deck.checkInvariants()
+        assertEquals(0, deck.count)
+        assertEquals(0, deck.closedCount)
+        val f = deck.push("F")
+        assertEquals(1L, f.id)
+        assertEquals(listOf("F"), deck.titles())
+        deck.checkInvariants()
+    }
+
+    @Test
+    fun immediatePushDuringCloseAnimationReusesIdOneWithoutConflict() {
+        val deck = EgPopupDeckState()
+        val a = deck.push("A")
+        assertEquals(1L, a.id)
+        deck.dismissTop()
+        deck.checkInvariants()
+        assertEquals(0, deck.count)
+        assertEquals(0, deck.closedCount)
+        val oldToken = deck.leavingTokenFor(a.id)
+        assertTrue(oldToken != null && deck.isLeaving(a.id))
+
+        val b = deck.push("B")
+        deck.checkInvariants()
+        assertEquals(1L, b.id)
+        assertEquals(listOf("B"), deck.titles())
+        assertTrue(!deck.isLeaving(a.id))
+        assertTrue(deck.leavingCards.isEmpty())
+
+        // 旧退场计时器晚到：token/记录均已失效，不得误删新卡 id=1。
+        deck.finishLeaving(a.id, oldToken)
+        deck.checkInvariants()
+        assertEquals(1, deck.count)
+        assertEquals(listOf("B"), deck.titles())
     }
 }
