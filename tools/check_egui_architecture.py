@@ -23,7 +23,7 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
   G 版本与 Maven 打包：BuildConfig 0.12.2 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.11.2），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.11.3），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -161,7 +161,7 @@ REQUIRED_EGUI_SYMBOLS = [
 ]
 
 EGUI_VERSION = "0.12.2"
-SKILL_VERSION = "1.11.2"
+SKILL_VERSION = "1.11.3"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -739,9 +739,13 @@ def group_h() -> None:
         "fadeIn", "fadeOut", "0.965f", "0.985f", "delayMillis", "SizeTransform(clip",
     ] if t in doc_txt]
     check(not bad_expand, "docs/EGUI-SKILL.md 展开 / 左滑描述已更新（等比展开 + 左滑=顶卡冻结覆盖式拉回，无旧 restore* / 非等比）", f"文档残留旧动画表述: {bad_expand}")
-    tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase", "LayerEdgePreview", "slideInHorizontally", "slideOutHorizontally", "scaleOut", "scaleIn", "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms"]
+    tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase", "LayerEdgePreview", "slideInHorizontally", "slideOutHorizontally", "scaleOut", "scaleIn", "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms", "底栏固定", "不参与转场", "只包页面主体"]
     miss_tab_doc = [t for t in tab_req if t not in doc_txt]
     check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法（EgTabContent 包裹 when，禁止裸 when(selectedTab)）与左滑覆盖拉回说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
+    tab_template_ok = ("Scaffold(" in doc_txt and "bottomBar = {" in doc_txt and "EgTabContent(selectedIndex = page)" in doc_txt
+                       and "禁止包 Scaffold / EgNavigationBar" in doc_txt and "底栏固定" in doc_txt)
+    check(tab_template_ok, "docs/EGUI-SKILL.md 宿主模板把 EgNavigationBar 固定在 Scaffold bottomBar，EgTabContent 只包页面主体（禁止包 Scaffold / 底栏）",
+          "宿主模板未明确底栏固定 / EgTabContent 只包内容区")
     check("新加卡片" in doc_txt and "禁止" in doc_txt, "docs/EGUI-SKILL.md 明确宿主只放一个「新加卡片」按钮并禁止关闭按钮", "文档缺少宿主按钮规范")
     check(not re.search(r"\| 状态方法 \|[^\n]*`dismissTop\(\)`", doc_txt), "状态方法表不再把关闭 API 列为宿主公开方法", "状态方法表仍公开关闭 API")
     check("dismissTop()" in doc_txt and "internal" in doc_txt, "docs/EGUI-SKILL.md 说明关闭 API internal 收口", "文档缺少关闭 API 收口说明")

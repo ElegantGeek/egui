@@ -1,8 +1,8 @@
 ---
 name: egui
-description: "V1.11.2 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI 插件层 SDK 0.12.2（com.elegantgeek.egui:egui:0.12.2）的 Eg* 组件：完整上游 Miuix 0.9.5 基线 + EGUI 插件层（只做加法、不改 Miuix 源码）；Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定绿色主题（#36D167，7 套预设）、默认液态玻璃底部悬浮导航栏 EgNavigationBar、Tab 页面转场 EgTabContent、EgPopupDeck 牌堆、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障、宿主页面装配与版式基线（只放一个「新加卡片」按钮，关闭 API 收口为 internal）。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgTabContent、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于改 SDK / Miuix 源码或发版打包（走 egr）、EGLC 日志（eglc）、EGM MCP（egm）。"
+description: "V1.11.3 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI 插件层 SDK 0.12.2（com.elegantgeek.egui:egui:0.12.2）的 Eg* 组件：完整上游 Miuix 0.9.5 基线 + EGUI 插件层（只做加法、不改 Miuix 源码）；Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定绿色主题（#36D167，7 套预设）、默认液态玻璃底部悬浮导航栏 EgNavigationBar、Tab 页面转场 EgTabContent、EgPopupDeck 牌堆、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障、宿主页面装配与版式基线（只放一个「新加卡片」按钮，关闭 API 收口为 internal）。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgTabContent、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于改 SDK / Miuix 源码或发版打包（走 egr）、EGLC 日志（eglc）、EGM MCP（egm）。"
 metadata:
-  version: "1.11.2"
+  version: "1.11.3"
   category: "workflow"
   tags: "egui, sdk, android, compose, miuix, popupdeck, navigation, panel, theme"
   owner: "ElegantGeek"
@@ -28,7 +28,7 @@ metadata:
 - 仓库形态：只交付 SDK；EGUI 插件层只在 `:egui` 做加法，不向 `miuix-*` 写入任何代码或改上游公开 API。
 - 环境：Kotlin 2.5.0 · Compose Multiplatform 1.13 · Miuix 0.9.5 · AGP 9.5.3 · JDK 21 · compileSdk·targetSdk 37；SDK `minSdk 24`，`miuix-blur` AAR 声明 minSdk 33 → 宿主 minSdk < 33 按 `A`；与 EGK 4.0.0（要求 ≥ 26）组合时有效基线 = minSdk 26 + overrideLibrary；仅 Android。
 - 主题色：EGUI 固定预设色，默认绿 `#36D167`；7 套预设：Green `#36D167` / Blue `#3482FF` / Purple `#7C4DFF` / Yellow `#FFB21D` / Orange `#FF5722` / Pink `#E91E63` / Teal `#00BCD4`。始终显式 `keyColor = themeColor.color`，不读系统壁纸动态取色（`platformDynamicColors` 不可达）；插件式覆盖内部调用 `MiuixTheme(controller = ...)`，不改 Miuix 源码；API 见速查表。
-- 默认导航栏：`EgNavigationBar(items, selectedIndex, onSelect, modifier, backdrop)` + `EgNavItem`，基于 Miuix 液态玻璃材质（`glassPanel` / `GlassMaterials` / `GlassMotion` / `GlassEdgeStrokes` / `GlassShadows`）的底部悬浮胶囊（内容全高从胶囊下穿过，不是占位底栏），选中项与指示器取 `MiuixTheme.colorScheme.primary`；`backdrop` 传 `rememberLayerBackdrop` 采样页面层呈玻璃、`null` 回退 `surfaceContainer` 实底，捕获层与门控按 `A`；最大宽度 480dp 居中 + 16dp 边距 + 系统栏 insets；上游 Miuix 原生导航组件完整保留、互不冲突，宿主默认用 `EgNavigationBar`。导航栏 `selectedIndex` 变化时，页面内容必须用 `EgTabContent(selectedIndex = selectedTab) { when (it) { … } }` 包裹（EGUI 默认 Tab 转场：整页平移 + 旧页 1/4 屏宽反向视差 + 缩放退后，300ms `CubicBezierEasing(0.2,0,0,1)`，`slideInHorizontally + scaleIn` / `slideOutHorizontally + scaleOut`，双层 `MiuixTheme.colorScheme.background` 不透明底 + `zIndex`，无淡变、无黑闪、无重影），禁止裸 `when (selectedTab)` 直接瞬切页面。
+- 默认导航栏：`EgNavigationBar(items, selectedIndex, onSelect, modifier, backdrop)` + `EgNavItem`，基于 Miuix 液态玻璃材质（`glassPanel` / `GlassMaterials` / `GlassMotion` / `GlassEdgeStrokes` / `GlassShadows`）的底部悬浮胶囊（内容全高从胶囊下穿过，不是占位底栏），选中项与指示器取 `MiuixTheme.colorScheme.primary`；`backdrop` 传 `rememberLayerBackdrop` 采样页面层呈玻璃、`null` 回退 `surfaceContainer` 实底，捕获层与门控按 `A`；最大宽度 480dp 居中 + 16dp 边距 + 系统栏 insets；上游 Miuix 原生导航组件完整保留、互不冲突，宿主默认用 `EgNavigationBar`。导航栏 `selectedIndex` 变化时，页面主体必须用 `EgTabContent(selectedIndex = selectedTab) { when (it) { … } }` 包裹（EGUI 默认 Tab 转场：整页平移 + 旧页 1/4 屏宽反向视差 + 缩放退后，300ms `CubicBezierEasing(0.2,0,0,1)`，`slideInHorizontally + scaleIn` / `slideOutHorizontally + scaleOut`，双层 `MiuixTheme.colorScheme.background` 不透明底 + `zIndex`，无淡变、无黑闪、无重影），禁止裸 `when (selectedTab)` 直接瞬切页面；`EgNavigationBar` 固定在 `Scaffold(bottomBar = …)`，不参与转场。
 - 命名边界：Miuix 原组件保持 `top.yukonga.miuix.*` / `Miuix*` / `miuix-*` 原名；EGUI 新增 / 包装后的对外组件统一在 `:egui` 的 `com.elegantgeek.egui.ext`，公开 API 前缀 `Eg*`。
 
 ## 流程（接入线）
@@ -40,8 +40,8 @@ metadata:
 5. **接线牌堆**：根级 `rememberEgPopupDeckState()` 建一次 → `CompositionLocalProvider(LocalEgPopupDeck provides deck)` → 原有内容之后的覆盖 `Box` 挂 `EgPopupDeckHost(state = deck, modifier = …, backdrop = null|LayerBackdrop)`（铺满父容器，无文案参数）→ 宿主自接返回键：`enabled / isBackEnabled = deck.canHandleBack`、`onBack / onBackCompleted = deck.handleBack()`（`BackHandler` / `NavigationBackHandler` 按宿主体系）。出口：空牌堆可编译启动。
 6. **弹卡与操作**：页面 `LocalEgPopupDeck.current`（可空）→ 只通过 `push(title, subtitle, rows = listOf(EgCardRow(title, subtitle, status, dotColor, statusColor)), badge, cancelText, confirmText, onCancel, onConfirm)` 创建卡片并打开排队窗口；宿主侧只用 `push` 创建入口 + 卡片手势（上滑关闭、左右循环、横条上拉展开）+ 返回键 `handleBack()`（及点空白自动 `hide()`）；`dismissTop()` / `dismissCard(id)` / `clear()` / `clearImmediately()` 已收为 `internal`（SDK 内 Host / 卡片 Cancel·Confirm / 返回键 / 展开桥使用），宿主代码不得调用、不要依赖；`hide()` / `expandTop()` / `collapseExpanded()` / `handleBack()` / `goNext()` / `goPrevious()` 为公开方法（循环牌堆：活跃卡 >1 时右滑顶卡沉底露出上一张、左滑底卡升顶；仅 1 张时均 boundary；关闭永久移出，`_closed` 不参与循环/恢复；全部关闭销毁后整副牌堆重置，`nextId=1`，再次 `push` 从 1 重新编号）；审计接 `deck.onEvent = { action, phase, message, fields -> … }`。`onCancel` / `onConfirm` 只写业务，宿主随后自动关闭卡片，回调里不要再调关闭 API。出口：弹卡、按钮、上滑关闭、横滑切卡、横条上拉展开、点空白收起都走通。
 7. **新加与收起**：宿主正常页**只放一个「新加卡片」按钮**，点击 `push(...)` 新增一张卡并弹出排队窗口；**禁止再放「关闭最上 / 全部关闭」等任何关闭按钮**（SDK 不渲染，宿主也不要补；关闭交给卡片内 Cancel·Confirm / 上滑手势 / 返回键）；点击空白由 Host 自动 `hide()` 直接收起回正常界面（不保留独立隐藏界面，不渲染顶部控制按钮）；收起后再次点「新加卡片」继续 `push(...)`，原牌堆连同新卡重新召唤出来，数据与顺序保留；全部卡销毁后整副重置，新牌堆编号从 1 开始（`nextId=1`）。出口：新增、点空白收起、再次新加唤出都走通。
-8. **接线默认导航栏**：`Scaffold(bottomBar = { EgNavigationBar(items, selectedIndex, onSelect, backdrop = backdrop) })`，`backdrop` / `layerBackdrop` / `innerPadding` / `Card` 版式按 `A`；宽屏不另加侧栏 / 导轨，保持同一条底部悬浮栏（上游 Miuix 原生导航组件完整保留、互不冲突）；牌堆同层导航副本按「默认底部悬浮导航栏」表规则：牌堆浮层态（`egPopupDeck.isShowing && !egPopupDeck.isExpansionActive`）在 `EgPopupDeckHost` 之后渲染同一条 `EgNavigationBar(backdrop = null)`，展开全屏期间隐藏。出口：导航栏跟随选中态切换并可点击切页。
-9. **Tab 内容转场**：底部 `EgNavigationBar` 的 `selectedIndex` 变化时，页面内容必须用 `EgTabContent(selectedIndex = selectedTab) { tab -> when (tab) { 0 -> PageA(); 1 -> PageB(); else -> PageC() } }` 包裹；内部 `AnimatedContent(targetState = selectedIndex, contentKey = { it })` 跑整页级转场：最外层与每页内容双层 `MiuixTheme.colorScheme.background` 不透明底，新页 `zIndex 1` 盖在旧页之上；新页 `slideInHorizontally`（整页宽度从方向侧滑入：前进 `dir=+1` 从右 `+fullWidth → 0`，后退 `dir=-1` 从左 `-fullWidth → 0`）+ `scaleIn`（0.98 → 1），旧页 `slideOutHorizontally`（向反方向做 1/4 屏宽视差平移：`-dir × round(width × 0.25)`）+ `scaleOut`（1 → 0.96）；300ms `tween` + `CubicBezierEasing(0.2f, 0f, 0f, 1f)`；全程不透明、无透明度淡变 / 无交叉淡变、无延迟、无尺寸形变，任何时刻整屏满不透明 → 无黑闪、无亮度凹陷、无文字重影，连续快速点击 / 任意 Tab 数都不闪不叠；**禁止**裸 `when (selectedTab)` 直接切换页面内容（无过渡、生硬瞬切）。出口：切 Tab 走 EgTabContent 整页平移转场、无裸 when 瞬切。
+8. **接线默认导航栏**：`Scaffold(bottomBar = { EgNavigationBar(items, selectedIndex, onSelect, backdrop = backdrop) })`，`EgNavigationBar` 固定在转场外；`backdrop` / `layerBackdrop` / `innerPadding` / `Card` 版式按 `A`；宽屏不另加侧栏 / 导轨，保持同一条底部悬浮栏（上游 Miuix 原生导航组件完整保留、互不冲突）；牌堆同层导航副本按「默认底部悬浮导航栏」表规则：牌堆浮层态（`egPopupDeck.isShowing && !egPopupDeck.isExpansionActive`）在 `EgPopupDeckHost` 之后渲染同一条 `EgNavigationBar(backdrop = null)`，展开全屏期间隐藏。出口：导航栏固定、跟随选中态切换并可点击切页。
+9. **Tab 内容转场**：底部 `EgNavigationBar` 的 `selectedIndex` 变化时，页面主体必须用 `EgTabContent(selectedIndex = selectedTab) { tab -> when (tab) { 0 -> PageA(); 1 -> PageB(); else -> PageC() } }` 包裹，**且只包 `Scaffold` content 内的页面主体**（底栏固定在 `bottomBar`，不参与转场；禁止把 `Scaffold` / `EgNavigationBar` 包进 `EgTabContent`，也不得让每个 Tab 页各自带 `Scaffold(bottomBar = …)`）；内部 `AnimatedContent(targetState = selectedIndex, contentKey = { it })` 跑整页级转场：最外层与每页内容双层 `MiuixTheme.colorScheme.background` 不透明底，新页 `zIndex 1` 盖在旧页之上；新页 `slideInHorizontally`（整页宽度从方向侧滑入：前进 `dir=+1` 从右 `+fullWidth → 0`，后退 `dir=-1` 从左 `-fullWidth → 0`）+ `scaleIn`（0.98 → 1），旧页 `slideOutHorizontally`（向反方向做 1/4 屏宽视差平移：`-dir × round(width × 0.25)`）+ `scaleOut`（1 → 0.96）；300ms `tween` + `CubicBezierEasing(0.2f, 0f, 0f, 1f)`；全程不透明、无透明度淡变 / 无交叉淡变、无延迟、无尺寸形变，任何时刻整屏满不透明 → 无黑闪、无亮度凹陷、无文字重影，连续快速点击 / 任意 Tab 数都不闪不叠；**禁止**裸 `when (selectedTab)` 直接切换页面内容（无过渡、生硬瞬切）。出口：切 Tab 走 EgTabContent 整页平移转场、底栏固定且无裸 when 瞬切。
 10. **接入纯 UI 面板**：按宿主自有数据源构造 `EgEglcPanelState` / `EgEgmPanelState` 与 `EgEglcPanelTexts` / `EgEgmPanelTexts`（全量字段、按当前语言注入），把刷新 / 导出 / 清空 / 启停等动作经回调上抛给宿主实现；组件本身不读文件、不联网、不起服务。出口：面板渲染状态、文案与回调接通。
 11. **调试与自定义原语**：`EgPopupDeckDebug` 默认完全静默，查问题才设 `listener = { … }` 或 `enabled = true`（挂了 listener 走 listener；未挂 listener 且 `enabled = true` 才 `println`）；backdrop 自采样跳过只有 Miuix 的 `println`（关键字见验收，release 未必可见）；只有不用 Host、自绘牌堆 / 手势时才直接消费 `EgDeckTouchRouter` / `EgEdgeGesture` / `EgEdgeDrawPose` / `EgExpandGesture` / `EgPopupExpandScale` / `EgTokens`（阈值见下表）。出口：调试路径或自绘接线明确。
 12. **验收**：构建通过（含 Manifest 合并）；`adb logcat -d | grep -c "Skipping backdrop self-sampling"` 必须为 0（非 0 = 导航栏在 `layerBackdrop` 捕获层内）；截图按 `A` 验收行核对；按「手势硬参数」核对展开 / 关闭 / 切卡 / 隐藏行为，返回键逐层收起（展开 → 顶卡 → 无卡交还系统）；`EgTheme` 亮 / 暗 / 跟随系统不取系统壁纸色、默认绿 `#36D167`，切换 7 色即时生效；Miuix 上游组件仍可正常使用、未被 EGUI 改动；真机未测写「未实测」。出口：验收清单过或列明未测项。
@@ -160,7 +160,7 @@ fun HostScreen(colorMode: EgColorMode = EgColorMode.System) {
         }
         Scaffold(
             bottomBar = {
-                // 导航栏留在捕获层之外：layerBackdrop 只挂下面 content 内层 Box
+                // 底栏固定在转场外，也留在 layerBackdrop 捕获层之外
                 EgNavigationBar(items = navItems, selectedIndex = page, onSelect = { page = it }, backdrop = backdrop)
             },
         ) { inner ->
@@ -169,18 +169,12 @@ fun HostScreen(colorMode: EgColorMode = EgColorMode.System) {
                     .fillMaxSize()
                     .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
             ) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(), // 视口全高：内容从胶囊下穿过，玻璃才有内容可采样
-                    contentPadding = inner,            // innerPadding 只进 contentPadding：首项避开状态栏、末项可滚出胶囊
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    item {
-                        Card(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            insideMargin = PaddingValues(16.dp), // Miuix 0.9.5 CardDefaults.InsideMargin = 0.dp，不传文字贴 squircle 圆角
-                        ) {
-                            // 行内容
-                        }
+                // EgTabContent 只包页面主体：禁止包 Scaffold / EgNavigationBar，禁止每页各自带底栏
+                EgTabContent(selectedIndex = page) { tab ->
+                    when (tab) {
+                        0 -> HomePage(inner)
+                        1 -> SettingsPage(inner)
+                        else -> OtherPage(inner)
                     }
                 }
             }
@@ -188,12 +182,22 @@ fun HostScreen(colorMode: EgColorMode = EgColorMode.System) {
     }
 }
 
-// 多 Tab 页面内容：Scaffold content 内层 Box 内，用 EgTabContent 包裹页面切换（整页平移 + 旧页视差退后转场；禁止裸 when (page) 瞬切）
-EgTabContent(selectedIndex = page) { tab ->
-    when (tab) {
-        0 -> HomePage(inner)
-        1 -> SettingsPage(inner)
-        else -> OtherPage(inner)
+// 页面主体（放在 EgTabContent 的每个分支里）：全高滚动，innerPadding 只进 contentPadding
+@Composable
+private fun HomePage(inner: PaddingValues) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(), // 视口全高：内容从胶囊下穿过，玻璃才有内容可采样
+        contentPadding = inner,            // innerPadding 只进 contentPadding：首项避开状态栏、末项可滚出胶囊
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Card(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                insideMargin = PaddingValues(16.dp), // Miuix 0.9.5 CardDefaults.InsideMargin = 0.dp，不传文字贴 squircle 圆角
+            ) {
+                // 行内容
+            }
+        }
     }
 }
 ```
@@ -201,6 +205,7 @@ EgTabContent(selectedIndex = page) { tab ->
 | 契约 | 规则 |
 | --- | --- |
 | backdrop 捕获层 | `Modifier.layerBackdrop(backdrop)` 只挂 `Scaffold` content lambda 的内层 Box；`bottomBar` / `EgNavigationBar` / `EgPopupDeckHost` 必须在捕获层外 |
+| 底栏固定 | `EgNavigationBar` 只放 `Scaffold(bottomBar = …)`，位于 `EgTabContent` 转场之外、不参与切页动画；`EgTabContent` 只包 `Scaffold` content 内的页面主体，禁止包住 `Scaffold` / `EgNavigationBar` / 整页，也禁止每个 Tab 页各自声明底栏 |
 | Card 内边距 | Miuix 0.9.5 `CardDefaults.InsideMargin = PaddingValues(0.dp)`；`Card(insideMargin = PaddingValues(16.dp))` 或内容外层加 padding，文字不得贴圆角 |
 | 悬浮栏避让 | Miuix `Scaffold` 把 `bottomBar` 叠在 content 上层、不缩 content；`innerPadding` 只作滚动内容 `contentPadding`（`LazyColumn(contentPadding = inner)`）或滚到底部留白（非滚动 `Column.verticalScroll`：顶部 `padding(top = inner.calculateTopPadding())` + 内容末尾 `Spacer(inner.calculateBottomPadding())`）→ 内容全高从胶囊下穿过、末项可滚出胶囊；**不要**把 `Modifier.padding(innerPadding)` 加在内容根 / 列表 modifier（视口被裁在胶囊顶边 = 占位底栏硬切边，非真悬浮） |
 | 系统栏图标 | `enableEdgeToEdge()` 后 `SideEffect` 按当前亮暗设 `WindowInsetsController.isAppearanceLightStatusBars / isAppearanceLightNavigationBars`；`EgTheme` 不自动同步 |
@@ -344,6 +349,7 @@ EgEglcPanel(
 | 面板里接了文件读写 / 网络 / 起服务 | 越出纯 UI 边界：组件只渲染与上抛回调 | 数据源、查询 / 导出 / 清空、启停与连接全部在宿主实现，面板只吃 state、吐回调 |
 | 宽屏想切换侧栏 / 导轨 | `EgNavigationBar` 固定为底部悬浮形态 | 保持 `EgNavigationBar` 底部悬浮；若确实需要侧栏可另用完整保留的 Miuix 原生导航组件，或页面分栏另走宿主布局 |
 | 升级后残留旧日志 / 本地服务相关 import | 0.7.0 已删除 Demo 内真实日志 / 本地服务宿主功能与原生库 | 移除旧 import 与初始化 / 生命周期上报；需要日志查看或状态面板 UI 时改用 `EgEglcPanel` / `EgEgmPanel` |
+| 切页时底部导航栏跟着页面平移、出现两份（旧页/新页底栏重叠，切完才合回一条） | 宿主把 `Scaffold` / `EgNavigationBar` 包进 `EgTabContent`，或每个 Tab 页各自带 `Scaffold(bottomBar = …)`，底栏成了转场内容 | `EgNavigationBar` 固定在 `Scaffold(bottomBar = …)`、不参与转场；`EgTabContent` 只包 content 内的页面主体（见宿主页面装配模板） |
 | 切 Tab 转场中间帧整页发黑 / 亮度闪 + 旧页文字叠影 | 0.12.0 的 `EgTabContent` 交叉淡变：旧页淡出 + 新页延迟淡入 + 缩放，过渡帧底色不完整 | 0.12.2 改整页平移 + 旧页 1/4 屏宽反向视差 + 缩放退后（新页 `slideInHorizontally` + `scaleIn`，旧页 `slideOutHorizontally` + `scaleOut`，双层 `MiuixTheme.colorScheme.background` 不透明底 + `zIndex`），全程不透明、无淡入淡出路径 |
 | 0.12.1 EgTabContent 仅 20dp 微滑 + 旧页静止（`ExitTransition.None`）肉眼像闪一下 / 瞬切，无过渡感 | 0.12.1 为不透明覆盖式轻微滑入，位移仅 20dp、旧页静止不动，过渡幅度不足、看不出切页 | 0.12.2 改整页平移 + 旧页视差 + 缩放退后：新页整页宽度从方向侧滑入并 0.98 → 1，旧页反方向 1/4 屏宽视差平移并 1 → 0.96，300ms `CubicBezierEasing(0.2,0,0,1)` |
 
@@ -353,7 +359,7 @@ EgEglcPanel(
 - 只用公共 API：不构造 `EgPopupCard`、不碰 internal / private 状态、用了 Host 就别再包一层 `EgDeckTouchRouter`；不编造默认文案、不把 i18n 塞进 SDK。
 - EGUI 接入只按 SDK 实际公共 API 与源码行为对接；SDK 里有什么就对接什么，SDK 有问题就修 SDK 并同步本 skill，不在接入层自造能力。
 - 主题色固定走 `EgTheme` / `rememberEgThemeController` 的 7 套预设、默认绿 `#36D167`，不提供 Default / 系统壁纸取色；所有组件颜色仍从 `MiuixTheme.colorScheme` 读取，不绕过主题硬编码颜色；只通过 `MiuixTheme(controller = ...)` 插件式覆盖，不改 Miuix 源码。
-- 默认导航栏用 `EgNavigationBar`，只传 `items / selectedIndex / onSelect / modifier / backdrop`；不加样式 / 颜色 / 高度 / 对齐 / 显隐参数；Miuix 原生导航组件完整保留，不用即可、不要删改；`layerBackdrop`、`innerPadding`、`backdrop` 门控按 `A`。Tab 页面内容必须用 `EgTabContent(selectedIndex) { when (it) { … } }` 包裹（EGUI 默认 Tab 整页平移 + 旧页视差 + 缩放退后转场，全程不透明、无淡变），禁止裸 `when (selectedTab)` 直接瞬切页面。
+- 默认导航栏用 `EgNavigationBar`，只传 `items / selectedIndex / onSelect / modifier / backdrop`；不加样式 / 颜色 / 高度 / 对齐 / 显隐参数；Miuix 原生导航组件完整保留，不用即可、不要删改；`layerBackdrop`、`innerPadding`、`backdrop` 门控按 `A`。Tab 页面主体必须用 `EgTabContent(selectedIndex) { when (it) { … } }` 包裹（EGUI 默认 Tab 整页平移 + 旧页视差 + 缩放退后转场，全程不透明、无淡变），禁止裸 `when (selectedTab)` 直接瞬切页面；`EgNavigationBar` 固定在 `Scaffold(bottomBar)`、不参与转场，禁止把 `Scaffold` / 底栏或每页独立底栏包进 `EgTabContent`。
 - 面板是纯 UI：不在组件内读文件、联网、起服务或调原生；文案必须由宿主经 `texts` 注入。
 - 0.12.2 的 SDK 依赖从自包含 `EGUI-0.12.2-maven.zip` 单仓库解析；不单独引入 Miuix、不改 Miuix 坐标版本（唯一例外：`miuix-icons-symbol:0.9.5` 为编译期显式依赖）；仓库不含 Demo / APK；宿主 minSdk < 33 按 `A`。
 - 版本、坐标、依赖、发布资产以 `R` 的 `README.md` / `BuildConfig` 与 Release 实物为准；未实测写「未实测」，不编造。
