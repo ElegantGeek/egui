@@ -193,7 +193,7 @@ internal class EdgeDragHolder {
     var dragPx by mutableFloatStateOf(0f)
         internal set
 
-    /** 目标来源类型：栈内后卡原地抬升 / 历史恢复卡出现过渡。 */
+    /** 目标来源类型：栈内后卡原地抬升 / 覆盖拉回预览出现过渡。 */
     var targetKind by mutableStateOf(EgEdgeTargetKind.NONE)
         internal set
 
@@ -912,6 +912,8 @@ fun EgPopupDeckHost(
     var hostHeightPx by remember { mutableFloatStateOf(1f) }
     // 子组件 onGloballyPositioned 记录 root 坐标；构建 geometry 时再换算到宿主局部坐标。
     var topCardRect by remember { mutableStateOf<EgDeckRect?>(null) }
+    // 真实测量的顶卡宽度：覆盖拉回预览与顶卡共用同一个卡宽 C（节距 = 卡宽）。
+    var topCardWidthPx by remember { mutableFloatStateOf(0f) }
     var handleRect by remember { mutableStateOf<EgDeckRect?>(null) }
     fun rootToHost(rect: EgDeckRect?): EgDeckRect? = rect?.let {
         EgDeckRect(it.x - hostOrigin.x, it.y - hostOrigin.y, it.w, it.h)
@@ -1320,8 +1322,8 @@ fun EgPopupDeckHost(
         state.releaseEdgeTarget(dir)
         val preview = if (dir < 0) state.nextPreviewCard else state.previousPreviewCard
         edgeHolder.hasTarget = preview != null
-        // 目标来源：右滑 = 栈内上张原地深度抬升；左滑 = 底部活跃卡原地居中抬升（back-out 弹簧轻微过冲）；
-        // 两种都留在牌堆内同轴抬升，不做屏外整卡横移。
+        // 目标来源：右滑 = 栈内上张原地深度抬升 + 顶卡跟手推出去；左滑 = 底部活跃卡从右侧屏外覆盖拉回
+        // （顶卡原地完全冻结不动），拉回预览单独画在预览浮层。
         edgeHolder.targetKind = when {
             preview == null -> EgEdgeTargetKind.NONE
             dir > 0 && state.cards.any { it.id == preview.id } -> EgEdgeTargetKind.STACK_PREVIOUS
@@ -1380,6 +1382,12 @@ fun EgPopupDeckHost(
 
     // 预览 / 遮罩冻结只在会话认领 / 抬手两个翻牌点读取；每帧跟手值在下方 graphicsLayer lambda 内读取。
     val edgeHasTarget = edgeHolder.settling && edgeHolder.hasTarget
+    // 覆盖拉回节距用的卡宽 C：优先取真实测量到的顶卡宽度，未测量时按卡片约束（屏宽 - 28dp 留白，再 94% / 420dp 上限）兜底。
+    // 顶卡与拉回预览必须用同一个 C，才能保证「顶卡边缘 == 预览卡边缘」严格贴合。
+    val edgeCardWidthFallbackPx = with(density) {
+        min((hostWidthPx - 28.dp.toPx()) * 0.94f, 420.dp.toPx())
+    }
+    val edgeCardWidthPx = if (topCardWidthPx > 0f) topCardWidthPx else edgeCardWidthFallbackPx
 
     val toHostRect: (LayoutCoordinates) -> EgDeckRect? = { coords ->
         // 回调到达时节点可能已经 detach（页面切换 / 离屏回收），此时 LayoutCoordinates 不可再查询坐标。
@@ -1524,8 +1532,7 @@ fun EgPopupDeckHost(
                         val renderById = LinkedHashMap<Long, EgPopupCard>()
                         state.leavingRecords.forEach { renderById[it.card.id] = it.card }
                         state.cards.forEach { renderById[it.id] = it }
-                        // 横滑目标卡：两种 kind 都留在栈层参与居中抬升（STACK_PREVIOUS 栈内上张 / HISTORY_RESTORE 循环底卡），
-                        // 不再单独画屏外横移的预览浮层；提交后新顶卡经 settledDirect 当帧取顶卡精确姿态无缝接管。
+                        // 预览目标：HISTORY_RESTORE 拉回卡不在栈层重复绘制（预览浮层单独画）；栈内上张留在栈层原地抬升。
                         val edgePreview = if (edgeHasTarget) {
                             if (edgeHolder.direction < 0) state.nextPreviewCard else state.previousPreviewCard
                         } else null
@@ -1533,12 +1540,17 @@ fun EgPopupDeckHost(
                         val edgeKind = edgeHolder.targetKind
                         val renderCards = renderById.values.toList()
                         renderCards.forEach { card ->
+                            if (edgeTargetId != null && card.id == edgeTargetId && edgeKind == EgEdgeTargetKind.HISTORY_RESTORE) {
+                                return@forEach
+                            }
                             key(card.id) {
                                 val liveIndex = state.cards.indexOf(card)
                                 val isLeaving = liveIndex < 0 && card.id in leavingIds
                                 val depth = if (isLeaving) 0 else (state.cards.lastIndex - liveIndex).coerceAtLeast(0)
                                 val isTop = !isLeaving && liveIndex == state.cards.lastIndex
-                                val edgeIsTarget = edgeTargetId != null && card.id == edgeTargetId
+                                val edgeIsTarget = edgeTargetId != null &&
+                                    card.id == edgeTargetId &&
+                                    edgeKind == EgEdgeTargetKind.STACK_PREVIOUS
                                 EgPopupCardItem(
                                     card = card,
                                     depth = depth,
@@ -1548,15 +1560,58 @@ fun EgPopupDeckHost(
                                     bodyUpOffsetPx = if (card.id == bodyDragCardId) bodyUpOffsetPx else 0f,
                                     toHostRect = toHostRect,
                                     onCardGeometry = {
-                                        if (isTop) topCardRect = it
+                                        if (isTop) {
+                                            topCardRect = it
+                                            if (topCardWidthPx != it.w) topCardWidthPx = it.w
+                                        }
                                     },
                                     onHandleGeometry = { if (isTop) handleRect = it },
                                     edgeHolder = edgeHolder,
                                     edgeMaxOverscrollPx = edgeMaxOverscrollPx,
                                     hostWidthPx = hostWidthPx,
+                                    edgeCardWidthPx = edgeCardWidthPx,
                                     edgeIsTarget = edgeIsTarget,
                                     edgeTargetKind = edgeKind,
                                 )
+                            }
+                        }
+
+                        // 左滑覆盖拉回预览卡（HISTORY_RESTORE）：覆盖语义——当前顶卡全程原地不动，拉回卡带着
+                        // back-out 弹簧曲线从右侧屏外滑入 / 抬升 / 缩放 / 轻微旋转并叠在顶卡之上。
+                        // zIndex = LayerEdgePreview（140）高于当前顶卡（100）与离场卡（120）：p=1 与顶卡完全重合，
+                        // 提交后作为新顶卡同帧无缝接管；取消时滑回屏外，顶卡姿态始终未动。
+                        // 内层 Box 已应用牌堆统一 padding，这里不再重复 padding；退场旁路中的卡跳过避免双绘叠影。
+                        if (edgeHasTarget && edgeHolder.targetKind == EgEdgeTargetKind.HISTORY_RESTORE) {
+                            val previewInner = edgePreview
+                            if (previewInner != null && !state.isLeaving(previewInner.id)) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .zIndex(EgEdgeDrawPose.LayerEdgePreview)
+                                        .graphicsLayer {
+                                            val p = edgeHolder.progress(hostWidthPx)
+                                            translationX = EgEdgeDrawPose.historyX(
+                                                p,
+                                                edgeHolder.direction,
+                                                hostWidthPx,
+                                                edgeCardWidthPx,
+                                            )
+                                            translationY = EgEdgeDrawPose.historyY(p, hostHeightPx)
+                                            alpha = EgEdgeDrawPose.historyAlpha(p)
+                                            val s = EgEdgeDrawPose.historyScale(p)
+                                            scaleX = s
+                                            scaleY = s
+                                            rotationZ = EgEdgeDrawPose.historyRotation(p, edgeHolder.direction)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    EgPopupCardSurface(
+                                        card = previewInner,
+                                        interactive = false,
+                                        onCancel = {},
+                                        onConfirm = {},
+                                    )
+                                }
                             }
                         }
                     }
@@ -1612,6 +1667,8 @@ private fun EgPopupCardItem(
     edgeHolder: EdgeDragHolder,
     edgeMaxOverscrollPx: Float,
     hostWidthPx: Float,
+    /** 覆盖拉回节距用的卡宽 C（与预览浮层同一个数；栈层条目本身不直接使用，参数保留作单一来源透传）。 */
+    edgeCardWidthPx: Float,
     edgeIsTarget: Boolean = false,
     edgeTargetKind: EgEdgeTargetKind = EgEdgeTargetKind.NONE,
 ) {
@@ -1737,20 +1794,15 @@ private fun EgPopupCardItem(
 
     // 横滑目标卡：静态卡色统一取基础 surfaceContainer，深度压暗 / 抬升压暗都由 draw-phase 的
     // 整卡叠层连续驱动（覆盖文字与按钮），p=0 与后台深度卡严格同值，认领瞬间不会突然变亮 / 变暗。
-    // STACK_PREVIOUS 走 liftEase（smoothstep 无过冲）；HISTORY_RESTORE 走 historySpringEase（back-out 轻微过冲）。
-    val isEdgeTarget = edgeIsTarget && (
-        edgeTargetKind == EgEdgeTargetKind.STACK_PREVIOUS ||
-            edgeTargetKind == EgEdgeTargetKind.HISTORY_RESTORE
-        )
-    val restoreTarget = edgeTargetKind == EgEdgeTargetKind.HISTORY_RESTORE
+    // 仅 STACK_PREVIOUS（右滑栈内上张）在栈层抬升；HISTORY_RESTORE 拉回卡由预览浮层单独绘制。
+    val isEdgeTarget = edgeIsTarget && edgeTargetKind == EgEdgeTargetKind.STACK_PREVIOUS
     val targetCardColor = colors.surfaceContainer
     val targetElevation = if (isEdgeTarget) 0.dp else poseShadow
     val targetTintAlpha: (() -> Float)? = when {
         isEdgeTarget -> {
             {
                 val p = edgeHolder.progress(hostWidthPx)
-                if (restoreTarget) EgEdgeDrawPose.restoreTintAlpha(p, depth)
-                else EgEdgeDrawPose.targetTintAlpha(p, depth)
+                EgEdgeDrawPose.targetTintAlpha(p, depth)
             }
         }
         !isLeaving && clampedDepth > 0 -> {
@@ -1761,10 +1813,7 @@ private fun EgPopupCardItem(
     val targetShadowPx: (() -> Float)? = if (isEdgeTarget) {
         {
             val p = edgeHolder.progress(hostWidthPx)
-            with(density) {
-                (if (restoreTarget) EgEdgeDrawPose.restoreShadow(p, depth)
-                else EgEdgeDrawPose.targetShadow(p, depth)).dp.toPx()
-            }
+            with(density) { EgEdgeDrawPose.targetShadow(p, depth).dp.toPx() }
         }
     } else null
 
@@ -1800,21 +1849,22 @@ private fun EgPopupCardItem(
             )
             .graphicsLayer {
                 // 横滑跟手姿态全部在 draw phase 读取：pointer move 只失效本图层，不重组卡片列表。
-                // 左右滑镜像对称：无论 STACK_PREVIOUS 还是 HISTORY_RESTORE，顶卡都跟手横移 / 旋转 / 缩放 / 下沉；
-                // 目标卡都留在居中牌堆下层原地抬升（右滑栈内上张 smoothstep 扶正，左滑循环底卡 back-out 弹簧 Q 弹），
-                // 不从屏外整卡横移，两张卡始终同轴居中，不会并排分屏。
+                // 右滑 STACK_PREVIOUS / 边界 overscroll：顶卡跟手横移 / 旋转 / 缩放 / 下沉；
+                // 左滑 HISTORY_RESTORE 覆盖拉回：顶卡原地完全冻结（不跟手位移 / 不旋转 / 不缩放 / 不下沉），
+                // 拉回卡在预览浮层按 historyX 等姿态覆盖滑入。
                 val isEdgeTop = isTop && edgeHolder.settling && edgeHolder.direction != 0
+                val isHistoryEdge = isEdgeTop && edgeHolder.targetKind == EgEdgeTargetKind.HISTORY_RESTORE
                 val signed = edgeHolder.signedPx()
                 val p = edgeHolder.progress(hostWidthPx)
                 val topOffsetX = EgEdgeDrawPose.topOffsetX(signed, edgeHolder.hasTarget, edgeMaxOverscrollPx)
                 val edgeX = when {
+                    isHistoryEdge -> 0f
                     isEdgeTop -> topOffsetX
                     isEdgeTarget -> with(density) {
-                        (if (restoreTarget) EgEdgeDrawPose.restoreX(p, depth)
-                        else EgEdgeDrawPose.targetX(p, depth, edgeHolder.direction)).dp.toPx()
+                        EgEdgeDrawPose.targetX(p, depth, edgeHolder.direction).dp.toPx()
                     }
                     // 多卡横滑（0.6.8）：更深层背景卡全程可见，不再整卡 alpha=0 隐藏。姿态 = 当前离散 depth 的
-                    // 连续动画值 + 随 p 衰减到 0 的轻量视差（backgroundParallaxX；左右滑镜像对称）。
+                    // 连续动画值 + 随 p 衰减到 0 的轻量视差（backgroundParallaxX）。
                     // p=1（提交帧）处视差为 0，与提交后背景卡从当前动画值出发的新 depth 弹簧严格衔接；
                     // 取消时视差随 p→0 连续退回 0，不会先「弹出旧 depth」再追新 depth。
                     else -> with(density) { poseOffsetX.toPx() } +
@@ -1827,23 +1877,23 @@ private fun EgPopupCardItem(
                         )
                 }
                 val edgeY = when {
+                    isHistoryEdge -> 0f
                     isEdgeTop -> with(density) { EgEdgeDrawPose.topY(p).dp.toPx() }
                     isEdgeTarget -> with(density) {
-                        (if (restoreTarget) EgEdgeDrawPose.restoreY(p, depth)
-                        else EgEdgeDrawPose.targetY(p, depth)).dp.toPx()
+                        EgEdgeDrawPose.targetY(p, depth).dp.toPx()
                     }
                     else -> with(density) { poseOffset.toPx() }
                 }
                 val edgeScale = when {
+                    isHistoryEdge -> 1f
                     isEdgeTop -> EgEdgeDrawPose.topScale(p)
-                    isEdgeTarget -> if (restoreTarget) EgEdgeDrawPose.restoreScale(p, depth)
-                    else EgEdgeDrawPose.targetScale(p, depth)
+                    isEdgeTarget -> EgEdgeDrawPose.targetScale(p, depth)
                     else -> poseScale
                 }
                 val edgeRotation = when {
+                    isHistoryEdge -> 0f
                     isEdgeTop -> EgEdgeDrawPose.topRotation(p, edgeHolder.direction)
-                    isEdgeTarget -> if (restoreTarget) EgEdgeDrawPose.restoreRotation(p, depth)
-                    else EgEdgeDrawPose.targetRotation(p, depth)
+                    isEdgeTarget -> EgEdgeDrawPose.targetRotation(p, depth)
                     else -> if (isTop) 0f else depthRotation
                 }
                 translationX = edgeX + enterTranslationX + sideExitX

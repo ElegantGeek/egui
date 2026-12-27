@@ -21,8 +21,8 @@ class EgPopupEdgeGestureTest {
         return m
     }
 
-    // 旧的屏外横移预览 API（横向 / 缩放 / 垂直 / 旋转 / 透明度等预览姿态函数与预览层常量）已整体删除：
-    // 左滑拉回改为栈内 restore* 居中抬升姿态，不再从屏外整卡滑入。
+    // 左滑覆盖拉回（HISTORY_RESTORE）：拉回卡从屏外右侧按 historyX 等弹簧姿态滑入覆盖；
+    // 顶卡原地完全冻结（topFollowFactor=0），不再有 restore* 居中抬升姿态函数。
 
     @Test
     fun historySpringEaseHasSpringOvershootWithExactEndpoints() {
@@ -34,39 +34,68 @@ class EgPopupEdgeGestureTest {
     }
 
     @Test
-    fun restorePoseEndpointsMatchDepthBaselineAndTopPose() {
-        for (depth in intArrayOf(1, 2)) {
-            // 缩放：起点 == 深度基线，终点精确 1，中途带轻微过冲超过 1。
-            assertEquals(EgEdgeDrawPose.depthScale(depth), EgEdgeDrawPose.restoreScale(0f, depth), 1e-4f)
-            assertEquals(1f, EgEdgeDrawPose.restoreScale(1f, depth), 1e-4f)
-            assertTrue(maxOfRange(100) { EgEdgeDrawPose.restoreScale(it, depth) } > 1f, "scale overshoot depth=$depth")
+    fun historyXEndpointsOffscreenCenterAndOvershoot() {
+        val w = 1080f
+        val c = 900f
+        // m=(W-C)/2=90，exitDist=W-m=990。
+        assertEquals(990f, EgEdgeDrawPose.historyX(0f, -1, w, c), 0.01f)
+        assertEquals(0f, EgEdgeDrawPose.historyX(1f, -1, w, c), 0.01f)
+        // 中途弹簧过冲越过居中位：dir=-1 时位移为负。
+        assertTrue(EgEdgeDrawPose.historyX(0.65f, -1, w, c) < 0f, "overshoot past center")
+        // dir=+1 镜像兼容：p=0 在左侧屏外。
+        assertEquals(-990f, EgEdgeDrawPose.historyX(0f, 1, w, c), 0.01f)
+        // p 越界夹取：-0.5 同 0、1.5 同 1。
+        assertEquals(EgEdgeDrawPose.historyX(0f, -1, w, c), EgEdgeDrawPose.historyX(-0.5f, -1, w, c), 0.01f)
+        assertEquals(EgEdgeDrawPose.historyX(1f, -1, w, c), EgEdgeDrawPose.historyX(1.5f, -1, w, c), 0.01f)
+    }
 
-            // 下移（dp）：起点 == 深度基线，终点精确 0，过冲阶段短暂为负。
-            assertEquals(EgEdgeDrawPose.depthY(depth), EgEdgeDrawPose.restoreY(0f, depth), 1e-4f)
-            assertEquals(0f, EgEdgeDrawPose.restoreY(1f, depth), 1e-4f)
-            assertTrue(minOfRange(100) { EgEdgeDrawPose.restoreY(it, depth) } < 0f, "Y overshoots below 0 depth=$depth")
+    @Test
+    fun historyScaleEndpointsAndSlightOvershoot() {
+        assertEquals(EgEdgeDrawPose.HistoryRestoreStartScale, EgEdgeDrawPose.historyScale(0f), 1e-6f)
+        assertEquals(1f, EgEdgeDrawPose.historyScale(1f), 1e-6f)
+        assertTrue(maxOfRange(100) { EgEdgeDrawPose.historyScale(it) } > 1f, "scale slight overshoot")
+    }
 
-            // 旋转（度）：起点 == 深度交错旋转，终点精确 0。
-            assertEquals(EgEdgeDrawPose.depthRotation(depth), EgEdgeDrawPose.restoreRotation(0f, depth), 1e-4f)
-            assertEquals(0f, EgEdgeDrawPose.restoreRotation(1f, depth), 1e-4f)
+    @Test
+    fun historyRotationEndpointsReverseOvershoot() {
+        // p=0：dir=-1 起 +2.2°，dir=+1 起 -2.2°。
+        assertEquals(2.2f, EgEdgeDrawPose.historyRotation(0f, -1), 1e-4f)
+        assertEquals(-2.2f, EgEdgeDrawPose.historyRotation(0f, 1), 1e-4f)
+        assertEquals(0f, EgEdgeDrawPose.historyRotation(1f, -1), 1e-4f)
+        // 过冲回正：dir=-1 在 p≈0.65 为负（反向）。
+        assertTrue(EgEdgeDrawPose.historyRotation(0.65f, -1) < 0f, "rotation reverse overshoot")
+    }
 
-            // 水平交错位移（dp）：起点 == 深度交错，终点精确 0。
-            assertEquals(EgEdgeDrawPose.depthStaggerX(depth), EgEdgeDrawPose.restoreX(0f, depth), 1e-4f)
-            assertEquals(0f, EgEdgeDrawPose.restoreX(1f, depth), 1e-4f)
+    @Test
+    fun historyYLiftEndpointsAndNegativeOvershoot() {
+        val hostH = 800f
+        assertEquals(hostH * EgEdgeDrawPose.HistoryRestoreLiftRatio, EgEdgeDrawPose.historyY(0f, hostH), 1e-4f)
+        assertEquals(0f, EgEdgeDrawPose.historyY(1f, hostH), 1e-4f)
+        assertTrue(minOfRange(100) { EgEdgeDrawPose.historyY(it, hostH) } < 0f, "Y negative overshoot")
+    }
 
-            // 压暗：起点 == 深度基线，终点精确 1（不压暗）。
-            assertEquals(EgEdgeDrawPose.depthDim(depth), EgEdgeDrawPose.restoreDim(0f, depth), 1e-4f)
-            assertEquals(1f, EgEdgeDrawPose.restoreDim(1f, depth), 1e-4f)
+    @Test
+    fun historyAlphaHiddenUntilPulledIn() {
+        assertEquals(0f, EgEdgeDrawPose.historyAlpha(0f), 1e-6f)
+        assertEquals(1f, EgEdgeDrawPose.historyAlpha(0.01f), 1e-6f)
+        assertEquals(1f, EgEdgeDrawPose.historyAlpha(1f), 1e-6f)
+    }
 
-            // 阴影（dp）：起点 == 深度基线阴影，终点精确 26dp。
-            assertEquals(EgEdgeDrawPose.depthShadow(depth), EgEdgeDrawPose.restoreShadow(0f, depth), 1e-4f)
-            assertEquals(26f, EgEdgeDrawPose.restoreShadow(1f, depth), 1e-4f)
+    @Test
+    fun topFollowFactorFreezesHistoryRestoreTopCard() {
+        assertEquals(0f, EgEdgeDrawPose.topFollowFactor(EgEdgeTargetKind.HISTORY_RESTORE), 1e-6f)
+        assertEquals(1f, EgEdgeDrawPose.topFollowFactor(EgEdgeTargetKind.STACK_PREVIOUS), 1e-6f)
+        assertEquals(1f, EgEdgeDrawPose.topFollowFactor(EgEdgeTargetKind.NONE), 1e-6f)
+    }
 
-            // 压暗遮罩 alpha：起点 == depthTintAlpha，终点精确 0；全程 ≥0（过冲不产生负压暗）。
-            assertEquals(EgEdgeDrawPose.depthTintAlpha(depth), EgEdgeDrawPose.restoreTintAlpha(0f, depth), 1e-4f)
-            assertEquals(0f, EgEdgeDrawPose.restoreTintAlpha(1f, depth), 1e-4f)
-            assertTrue(minOfRange(100) { EgEdgeDrawPose.restoreTintAlpha(it, depth) } >= -1e-6f, "tint alpha must stay >= 0 depth=$depth")
-        }
+    @Test
+    fun rightSwipeTopCardStillFollowsGesture() {
+        // 右滑 STACK_PREVIOUS / 边界：顶卡仍正常跟手。
+        assertEquals(120f, EgEdgeDrawPose.topOffsetX(120f, true, 120f), 1e-6f)
+        assertTrue(EgEdgeDrawPose.topScale(0.5f) < 1f)
+        assertTrue(EgEdgeDrawPose.topY(0.5f) > 0f)
+        assertTrue(EgEdgeDrawPose.topRotation(0.5f, 1) < 0f)
+        assertTrue(EgEdgeDrawPose.topRotation(0.5f, -1) > 0f)
     }
 
     @Test
@@ -98,7 +127,7 @@ class EgPopupEdgeGestureTest {
         assertTrue(EgEdgeDrawPose.topY(0.8f) > EgEdgeDrawPose.topY(0.2f))
         assertEquals(EgEdgeDrawPose.TopSettleDp, EgEdgeDrawPose.topY(2f), 1e-6f)
 
-        // HISTORY_RESTORE 与 STACK_PREVIOUS 走同一套背景跟手与衰减逻辑，不再特殊置零
+        // HISTORY_RESTORE 覆盖拉回：顶卡与后台卡都不动，视差恒为 0；STACK_PREVIOUS 仍轻量跟随。
         val parallaxHistory = EgEdgeDrawPose.backgroundParallaxX(
             topOffsetX = -300f,
             hasTarget = true,
@@ -113,8 +142,8 @@ class EgPopupEdgeGestureTest {
             maxOverscrollPx = 120f,
             progress = 0.5f,
         )
-        assertEquals(parallaxStack, parallaxHistory, 1e-5f)
-        assertTrue(abs(parallaxHistory) > 1f)
+        assertEquals(0f, parallaxHistory, 1e-6f)
+        assertTrue(abs(parallaxStack) > 1f)
         assertEquals(0f, EgEdgeDrawPose.backgroundParallaxX(-300f, true, EgEdgeTargetKind.HISTORY_RESTORE, 120f, 1f), 1e-4f)
     }
 }

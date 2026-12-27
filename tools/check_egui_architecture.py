@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGUI 0.11.2 架构一致性检查（A–H）。
+"""EGUI 0.12.0 架构一致性检查（A–H）。
 
 架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
 EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
@@ -18,11 +18,12 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   C EGUI 默认导航栏：EgNavigationBar 5 参数白名单、液态玻璃材质（glassPanel/GlassMaterials）、
     主题主色绑定、底部悬浮宽度约束。
   D 固定主题色：EgTheme 默认绿 #36D167、7 套预设、显式 keyColor、无平台动态取色、单测存在。
-  E 牌堆与纯 UI 面板：EgPopupDeck 公共 API 存在；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
+  E 牌堆、Tab 转场与纯 UI 面板：EgPopupDeck 公共 API 存在；左滑覆盖式拉回（顶卡冻结 + LayerEdgePreview 预览层）；
+    公开 EgTabContent Tab 内容转场；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
-  G 版本与 Maven 打包：BuildConfig 0.11.2 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  G 版本与 Maven 打包：BuildConfig 0.12.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.10.2），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.11.0），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -150,6 +151,7 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgTheme.kt",
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupDeck.kt",
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupEdgeGesture.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgTabContent.kt",
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgExpandGesture.kt",
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupExpandScale.kt",
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgDeckTouchRouter.kt",
@@ -158,8 +160,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.11.2"
-SKILL_VERSION = "1.10.2"
+EGUI_VERSION = "0.12.0"
+SKILL_VERSION = "1.11.0"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -196,6 +198,10 @@ DOC_REQUIRED = [
     "scaleY",
     "新加卡片",
     "nextId=1",
+    "EgTabContent",
+    "historySpringEase",
+    "LayerEdgePreview",
+    "historyX",
 ]
 # 旧 0.8.0 减法 / 历史 View 模块 / 旧检查脚本命名不得再出现在仓库
 _FORBIDDEN_TOKENS = [
@@ -487,26 +493,51 @@ def group_e() -> None:
         check(not pub_close, "关闭 API 不再以公开函数暴露", f"发现公开关闭 API: {pub_close}")
         check("nextId = 1L" in txt and "_closed.clear()" in txt and "_leaving.clear()" in txt,
               "全关 / clear 后整副重置 nextId=1、清空 _closed 与残留 _leaving", "缺少整副重置状态逻辑")
-        check("isHistoryEdge" not in txt, "HISTORY_RESTORE 顶卡不再特殊静止（无 isHistoryEdge 分支）", "仍保留 isHistoryEdge 顶卡冻结分支")
+        check("isHistoryEdge" in txt and "val isHistoryEdge" in txt,
+              "HISTORY_RESTORE 顶卡原地完全冻结（EgPopupCardItem 的 isHistoryEdge 冻结分支）",
+              "缺少 isHistoryEdge 顶卡冻结分支")
         check(
-            "LayerEdgePreview" not in txt and "historyX" not in txt and "historyScale" not in txt
-            and "historyRotation" not in txt and "historyAlpha" not in txt,
-            "左滑拉回不再用屏外横移预览层（无 LayerEdgePreview / historyX / historyScale 等旧公式）",
-            "仍残留屏外横移预览层或旧 history* 公式",
+            "LayerEdgePreview" in txt and "historyX(" in txt and "historyY(" in txt
+            and "historyScale(" in txt and "historyRotation(" in txt and "historyAlpha(" in txt,
+            "左滑拉回恢复覆盖式预览层（LayerEdgePreview / historyX / historyY / historyScale / historyRotation / historyAlpha）",
+            "缺少覆盖式拉回预览层或 history* 姿态公式",
         )
         edge_path = EGUI_EXT / "EgPopupEdgeGesture.kt"
         edge_txt = read(edge_path) if edge_path.is_file() else ""
         restore_syms = [
-            "restoreScale(", "restoreY(", "restoreRotation(", "restoreX(",
-            "restoreDim(", "restoreShadow(", "restoreTintAlpha(",
+            "restoreScale", "restoreY", "restoreRotation", "restoreX",
+            "restoreDim", "restoreShadow", "restoreTintAlpha",
         ]
-        miss_restore = [s for s in restore_syms if s not in edge_txt]
+        hit_restore = [s for s in restore_syms if s in edge_txt or s in txt]
+        check(not hit_restore, "旧左滑居中抬升 restore* 已清除（无 restoreScale/Y/Rotation/X/Dim/Shadow/TintAlpha）",
+              f"仍残留旧 restore* 函数: {hit_restore}")
+        edge_pose_syms = [
+            "const val LayerEdgePreview: Float = 140f", "fun historyX(", "fun historyScale(", "fun historyRotation(",
+            "fun historyY(", "fun historyAlpha(", "fun topFollowFactor(", "fun historySpringEase(",
+        ]
+        miss_h = [s for s in edge_pose_syms if s not in edge_txt]
+        freeze_ok = re.search(r"fun\s+topFollowFactor\s*\([^)]*\)\s*:\s*Float\s*=\s*if\s*\([^)]*HISTORY_RESTORE\)\s*0f\s+else\s+1f", edge_txt) is not None
+        check(not miss_h and freeze_ok, "EgEdgeDrawPose 含覆盖拉回姿态（LayerEdgePreview=140 / historyX/Y/Scale/Rotation/Alpha / topFollowFactor / historySpringEase）",
+              f"EgEdgeDrawPose 覆盖拉回姿态缺失: {miss_h}")
+        check("居中抬升" not in txt and "居中抬升" not in edge_txt, "源码 / 注释不再残留 0.11.2「居中抬升」表述", "源码仍含「居中抬升」")
+        old_left_push = re.search(r"顶卡[^\n]{0,12}(跟手左移|镜像左移)", txt)
+        check(old_left_push is None, "EgPopupDeck 不再描述顶卡跟手左移（左滑顶卡冻结，仅预览卡覆盖拉回）", "EgPopupDeck 仍含顶卡跟手左移描述")
+    tab_path = EGUI_EXT / "EgTabContent.kt"
+    check(tab_path.is_file(), "EgTabContent.kt 存在（公开 Tab 内容转场组件）", "缺少 EgTabContent.kt")
+    if tab_path.is_file():
+        tab_txt = read(tab_path)
+        pub_tab = re.search(r"@Composable\s+(?:(?:internal|private)\s+)?fun\s+EgTabContent\s*\(", tab_txt)
         check(
-            not miss_restore and "historyX(" not in edge_txt and "historyScale(" not in edge_txt
-            and "LayerEdgePreview" not in edge_txt,
-            "HISTORY_RESTORE 改为栈内居中抬升（restoreScale/Y/Rotation/X/Dim/Shadow/TintAlpha），旧 historyX 等公式已删",
-            f"HISTORY_RESTORE 居中抬升姿态缺失: {miss_restore}",
+            pub_tab is not None and "internal fun EgTabContent" not in tab_txt and "private fun EgTabContent" not in tab_txt
+            and re.search(r"fun\s+EgTabContent\s*\(\s*selectedIndex:\s*Int", tab_txt) is not None
+            and "Modifier = Modifier" in tab_txt and "content: @Composable (Int) -> Unit" in tab_txt,
+            "EgTabContent 公开签名为 (selectedIndex: Int, modifier: Modifier = Modifier, content: @Composable (Int) -> Unit)",
+            "EgTabContent 不存在 / 非公开 / 签名不符",
         )
+        tab_must = ["AnimatedContent", "fadeIn", "fadeOut", "scaleIn", "tween("]
+        miss_tab_api = [s for s in tab_must if s not in tab_txt]
+        check(not miss_tab_api, "EgTabContent 基于 AnimatedContent 淡入淡出 + 轻微缩放转场（220–260ms tween）",
+              f"EgTabContent 转场实现缺失: {miss_tab_api}")
         old_uniform = re.search(r"scale[XY]\s*=\s*pose\.scale(?!X|Y)\b", txt)
         check("scaleX = pose.scaleX" in txt and "scaleY = pose.scaleY" in txt and not old_uniform,
               "EgPopupExpandLayer graphicsLayer 使用 pose.scaleX / pose.scaleY", "展开层仍用等比 pose.scale")
@@ -667,8 +698,15 @@ def group_h() -> None:
     doc_txt = read(DOCS_INTERNAL)
     fm = doc_txt.split("---", 2)[1] if doc_txt.startswith("---") and doc_txt.count("---") >= 2 else doc_txt[:400]
     check(f'version: "{SKILL_VERSION}"' in fm and SKILL_VERSION_TAG in fm, f"docs/EGUI-SKILL.md frontmatter 版本 {SKILL_VERSION_TAG} / {SKILL_VERSION}", "EGUI-SKILL.md 版本标记异常")
-    bad_expand = [t for t in ["scaleX==scaleY", "scaleX == scaleY", "严格等比", "全程顶卡不动"] if t in doc_txt]
-    check(not bad_expand, "docs/EGUI-SKILL.md 展开 / 拉回描述已更新（无旧等比 / 顶卡静止表述）", f"文档残留旧动画表述: {bad_expand}")
+    bad_expand = [t for t in [
+        "scaleX==scaleY", "scaleX == scaleY", "严格等比", "非等比",
+        "restoreScale", "restoreY", "restoreRotation", "restoreX", "restoreDim", "restoreShadow", "restoreTintAlpha",
+        "居中抬升",
+    ] if t in doc_txt]
+    check(not bad_expand, "docs/EGUI-SKILL.md 展开 / 左滑描述已更新（等比展开 + 左滑=顶卡冻结覆盖式拉回，无旧 restore* / 非等比）", f"文档残留旧动画表述: {bad_expand}")
+    tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase", "LayerEdgePreview"]
+    miss_tab_doc = [t for t in tab_req if t not in doc_txt]
+    check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法（EgTabContent 包裹 when，禁止裸 when(selectedTab)）与左滑覆盖拉回说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
     check("新加卡片" in doc_txt and "禁止" in doc_txt, "docs/EGUI-SKILL.md 明确宿主只放一个「新加卡片」按钮并禁止关闭按钮", "文档缺少宿主按钮规范")
     check(not re.search(r"\| 状态方法 \|[^\n]*`dismissTop\(\)`", doc_txt), "状态方法表不再把关闭 API 列为宿主公开方法", "状态方法表仍公开关闭 API")
     check("dismissTop()" in doc_txt and "internal" in doc_txt, "docs/EGUI-SKILL.md 说明关闭 API internal 收口", "文档缺少关闭 API 收口说明")
