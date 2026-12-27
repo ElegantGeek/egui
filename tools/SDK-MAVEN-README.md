@@ -54,14 +54,15 @@ Android 消费方所需的 7 个必要模块，每个都包含根模块元数据
 
 其余第三方依赖（AndroidX、Jetpack Compose、Material Color Utilities、NavigationEvent 等）由宿主的 `google()` / `mavenCentral()` 解析。
 
-## 3. 0.9.0 SDK 要点
+## 3. 0.10.0 SDK 要点
 
 - **完整上游 Miuix + EGUI 插件层**：同一仓库内 Miuix 10 个模块与上游 0.9.5 逐文件一致；`:egui` 只依赖 / 封装 Miuix，做加法，不改 Miuix 源码。
 - **固定主题色（默认绿色）**：`EgTheme` / `rememberEgThemeController` / `EgThemeColor` / `EgColorMode` / `egThemeColorAt(index)`。默认绿色 `#36D167`，共 7 套预设（Green / Blue / Purple / Yellow / Orange / Pink / Teal）；始终以显式 `keyColor` 种子派生配色，不走系统壁纸动态取色（`platformDynamicColors` 路径不可达）。宿主引入 EGUI 后优先调用 `EgTheme`（或使用 `rememberEgThemeController`）。
 - **默认底部悬浮玻璃导航栏**：`EgNavigationBar(items, selectedIndex, onSelect, modifier, backdrop)` + `EgNavItem`，基于 Miuix 液态玻璃材质（`glassPanel` / `GlassMaterials` / `GlassMotion`）绘制底部悬浮胶囊导航；`backdrop = null` 时回退主题实底。只需要默认导航时用 `EgNavigationBar`，不需要再用 Miuix 原生导航组件。
 - **牌堆**：`EgPopupDeck` / `EgPopupDeckHost` / `EgPopupDeckState` 等，按 Miuix 组件与风格拼造的 EGUI 自有组件。
 - **纯 UI 面板**：`EgEglcPanel` 与 `EgEgmPanel` 的状态、回调与文案全部由宿主注入，不包含任何 IO / 网络 / 进程调用。
-- **仓库只保留 SDK**：Demo / 示例 App / APK 已彻底移除；`egui-native`（View 层 UI SDK）作为独立历史模块保留，不参与 Compose SDK Maven 包。
+- **公开 API 命名**：`:egui` 全部顶层公开类型 / 函数统一 `Eg*` 前缀（`EgEdgeTargetKind`、`EgPopupDeck`、`EgTheme`、`rememberEgThemeController` 等）。上游 Miuix 原生组件保持原命名不变。
+- **仓库只保留 SDK**：Demo / 示例 App / APK 已彻底移除；仓库只包含 10 个完整上游 `miuix-*` 模块 + `:egui` 插件层，无任何历史 View 模块。
 
 ## 4. 版本与重新发布（维护者）
 

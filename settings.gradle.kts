@@ -62,6 +62,5 @@ include(":miuix-icons-symbol")
 include(":miuix-nav")
 include(":miuix-window")
 
-// ---- EGUI 插件层（独立于 Miuix 的加法组件包，不含 Demo / 示例 app；egui-native 为独立历史 View 模块）----
-include(":egui-native")
+// ---- EGUI 插件层（独立于 Miuix 的加法组件包，不含 Demo / 示例 app）----
 include(":egui")

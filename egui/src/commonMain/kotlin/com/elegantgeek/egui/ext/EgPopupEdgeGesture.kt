@@ -147,7 +147,7 @@ class EgEdgeCommitLedger {
 }
 
 /** 横滑目标来源类型，决定后卡 / 恢复卡的连续抬升姿态。 */
-enum class EdgeTargetKind {
+enum class EgEdgeTargetKind {
     /** 无目标（边界 overscroll）。 */
     NONE,
 
@@ -165,9 +165,9 @@ enum class EdgeTargetKind {
  * 横滑连续姿态纯计算（顶卡 / 目标卡 / 后台视差）。
  *
  * 两种目标分别走独立的姿态插值：
- * - [EdgeTargetKind.STACK_PREVIOUS]：后卡按进度从其栈内深度姿态（缩放 <1、下移、旋转、压暗、阴影、交错位移）
+ * - [EgEdgeTargetKind.STACK_PREVIOUS]：后卡按进度从其栈内深度姿态（缩放 <1、下移、旋转、压暗、阴影、交错位移）
  *   连续抬升到顶卡姿态；`p=0` 与栈内隐藏前完全一致，`p=1` 与顶卡姿态完全一致，端点无跳变。
- * - [EdgeTargetKind.HISTORY_RESTORE]：覆盖语义——当前顶卡（如 B）全程原地不动，恢复卡（如 A 后面的 C）
+ * - [EgEdgeTargetKind.HISTORY_RESTORE]：覆盖语义——当前顶卡（如 B）全程原地不动，恢复卡（如 A 后面的 C）
  *   按 [historyX] 从屏外 1:1 线性滑入并叠在顶卡之上，`p=1` 精确居中与顶卡重合，提交后由恢复卡无缝接管为顶卡。
  *
  * 顶卡在 STACK_PREVIOUS / 边界 overscroll 时随手横移并带克制的旋转 / 缩放 / 下沉避让，后台其余卡仅做轻量视差；
@@ -281,11 +281,11 @@ object EgEdgeDrawPose {
     fun backgroundParallaxX(
         topOffsetX: Float,
         hasTarget: Boolean,
-        targetKind: EdgeTargetKind,
+        targetKind: EgEdgeTargetKind,
         maxOverscrollPx: Float,
         progress: Float,
     ): Float {
-        if (targetKind == EdgeTargetKind.HISTORY_RESTORE) return 0f
+        if (targetKind == EgEdgeTargetKind.HISTORY_RESTORE) return 0f
         return backgroundOffsetX(topOffsetX, hasTarget, maxOverscrollPx, progress)
     }
 

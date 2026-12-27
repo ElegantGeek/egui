@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""EGUI 0.9.0 新架构一致性检查（A–H）。
+"""EGUI 0.10.0 架构一致性检查（A–H）。
 
-新架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
-EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入。
+架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
+EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
+仓库无任何历史 View 模块 / Demo / APK / 旧减法方案残留。
 
 本脚本只做静态文本 / 结构 / 哈希断言，不跑 Gradle、不修改任何文件。
 确定性退出码：
@@ -12,20 +13,19 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
 检查项分组：
   A 上游 Miuix 完整性：10 个 miuix-* 模块逐文件对照 tools/miuix-upstream-0.9.5.sha256（1052 文件），
     仅允许 miuix-ui/build.gradle.kts 为仓库构建适配；无多余文件；导航组件与测试完整存在。
-  B 模块与命名边界：settings 只含 10 个 miuix-* + :egui + :egui-native；miuix 源码无 EGUI 包名；
-    :egui 仅 com.elegantgeek.egui.* 且依赖 Miuix 模块。
+  B 模块与命名边界：settings 只含 10 个 miuix-* + :egui；miuix 源码无 EGUI 包名；
+    :egui 仅 com.elegantgeek.egui.*、依赖 Miuix，且所有公开顶层类型/函数带 Eg 前缀（EgEdgeTargetKind）。
   C EGUI 默认导航栏：EgNavigationBar 5 参数白名单、液态玻璃材质（glassPanel/GlassMaterials）、
     主题主色绑定、底部悬浮宽度约束。
   D 固定主题色：EgTheme 默认绿 #36D167、7 套预设、显式 keyColor、无平台动态取色、单测存在。
   E 牌堆与纯 UI 面板：EgPopupDeck 公共 API 存在；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
-  F 无 Demo / 无 APK / 无精简包：无 Demo 模块/应用模块/APK/旧工具/simplify 目录与引用。
-  G 版本与 Maven 打包：BuildConfig 0.9.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
+  G 版本与 Maven 打包：BuildConfig 0.10.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 两份外部副本一致（V1.7.2），必需 token 齐全、
-    无旧精简架构残留 token。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.8.0），必需 token 齐全、无旧残留。
 
 运行：
-    python3 tools/check_egui_simplification.py
+    python3 tools/check_egui_architecture.py
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def group(name: str) -> None:
     global GROUP
     GROUP = name
     print("\n" + "=" * 64)
-    print(f"EGUI 0.9.0 新架构检查  |  {name}")
+    print(f"EGUI {EGUI_VERSION} 架构检查  |  {name}")
     print("=" * 64)
 
 
@@ -157,19 +157,28 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
+EGUI_VERSION = "0.10.0"
+SKILL_VERSION = "1.8.0"
+SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
+EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
+OLD_CHECK_BASENAME = "check_egui_" + "simplification"
+OLD_CHECK_SCRIPT = "tools/" + OLD_CHECK_BASENAME + ".py"
+OLD_BUILD_SCRIPT = "tools/build_egui_" + "simplify.py"
 DOCS_INTERNAL = ROOT / "docs/EGUI-SKILL.md"
 DOCS_EXT = [
     Path("/home/user/.doubao/agent_mode/workspace/.user_skills/egui/SKILL.md"),
     Path("/home/user/Doubao/chats/38461138180043522/EGUI-Skill-开发文档.md"),
+    Path("/home/user/Doubao/chats/38461392656094210/EGUI-Skill-开发文档.md"),
 ]
 DOCS = [ROOT / "README.md", DOCS_INTERNAL]
 DOC_REQUIRED = [
-    "0.9.0",
-    "V1.7.2",
-    "com.elegantgeek.egui:egui:0.9.0",
+    EGUI_VERSION,
+    SKILL_VERSION_TAG,
+    f"com.elegantgeek.egui:egui:{EGUI_VERSION}",
     "top.yukonga.miuix.kmp",
     "EgNavigationBar",
     "EgPopupDeck",
+    "EgEdgeTargetKind",
     "EgTheme",
     "EgThemeColor",
     "EgColorMode",
@@ -183,13 +192,24 @@ DOC_REQUIRED = [
     "Skipping backdrop self-sampling",
     "insideMargin",
 ]
-# 旧 0.8.0 精简方向不得再出现在 README / Skill 文档中
+# 旧 0.8.0 减法 / 历史 View 模块 / 旧检查脚本命名不得再出现在仓库
+_FORBIDDEN_TOKENS = [
+    "EGUI-SIMPLIFY",
+    "apply_egui_simplification",
+    "build_egui_simplify",
+    "egui-app",
+    "check_i18n",
+    OLD_CHECK_BASENAME,
+    EGUI_NATIVE_LEGACY,
+    "simplify/",
+]
 DOC_FORBIDDEN_RE = re.compile(
-    r"EGUI-SIMPLIFY|apply_egui_simplification|build_egui_simplify|egui-app|check_i18n|"
-    r"精简方案|精简包|精简基线|导航变体.*删除|已删除.*导航变体|simplify/",
+    "|".join(re.escape(t) for t in _FORBIDDEN_TOKENS)
+    + r"|精简方案|精简包|精简基线|导航变体.*删除|已删除.*导航变体",
     re.IGNORECASE,
 )
-REPO_FORBIDDEN_REF_RE = re.compile(r"egui-app|EGUI-SIMPLIFY|apply_egui_simplification|build_egui_simplify|check_i18n")
+REPO_FORBIDDEN_REF_RE = re.compile("|".join(re.escape(t) for t in _FORBIDDEN_TOKENS))
+OLD_EDGE_TYPE_RE = re.compile(r"(?<!Eg)\bEdgeTargetKind\b")
 
 
 def skip_path(p: Path) -> bool:
@@ -283,11 +303,12 @@ def group_a() -> None:
 def group_b() -> None:
     group("B 模块与命名边界")
     settings = read(ROOT / "settings.gradle.kts")
-    missing_inc = [m for m in MIUIX_MODULES if not re.search(rf'include\(":{re.escape(m)}"\)', settings)]
-    check(not missing_inc and ':egui")' in settings and ':egui-native")' in settings, "settings 仅 include 10 个 miuix-* + :egui + :egui-native", f"settings include 不完整: {missing_inc}")
-    bad_inc = [tok for tok in [":example", ":baselineprofile", ":docs:demo", "egui-app"] if tok in settings]
-    check(not bad_inc, "settings 无 example / baselineprofile / docs demo / Demo 模块", f"settings 存在额外模块: {bad_inc}")
-    check(len(MIUIX_MODULES) == 10 and "egui-native" not in MIUIX_MODULES, "miuix 模块集合固定为上游 10 个模块（egui-native 为独立历史模块）", "模块集合异常")
+    includes = re.findall(r'include\("(:[^"]+)"\)', settings)
+    expected_inc = sorted([f":{m}" for m in MIUIX_MODULES] + [":egui"])
+    check(sorted(includes) == expected_inc, "settings 仅 include 10 个 miuix-* + :egui", f"settings include 集合异常: {sorted(includes)}")
+    bad_inc = [tok for tok in [":example", ":baselineprofile", ":docs:demo", "egui-app", ":" + EGUI_NATIVE_LEGACY] if tok in settings]
+    check(not bad_inc, "settings 无 example / baselineprofile / docs demo / Demo / 历史 View 模块", f"settings 存在额外模块: {bad_inc}")
+    check(len(MIUIX_MODULES) == 10 and not (ROOT / EGUI_NATIVE_LEGACY).exists(), "miuix 模块集合固定为上游 10 个，且无历史 View 模块目录", "模块集合异常")
 
     # miuix 源码无 EGUI 命名空间 / Eg* 组件写入
     miuix_egui_refs = []
@@ -323,6 +344,41 @@ def group_b() -> None:
     check("maven-publish" in read(ROOT / "build-logic/src/main/kotlin/module.egui-publication.gradle.kts"), "EGUI 使用独立发布约定（com.elegantgeek.egui）", "EGUI 发布约定异常")
     present = all((ROOT / rel).is_file() for rel in REQUIRED_EGUI_SYMBOLS)
     check(present, "全部 10 个 EGUI 公开组件源文件存在", "存在缺失的 EGUI 组件源文件")
+
+    # 所有 :egui 公开顶层类型 / 函数 / 属性都必须带 Eg 前缀（rememberEg* / egThemeColorAt / LocalEgPopupDeck 等带 Eg 的允许）
+    top_pat = re.compile(
+        r"^(?:public\s+)?(?:(?:expect|actual|sealed|data|value|enum|annotation|abstract|open|inline|operator|infix|suspend|const|lateinit)\s+)*"
+        r"(class|interface|object|fun|val|var|typealias)\s+([A-Za-z_]\w*)"
+    )
+    non_eg = []
+    top_count = 0
+    for p in iter_paths(ROOT / "egui/src/commonMain/kotlin"):
+        if p.suffix != ".kt":
+            continue
+        for i, line in enumerate(read(p).splitlines(), 1):
+            if not line or line[0].isspace():
+                continue
+            s = line.strip()
+            if s.startswith(("internal ", "private ", "@", "package ", "import ")):
+                continue
+            m = top_pat.match(s)
+            if not m:
+                continue
+            top_count += 1
+            name = m.group(2)
+            if "Eg" not in name and "eg" not in name:
+                non_eg.append(f"{p.name}:{i}:{name}")
+    check(not non_eg and top_count >= 40, f"所有公开顶层声明均带 Eg 前缀（{top_count} 个，含 EgEdgeTargetKind）", f"存在非 Eg 前缀公开顶层声明: {non_eg[:8]}")
+
+    edge_txt = read(EGUI_EXT / "EgPopupEdgeGesture.kt")
+    check("enum class EgEdgeTargetKind" in edge_txt, "公开类型已命名 EgEdgeTargetKind", "缺少 enum class EgEdgeTargetKind")
+    old_edge_refs = []
+    for p in iter_paths(ROOT / "egui"):
+        if p.suffix == ".kt" and OLD_EDGE_TYPE_RE.search(read(p)):
+            old_edge_refs.append(p.relative_to(ROOT).as_posix())
+    check(not old_edge_refs, "源码 / 测试无旧名 EdgeTargetKind 引用", f"残留旧类型名: {old_edge_refs[:5]}")
+    check("EgEdgeTargetKind" in read(POPUP_DECK), "EgPopupDeck 已同步使用 EgEdgeTargetKind", "EgPopupDeck 未同步 EgEdgeTargetKind")
+    check("Demo" not in read(POPUP_DECK), "EgPopupDeck 无 Demo 依赖的过时注释", "EgPopupDeck 仍含 Demo 注释")
 
 
 # ---------------------------------------------------------------------------
@@ -447,10 +503,12 @@ def group_e() -> None:
 # F 无 Demo / 无 APK / 无精简包
 # ---------------------------------------------------------------------------
 def group_f() -> None:
-    group("F 无 Demo / 无 APK / 无精简包")
+    group("F 仓库纯度（无历史模块 / Demo / APK / 旧方案残留）")
+    check(not (ROOT / EGUI_NATIVE_LEGACY).exists(), "无历史 View 模块目录", "存在历史 View 模块目录")
     check(not (ROOT / "egui-app").exists(), "无 egui-app / Demo 模块目录", "存在 egui-app 目录")
-    check(not (ROOT / "simplify").exists(), "无 simplify/ 精简方案目录", "存在 simplify/ 目录")
-    for bad_tool in ("tools/check_i18n.py", "tools/build_egui_simplify.py"):
+    check(not (ROOT / "simplify").exists(), "无旧减法方案目录", "存在旧方案目录")
+    check((ROOT / "tools/check_egui_architecture.py").is_file(), "检查脚本为 tools/check_egui_architecture.py", "缺少新检查脚本")
+    for bad_tool in ("tools/check_i18n.py", OLD_CHECK_SCRIPT, OLD_BUILD_SCRIPT):
         check(not (ROOT / bad_tool).exists(), f"无旧工具 {bad_tool}", f"存在旧工具 {bad_tool}")
 
     apk_files, simplify_files, app_plugins = [], [], []
@@ -464,7 +522,7 @@ def group_f() -> None:
             if "com.android.application" in read(p):
                 app_plugins.append(rel)
     check(not apk_files, "仓库内无 APK 文件", f"发现 APK 文件: {apk_files[:5]}")
-    check(not simplify_files, "仓库内无精简方案 zip / 脚本残留", f"发现精简包残留: {simplify_files[:5]}")
+    check(not simplify_files, "仓库内无旧方案 zip / 脚本残留", f"发现旧方案残留: {simplify_files[:5]}")
     check(not app_plugins, "无 Android application 模块（无 Demo / APK 壳）", f"发现 application 插件: {app_plugins[:5]}")
 
     # AndroidManifest 不得有 LAUNCHER Activity（SDK 库模块允许空/manifest）
@@ -479,8 +537,8 @@ def group_f() -> None:
 
     # 文本残留扫描（检查脚本自身允许出现守门 token）
     refs = []
-    self_rel = "tools/check_egui_simplification.py"
-    scan_exts = {".kt", ".kts", ".md", ".py", ".toml", ".properties", ".json", ".txt", ".sh"}
+    self_rel = "tools/check_egui_architecture.py"
+    scan_exts = {".kt", ".kts", ".md", ".py", ".toml", ".properties", ".json", ".txt", ".sh", ".yml", ".yaml"}
     for p in iter_repo_paths():
         if p.suffix not in scan_exts:
             continue
@@ -489,7 +547,7 @@ def group_f() -> None:
             continue
         if REPO_FORBIDDEN_REF_RE.search(read(p)):
             refs.append(rel)
-    check(not refs, "源码 / 构建 / 工具 / 文档无 Demo 与精简包残留引用", f"发现旧引用文件 {len(refs)} 个: {refs[:8]}")
+    check(not refs, "源码 / 构建 / 工具 / 文档无历史模块 / Demo / 旧方案残留引用", f"发现旧引用文件 {len(refs)} 个: {refs[:8]}")
 
 
 # ---------------------------------------------------------------------------
@@ -498,11 +556,11 @@ def group_f() -> None:
 def group_g() -> None:
     group("G 版本与 Maven 打包")
     bc = read(ROOT / "build-logic/src/main/kotlin/BuildConfig.kt")
-    check('EGUI_SDK_VERSION = "0.9.0"' in bc, "BuildConfig EGUI_SDK_VERSION = 0.9.0", "EGUI_SDK_VERSION 不是 0.9.0")
+    check(f'EGUI_SDK_VERSION = "{EGUI_VERSION}"' in bc, f"BuildConfig EGUI_SDK_VERSION = {EGUI_VERSION}", f"EGUI_SDK_VERSION 不是 {EGUI_VERSION}")
     check('LIBRARY_VERSION = "0.9.5"' in bc, "BuildConfig LIBRARY_VERSION = 0.9.5（上游基线）", "LIBRARY_VERSION 不是 0.9.5")
     check('MIN_SDK = 24' in bc and 'APPLICATION_ID = "top.yukonga.miuix.uitest"' in bc, "BuildConfig 保留上游常量（MIN_SDK / APPLICATION_* / getGitVersionCode）", "BuildConfig 未保留上游常量")
     egui_build = read(ROOT / "egui/build.gradle.kts")
-    check("0.9.0" in egui_build, ":egui 构建注释版本为 0.9.0", ":egui 构建注释版本不是 0.9.0")
+    check(EGUI_VERSION in egui_build, f":egui 构建注释版本为 {EGUI_VERSION}", f":egui 构建注释版本不是 {EGUI_VERSION}")
 
     pkg = read(ROOT / "tools/package_egui_maven.py")
     modules = ["miuix-core", "miuix-squircle", "miuix-material", "miuix-icons-symbol", "miuix-ui", "miuix-blur", "miuix-glass"]
@@ -512,9 +570,10 @@ def group_g() -> None:
     check("simplified" not in pkg.lower() and "simplify" not in pkg.lower(), "打包脚本不再含精简 Miuix 表述", "打包脚本仍含精简表述")
 
     tpl = read(ROOT / "tools/SDK-MAVEN-README.md")
-    tpl_bad = [t for t in ["精简", "simplify", "SIMPLIFY"] if t in tpl]
+    tpl_bad = [t for t in ["精简", "simplify", "SIMPLIFY", EGUI_NATIVE_LEGACY, OLD_CHECK_BASENAME] if t in tpl]
     check(not tpl_bad, "Maven zip 说明模板描述完整上游 Miuix + EGUI 插件层", f"说明模板残留旧表述: {tpl_bad}")
     check("完整上游 Miuix" in tpl and "@@EGUI_VERSION@@" in tpl and "@@MIUIX_VERSION@@" in tpl, "Maven zip 说明模板含版本占位与完整上游说明", "说明模板内容不完整")
+    check(EGUI_NATIVE_LEGACY not in pkg and OLD_CHECK_BASENAME not in pkg, "打包脚本无历史模块 / 旧脚本引用", "打包脚本残留旧引用")
 
 
 # ---------------------------------------------------------------------------
@@ -537,8 +596,11 @@ def group_h() -> None:
         if bad:
             fail(f"{p.relative_to(ROOT)} 残留旧架构 token: {sorted(set(bad))}")
             docs_ok = False
+        if OLD_EDGE_TYPE_RE.search(txt):
+            fail(f"{p.relative_to(ROOT)} 仍含旧公开类型名 EdgeTargetKind（应为 EgEdgeTargetKind）")
+            docs_ok = False
     if docs_ok:
-        ok("README / docs/EGUI-SKILL.md 含完整新架构说明且无旧精简架构残留")
+        ok("README / docs/EGUI-SKILL.md 含完整 0.10.0 架构说明且无旧残留")
 
     if not DOCS_INTERNAL.is_file():
         fail("缺少 docs/EGUI-SKILL.md")
@@ -553,12 +615,12 @@ def group_h() -> None:
             ok(f"外部文档与仓库源一致: {p}")
     doc_txt = read(DOCS_INTERNAL)
     fm = doc_txt.split("---", 2)[1] if doc_txt.startswith("---") and doc_txt.count("---") >= 2 else doc_txt[:400]
-    check('version: "1.7.2"' in fm and "V1.7.2" in fm, "docs/EGUI-SKILL.md frontmatter 版本 V1.7.2 / 1.7.2", "EGUI-SKILL.md 版本标记异常")
+    check(f'version: "{SKILL_VERSION}"' in fm and SKILL_VERSION_TAG in fm, f"docs/EGUI-SKILL.md frontmatter 版本 {SKILL_VERSION_TAG} / {SKILL_VERSION}", "EGUI-SKILL.md 版本标记异常")
 
 
 def main() -> int:
     print("=" * 64)
-    print("EGUI 0.9.0 新架构检查（完整上游 Miuix + :egui 插件层）")
+    print(f"EGUI {EGUI_VERSION} 架构检查（完整上游 Miuix + :egui 插件层）")
     print("=" * 64)
     group_a()
     group_b()
@@ -569,7 +631,7 @@ def main() -> int:
     group_g()
     group_h()
     print("\n" + "=" * 64)
-    print(f"EGUI 0.9.0 新架构检查  |  PASS={PASS}  FAIL={FAIL}  WARN={WARN}")
+    print(f"EGUI {EGUI_VERSION} 架构检查  |  PASS={PASS}  FAIL={FAIL}  WARN={WARN}")
     print("=" * 64)
     if FAIL:
         print("检查未通过（FAIL）。")

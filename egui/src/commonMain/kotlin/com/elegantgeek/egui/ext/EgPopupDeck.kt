@@ -194,7 +194,7 @@ internal class EdgeDragHolder {
         internal set
 
     /** 目标来源类型：栈内后卡原地抬升 / 历史恢复卡出现过渡。 */
-    var targetKind by mutableStateOf(EdgeTargetKind.NONE)
+    var targetKind by mutableStateOf(EgEdgeTargetKind.NONE)
         internal set
 
     /** 抬手时 x 轴速度（px/s，带符号），提交 / 取消弹簧初速度。 */
@@ -460,7 +460,7 @@ class EgPopupDeckState {
     /**
      * 完整窗口展开层是否正在显示或处于过渡期：拖动展开、松手展开动画、展开态保持、收起回牌堆动画全程为 true，
      * 彻底回到牌堆后才恢复 false。由 [EgPopupDeckHost] 与展开层可见性同步；
-     * 宿主可据此隐藏只应在「悬浮牌堆 / 未铺满界面」出现的浮层（例如 Demo 的同层底部导航栏）。
+     * 宿主可据此隐藏只应在「悬浮牌堆 / 未铺满界面」出现的浮层（例如宿主的同层底部导航栏）。
      */
     var isExpansionActive by mutableStateOf(false)
         internal set
@@ -1140,7 +1140,7 @@ fun EgPopupDeckHost(
         edgeHolder.hasTarget = false
         edgeHolder.settling = false
         edgeHolder.settleStarted = false
-        edgeHolder.targetKind = EdgeTargetKind.NONE
+        edgeHolder.targetKind = EgEdgeTargetKind.NONE
         edgeHolder.releaseVelocityXPx = 0f
     }
 
@@ -1300,9 +1300,9 @@ fun EgPopupDeckHost(
         edgeHolder.hasTarget = preview != null
         // 目标来源：右滑拉回栈内后卡 = 原地深度抬升；其余（forward / closed 历史恢复）= 深度出现过渡。
         edgeHolder.targetKind = when {
-            preview == null -> EdgeTargetKind.NONE
-            dir > 0 && state.cards.any { it.id == preview.id } -> EdgeTargetKind.STACK_PREVIOUS
-            else -> EdgeTargetKind.HISTORY_RESTORE
+            preview == null -> EgEdgeTargetKind.NONE
+            dir > 0 && state.cards.any { it.id == preview.id } -> EgEdgeTargetKind.STACK_PREVIOUS
+            else -> EgEdgeTargetKind.HISTORY_RESTORE
         }
         edgeHolder.direction = dir
         edgeHolder.dragPx = 0f
@@ -1515,7 +1515,7 @@ fun EgPopupDeckHost(
                         val edgeKind = edgeHolder.targetKind
                         val renderCards = renderById.values.toList()
                         renderCards.forEach { card ->
-                            if (edgeTargetId != null && card.id == edgeTargetId && edgeKind == EdgeTargetKind.HISTORY_RESTORE) {
+                            if (edgeTargetId != null && card.id == edgeTargetId && edgeKind == EgEdgeTargetKind.HISTORY_RESTORE) {
                                 return@forEach
                             }
                             key(card.id) {
@@ -1525,7 +1525,7 @@ fun EgPopupDeckHost(
                                 val isTop = !isLeaving && liveIndex == state.cards.lastIndex
                                 val edgeIsTarget = edgeTargetId != null &&
                                     card.id == edgeTargetId &&
-                                    edgeKind == EdgeTargetKind.STACK_PREVIOUS
+                                    edgeKind == EgEdgeTargetKind.STACK_PREVIOUS
                                 EgPopupCardItem(
                                     card = card,
                                     depth = depth,
@@ -1555,7 +1555,7 @@ fun EgPopupDeckHost(
                         // zIndex = LayerEdgePreview（140）高于当前顶卡（100）与离场卡（120）：拖入过程恢复卡盖在顶卡上面，
                         // p=1 与顶卡完全重合，提交后作为新顶卡同帧无缝接管；取消时滑回屏外，顶卡原样不动。
                         // 内层 Box 已应用牌堆统一 padding，这里不再重复 padding。
-                        if (edgeHasTarget && edgeHolder.targetKind == EdgeTargetKind.HISTORY_RESTORE) {
+                        if (edgeHasTarget && edgeHolder.targetKind == EgEdgeTargetKind.HISTORY_RESTORE) {
                             val previewInner = edgePreview
                             // 仍在退场旁路的卡已在栈层绘制，预览层跳过，避免同卡双绘叠影。
                             if (previewInner != null && !state.isLeaving(previewInner.id)) {
@@ -1646,7 +1646,7 @@ private fun EgPopupCardItem(
     /** 历史恢复节距用的卡宽 C（与恢复预览层同一个数）。 */
     edgeCardWidthPx: Float,
     edgeIsTarget: Boolean = false,
-    edgeTargetKind: EdgeTargetKind = EdgeTargetKind.NONE,
+    edgeTargetKind: EgEdgeTargetKind = EgEdgeTargetKind.NONE,
 ) {
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
@@ -1770,7 +1770,7 @@ private fun EgPopupCardItem(
 
     // 栈内后卡目标：静态卡色统一取基础 surfaceContainer，深度压暗 / 抬升压暗都由 draw-phase 的
     // 整卡叠层连续驱动（覆盖文字与按钮），p=0 与后台深度卡严格同值，认领瞬间不会突然变亮 / 变暗。
-    val isEdgeTarget = edgeIsTarget && edgeTargetKind == EdgeTargetKind.STACK_PREVIOUS
+    val isEdgeTarget = edgeIsTarget && edgeTargetKind == EgEdgeTargetKind.STACK_PREVIOUS
     val targetCardColor = colors.surfaceContainer
     val targetElevation = if (isEdgeTarget) 0.dp else poseShadow
     val targetTintAlpha: (() -> Float)? = when {
@@ -1821,7 +1821,7 @@ private fun EgPopupCardItem(
                 val isEdgeTop = isTop && edgeHolder.settling && edgeHolder.direction != 0
                 // 历史恢复（覆盖语义）：恢复卡叠在顶卡之上滑入，当前顶卡全程原地不动——
                 // 不跟手横移、不缩放、不旋转、不下沉，保持居中顶卡姿态直到提交后沉到新顶卡之下。
-                val isHistoryEdge = isEdgeTop && edgeHolder.targetKind == EdgeTargetKind.HISTORY_RESTORE
+                val isHistoryEdge = isEdgeTop && edgeHolder.targetKind == EgEdgeTargetKind.HISTORY_RESTORE
                 val signed = edgeHolder.signedPx()
                 val p = edgeHolder.progress(hostWidthPx)
                 val topOffsetX = EgEdgeDrawPose.topOffsetX(signed, edgeHolder.hasTarget, edgeMaxOverscrollPx)
