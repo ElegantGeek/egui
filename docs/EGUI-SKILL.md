@@ -1,8 +1,8 @@
 ---
 name: egui
-description: "V1.6.0 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI 插件层 SDK 0.9.0（com.elegantgeek.egui:egui:0.9.0）的 Eg* 组件：完整上游 Miuix 0.9.5 基线 + EGUI 插件层（只做加法、不改 Miuix 源码）；Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定绿色主题（#36D167，7 套预设）、默认液态玻璃底部悬浮导航栏 EgNavigationBar、EgPopupDeck 牌堆、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用。"
+description: "V1.6.1 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI 插件层 SDK 0.9.0（com.elegantgeek.egui:egui:0.9.0）的 Eg* 组件：完整上游 Miuix 0.9.5 基线 + EGUI 插件层（只做加法、不改 Miuix 源码）；Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定绿色主题（#36D167，7 套预设）、默认液态玻璃底部悬浮导航栏 EgNavigationBar、EgPopupDeck 牌堆、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于改 SDK / Miuix 源码或发版打包（走 egr）、EGLC 日志（eglc）、EGM MCP（egm）。"
 metadata:
-  version: "1.6.0"
+  version: "1.6.1"
   category: "workflow"
   tags: "egui, sdk, android, compose, miuix, popupdeck, navigation, panel, theme"
   owner: "ElegantGeek"
@@ -20,10 +20,9 @@ metadata:
 
 ## 事实快照（EGUI 插件层 SDK 0.9.0）
 
-- 架构：同一仓库 = **完整上游 Miuix 0.9.5 基线**（10 个 `miuix-*` 模块，`top.yukonga.miuix.*` / `Miuix*` / `miuix-*` 原命名、原功能，含上游 `NavigationBar` / `NavigationRail` / `GlassNavigationBar` / `GlassNavigationRail` 等全部组件与测试） + 旁边的独立 **EGUI 插件层** `:egui`（`com.elegantgeek.egui.*` / `Eg*`）。`egui-native` 是历史 View 层模块，原样保留，不属 Compose 插件层主线。上游更新时整份同步 Miuix，不做删减 / 改名 / 改写；`tools/miuix-upstream-0.9.5.sha256` 记录上游 10 个模块 1052 个文件的 SHA-256，`tools/check_egui_simplification.py`（0.9.0 新架构检查，A–H 组）校验 Miuix 未被 EGUI 改动（唯一构建适配为 `miuix-ui/build.gradle.kts` 移除 baselineprofile 依赖，源码/测试/资源/公开 API 原样）。
+- 架构：同一仓库 = **完整上游 Miuix 0.9.5 基线**（10 个 `miuix-*` 模块，`top.yukonga.miuix.*` / `Miuix*` / `miuix-*` 原命名、原功能，含上游 `NavigationBar` / `NavigationRail` / `GlassNavigationBar` / `GlassNavigationRail` 等全部组件与测试；上游完整性校验见 `R/tools/miuix-upstream-0.9.5.sha256`） + 独立 **EGUI 插件层** `:egui`（`com.elegantgeek.egui.*` / `Eg*`，只做加法，不改不删 Miuix）。`egui-native` 是历史 View 层模块，原样保留，不属 Compose 插件层主线。
 - 坐标：`com.elegantgeek.egui:egui:0.9.0`（KMP 根；Gradle 经 `.module` 的 `available-at` 解析到 `egui-android:0.9.0`，含 `-sources.jar`）。
-- 获取与仓库形态：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.9.0> 或 `EGUI-0.9.0-maven.zip`。**该 zip 是自包含本地 Maven 仓库**：同时包含 `com/elegantgeek/egui/**`（`egui` + `egui-android`）与**完整上游 Miuix 0.9.5** 的 7 个必要模块（`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass` 的根元数据 + `-android` AAR，未经任何删改）。解压一个目录、宿主只配该本地仓库 + 声明单坐标即可解析全部依赖，**不需要 mavenLocal，不需要手工发布 Miuix**。
-- 源码仓发布 / 重新打包（维护者，`EGUI-0.9.0-maven.zip` 的生成方式）：`./gradlew -Prelease :miuix-core:publishAllPublicationsToLocalRepository :miuix-squircle:publishAllPublicationsToLocalRepository :miuix-material:publishAllPublicationsToLocalRepository :miuix-icons-symbol:publishAllPublicationsToLocalRepository :miuix-ui:publishAllPublicationsToLocalRepository :miuix-blur:publishAllPublicationsToLocalRepository :miuix-glass:publishAllPublicationsToLocalRepository :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain`，再 `python3 tools/package_egui_maven.py`（默认输出 `/home/user/egui-build/dist/EGUI-0.9.0-maven.zip`）。
+- 获取与仓库形态：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.9.0> 或 `EGUI-0.9.0-maven.zip`。**该 zip 是自包含本地 Maven 仓库**：同时包含 `com/elegantgeek/egui/**`（`egui` + `egui-android`）与**完整上游 Miuix 0.9.5** 的 7 个必要模块（`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass` 的根元数据 + `-android` AAR，未经任何删改）。解压一个目录、宿主只配该本地仓库 + 声明单坐标即可解析全部依赖，**不需要 mavenLocal，不需要手工发布 Miuix**。源码仓重新打包 / 发布走 egr（见 `R/README.md`）。
 - 传递依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.5`（api）、`miuix-blur:0.9.5`（api，暴露 `Backdrop` 等公开类型）、`miuix-glass:0.9.5`（api，完整上游玻璃组件可直接使用）、`org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`；经 `miuix-ui-android` / `miuix-blur-android` / `miuix-glass-android` 传递出 `miuix-core-android` / `miuix-squircle-android` / `miuix-material-android` / `miuix-icons-symbol-android`。这些 `0.9.5` 坐标全部在 0.9.0 的 maven zip 内；宿主 `dependencies` **只声明 EGUI 坐标**，不单独引入 Miuix、不改其版本。
 - 仓库形态：只交付 SDK；无 Demo / 示例 App / APK。EGUI 插件层只在 `:egui` 做加法，不向 `miuix-*` 写入任何代码或改上游公开 API。
 - 环境：Kotlin 2.5.0 · Compose Multiplatform 1.13 · Miuix 0.9.5 · AGP 9.5.3 · JDK 21 · minSdk 24（`egui-native` 为 26）/ compileSdk·targetSdk 37；仅 Android 目标。
@@ -265,7 +264,7 @@ EgEglcPanel(
 
 ## 红线
 
-- 上游 Miuix 完整原样：不在 `miuix-*` 中改源码 / 改组件 / 改测试 / 改公开 API，也不改名、不删减；EGUI 只在 `:egui` 做加法。上游同步整份进行，并保持 `tools/miuix-upstream-0.9.5.sha256` 与新架构检查通过。
+- 上游 Miuix 完整原样：接入时不改、不删、不改名 Miuix 源码 / 组件 / 公开 API，EGUI 只在 `:egui` 做加法；要改 Miuix 或 EGUI 源码 / 上游同步 / 发版打包，转 egr。
 - 只用公共 API：不构造 `EgPopupCard`、不碰 internal / private 状态、用了 Host 就别再包一层 `EgDeckTouchRouter`；不编造默认文案、不把 i18n 塞进 SDK。
 - EGUI 接入只按 SDK 实际公共 API 与源码行为对接；SDK 里有什么就对接什么，SDK 有问题就修 SDK 并同步本 skill，不在接入层自造能力。
 - 主题色固定走 `EgTheme` / `rememberEgThemeController` 的 7 套预设、默认绿 `#36D167`，不提供 Default / 系统壁纸取色；所有组件颜色仍从 `MiuixTheme.colorScheme` 读取，不绕过主题硬编码颜色；只通过 `MiuixTheme(controller = ...)` 插件式覆盖，不改 Miuix 源码。

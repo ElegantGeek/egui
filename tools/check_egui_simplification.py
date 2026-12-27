@@ -21,7 +21,7 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   F 无 Demo / 无 APK / 无精简包：无 Demo 模块/应用模块/APK/旧工具/simplify 目录与引用。
   G 版本与 Maven 打包：BuildConfig 0.9.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 两份外部副本一致（V1.6.0），必需 token 齐全、
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 两份外部副本一致（V1.6.1），必需 token 齐全、
     无旧精简架构残留 token。
 
 运行：
@@ -165,7 +165,7 @@ DOCS_EXT = [
 DOCS = [ROOT / "README.md", DOCS_INTERNAL]
 DOC_REQUIRED = [
     "0.9.0",
-    "V1.6.0",
+    "V1.6.1",
     "com.elegantgeek.egui:egui:0.9.0",
     "top.yukonga.miuix.kmp",
     "EgNavigationBar",
@@ -549,7 +549,7 @@ def group_h() -> None:
             ok(f"外部文档与仓库源一致: {p}")
     doc_txt = read(DOCS_INTERNAL)
     fm = doc_txt.split("---", 2)[1] if doc_txt.startswith("---") and doc_txt.count("---") >= 2 else doc_txt[:400]
-    check('version: "1.6.0"' in fm and "V1.6.0" in fm, "docs/EGUI-SKILL.md frontmatter 版本 V1.6.0 / 1.6.0", "EGUI-SKILL.md 版本标记异常")
+    check('version: "1.6.1"' in fm and "V1.6.1" in fm, "docs/EGUI-SKILL.md frontmatter 版本 V1.6.1 / 1.6.1", "EGUI-SKILL.md 版本标记异常")
 
 
 def main() -> int:
