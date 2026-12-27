@@ -2,7 +2,7 @@
 
 > **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.9.0`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.9.0**（修正 0.8.0 的减法方向：Miuix 恢复为完整上游基线；EGUI 只以 `:egui` 插件层做加法；接入 Skill 文档 **V1.7.0**）。
+当前版本：**0.9.0**（修正 0.8.0 的减法方向：Miuix 恢复为完整上游基线；EGUI 只以 `:egui` 插件层做加法；接入 Skill 文档 **V1.7.1**）。
 
 ## 架构口径
 
@@ -18,7 +18,7 @@
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`）。除 `miuix-ui/build.gradle.kts` 为仓库构建做最小适配（移除 baselineprofile 模块依赖）外，全部文件与上游逐字节一致 |
 | `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.9.0`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公共 API `Eg*` |
 | `egui-native/` | 历史 View 层 UI SDK（`com.elegantgeek.egui`），原样保留、独立单测，不属于 Compose 插件层主线 |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.7.0**，与 `.user_skills/egui/SKILL.md`、本地副本、飞书权威文档一致） |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.7.1**，与 `.user_skills/egui/SKILL.md`、本地副本、飞书权威文档一致） |
 | `tools/check_egui_simplification.py` | **0.9.0 新架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块命名边界 / EGUI 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 无 Demo·APK·旧减法残留 / 版本与 Maven 打包 / 文档一致） |
 | `tools/miuix-upstream-0.9.5.sha256` | 上游 Miuix 0.9.5 的 10 个模块全部 1052 个文件的 SHA-256 清单，用于验证 Miuix 未被 EGUI 改动 |
 | `tools/package_egui_maven.py` | 把 `EGUI-0.9.0-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
@@ -117,7 +117,7 @@ Scaffold(
 
 - **`EgPopupDeck` 牌堆**：`rememberEgPopupDeckState()` / `LocalEgPopupDeck` / `EgPopupDeckHost` / `EgPopupCard` / `EgCardRow` / 手势与展开层控制器等，按 Miuix 组件与风格拼造的 EGUI 自有组件。
 - **`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板**：状态、文案、动作全由宿主注入（`state` / `texts` / 回调），不含文件读写、网络、进程或服务端实现。
-- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.7.0）。
+- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.7.1）。
 
 ## 构建、检查与本地打包
 
@@ -164,7 +164,7 @@ python3 tools/package_egui_maven.py
 - **移除减法方案与工具**：0.8.0 的旧减法方案目录、压缩包、应用脚本与构建脚本全部删除；检查脚本改为新架构校验（上游完整 / 插件层边界 / 无 Demo·APK / 文档一致）。
 - **EGUI 插件层只做加法**：`EgTheme` 固定绿主题、`EgNavigationBar` 液态玻璃底部悬浮导航栏、`EgPopupDeck` 牌堆、`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板全部保留在 `:egui`，不改 Miuix 源码。
 - **Maven 自包含**：`EGUI-0.9.0-maven.zip` 同时含完整上游 Miuix 0.9.5 的 7 个必要模块与 `com.elegantgeek.egui:egui:0.9.0`，单坐标解析。
-- **版本与文档**：版本升 0.9.0（`EGUI_SDK_VERSION`）；README / `docs/EGUI-SKILL.md` / `.user_skills/egui/SKILL.md` / 本地 `EGUI-Skill-开发文档.md` / 飞书权威文档同步 V1.7.0。
+- **版本与文档**：版本升 0.9.0（`EGUI_SDK_VERSION`）；README / `docs/EGUI-SKILL.md` / `.user_skills/egui/SKILL.md` / 本地 `EGUI-Skill-开发文档.md` / 飞书权威文档同步 V1.7.1。
 - **无 Demo / 无 APK**：仓库不包含 Demo、APK 或简化压缩包；`egui-native` 原样保留不纳入主线。
 
 ## Release
