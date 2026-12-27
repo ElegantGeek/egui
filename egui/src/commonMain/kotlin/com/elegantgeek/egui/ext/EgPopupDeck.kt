@@ -117,13 +117,13 @@ class EgPopupCard internal constructor(
     val onCancel: () -> Unit,
     val onConfirm: () -> Unit,
 ) {
-    /** 正在播放退出动画（关闭 / 被上一张操作暂存）。 */
+    /** 正在播放退出动画（关闭）。 */
     var closing by mutableStateOf(false)
         internal set
     /** 进入方向：0 = 默认从下方弹入，-1 = 从左侧拉回，+1 = 从右侧滑入。 */
     var enterFrom by mutableStateOf(0)
         internal set
-    /** 退出方向：+1 = 向右侧滑出（左边缘右滑切到上一张时暂存当前卡），0 = 普通退出。 */
+    /** 退出方向：+1 = 向右侧滑出（兼容字段），0 = 普通退出。 */
     var exitToSide by mutableStateOf(0)
         internal set
     /** 最近一次是否由历史恢复：恢复卡直接以不透明 / 就位位移出现，不再走 0→1 淡入。 */
@@ -150,15 +150,15 @@ class EgPopupCard internal constructor(
     val isParkedOffscreen: Boolean get() = parkedOffscreen
 }
 
-/** 左右边缘浏览历史的切换结果。 */
+/** 当前活跃牌堆内左右边缘切换卡片的结果。 */
 enum class EgPopupNavResult {
     /** 没有可切换的卡片，触发边界 overscroll 回弹。 */
     BOUNDARY,
 
-    /** 正常切到下一张 / 上一张（含将当前顶卡暂存到前方）。 */
+    /** 正常循环切到下一张 / 上一张（活跃牌堆内循环移动）。 */
     MOVED,
 
-    /** 从历史中把已划走/返回关闭的卡片拉回来。 */
+    /** 兼容保留（旧版从关闭历史恢复卡片）；当前 goPrevious 不会返回该值，关闭即永久移出。 */
     RESTORED,
 }
 
@@ -392,10 +392,10 @@ class EgExpandLayerController {
 /**
  * 弹出卡片牌堆状态。
  *
- * 维护三层历史：
- * - `cards`：当前牌堆（底 → 顶）；
- * - `closed`：被关闭/划走/返回关闭的卡片，供左边缘右滑拉回；
- * - `forward`：左边缘右滑看上一张时暂存到前方的卡片，供右边缘左滑切回下一张。
+ * 维护三组记录：
+ * - `cards`：当前活跃牌堆（底 → 顶）循环队列，横滑只在其中循环切换（>1 张时右滑顶卡沉底、左滑底卡升顶）；
+ * - `closed`：已关闭卡片的只读记录（上滑关闭 / dismiss / 返回键 / 按钮关闭均永久移出牌堆，不参与导航、循环与恢复）；
+ * - `forward`：旧版暂存兼容字段（恒为空，不参与切卡）。
  */
 @Stable
 class EgPopupDeckState {
@@ -415,16 +415,16 @@ class EgPopupDeckState {
     val topCard: EgPopupCard? get() = _cards.lastOrNull()
     val closedCount: Int get() = _closed.size
     val forwardCount: Int get() = _forward.size
-    val canGoNext: Boolean get() = _forward.isNotEmpty()
-    val canGoPrevious: Boolean get() = _closed.isNotEmpty() || _cards.size > 1
+    val canGoNext: Boolean get() = _cards.size > 1
+    val canGoPrevious: Boolean get() = _cards.size > 1
 
-    /** 正在播放退场动画的卡片（关闭中的卡 + 被暂存到前方的卡），供宿主继续绘制。 */
+    /** 正在播放退场动画的卡片（关闭中的卡），供宿主继续绘制。 */
     val leavingCards: List<EgPopupCard> get() = _leaving.map { it.card }
 
-    /** 关闭历史卡片（供左缘右滑拉回），只读。 */
+    /** 已关闭卡片的只读记录（仅诊断日志用，不参与导航 / 恢复；关闭即永久移出）。 */
     val closedCards: List<EgPopupCard> get() = _closed
 
-    /** 前方暂存卡片（供右缘左滑滑回），只读。 */
+    /** 旧版前方暂存只读 API（兼容保留，恒为空；循环切换不再使用）。 */
     val forwardCards: List<EgPopupCard> get() = _forward
 
     /** 退场旁路记录（卡片 + 代次 token），宿主计时器据此绑定代次。 */
@@ -471,7 +471,6 @@ class EgPopupDeckState {
         get() = expandedCardId?.let { id ->
             _cards.firstOrNull { it.id == id }
                 ?: _leaving.firstOrNull { it.card.id == id }?.card
-                ?: _closed.firstOrNull { it.id == id }
         } ?: _cards.lastOrNull()
 
     /** 返回键是否应由牌堆消费：隐藏态不消费；展开态先收起，普通态只关闭最上层一张。 */
@@ -546,13 +545,13 @@ class EgPopupDeckState {
         return card
     }
 
-    /** 关闭最上面一张（返回键 / 上滑 / 工具条 / 卡片按钮）。只动顶卡，其内容进入可恢复历史。 */
+    /** 关闭最上面一张（返回键 / 上滑 / 工具条 / 卡片按钮）。只动顶卡，关闭后永久移出牌堆，不留恢复入口。 */
     fun dismissTop() {
         _cards.lastOrNull()?.let { dismissCard(it.id) }
     }
 
     /**
-     * 关闭指定卡片（仅当前牌堆中的卡有效），保留在关闭历史中。
+     * 关闭指定卡片（仅当前牌堆中的卡有效）；关闭即永久移出活跃牌堆，只在 `closed` 留只读记录。
      *
      * 展开态下关闭的若是当前展开卡（展开窗口 Cancel / Confirm / 返回键关顶卡）：先同步通知宿主把展开层
      * 连续收回到卡片位并保持挂载，`expanded` 立即置 false；收回到位后宿主会再次调用本方法（此时走正常退场）。
@@ -574,7 +573,7 @@ class EgPopupDeckState {
         dismissCardNow(card)
     }
 
-    /** 真正把卡片移出牌堆并送进退场旁路 + 关闭历史（dismissCard 的下半段）。 */
+    /** 真正把卡片移出牌堆并送进退场旁路 + 只读关闭记录（dismissCard 的下半段）；关闭不可被横滑恢复。 */
     private fun dismissCardNow(card: EgPopupCard) {
         val id = card.id
         val wasTop = _cards.lastOrNull()?.id == id
@@ -590,12 +589,11 @@ class EgPopupDeckState {
             // 顶卡经普通关闭路径让位：新顶卡是被「浮回」暴露出来的，不是边缘扶正 —— 清掉可能残留的一次性 direct 标记。
             _cards.lastOrNull()?.settledDirect = false
         }
-        // 关闭的卡一律进关闭历史（可经左缘右滑拉回）。
+        // 关闭的卡一律进只读关闭记录：关闭即永久移出，横滑不会恢复。
         _closed.add(card)
         if (_cards.isEmpty()) {
-            // 最后一张牌关闭＝这一副牌结束：`_forward` 里暂存的「前方卡」属于旧牌堆血脉（关闭路径不该留下它们），
-            // 不清掉会在下一次 push 后右缘左滑（goNext）把它们当「下一张」恢复出来 —— 上一副牌堆的幽灵卡。
-            // `_closed` 仍保留为可拉回的关闭历史（与既有语义 / 测试一致）。
+            // 最后一张牌关闭＝这一副牌结束：`_forward` 为旧版兼容字段（恒空），仍清一次防止遗留。
+            // `_closed` 仅保留为只读关闭记录，不参与导航、循环 / 恢复。
             val droppedForward = _forward.size
             if (droppedForward > 0) _forward.clear()
             hidden = false
@@ -693,21 +691,14 @@ class EgPopupDeckState {
         return true
     }
 
-    /** 左边缘向右滑：展示上一张；优先把上一张被划走/返回关闭的卡片拉回来。 */
+    /** 左边缘向右滑（循环队列）：活跃卡 >1 时把顶卡移到牌堆最底部，露出上一张活跃卡；只有 1 张活跃卡时返回 BOUNDARY，绝不恢复已关闭卡。 */
     fun goPrevious(): EgPopupNavResult {
-        val closed = _closed.lastOrNull()
-        if (closed != null) {
-            _closed.removeAt(_closed.lastIndex)
-            restoreActive(closed, enterFrom = -1)
-            return EgPopupNavResult.RESTORED.also {
-                logEvent("deck.switch", "info", "switch", mapOf("direction" to "previous", "result" to it.name.lowercase(), "count" to _cards.size))
-            }
-        }
         if (_cards.size > 1) {
             val top = _cards.removeAt(_cards.lastIndex)
-            // 旧顶卡已在轮播提交动画中滑出屏外：退场副本不再重播侧滑退场，保持屏外等待清理。
-            parkLeaving(top, exitToSide = 1, gone = true)
-            _forward.add(top)
+            // 循环队列：旧顶卡保持 active 沉到最底部（不进退场旁路、不恢复已关闭卡），保持不透明。
+            top.settledDirect = false
+            top.restored = true
+            _cards.add(0, top)
             promoteTopAfterEdge()
             return EgPopupNavResult.MOVED.also {
                 logEvent("deck.switch", "info", "switch", mapOf("direction" to "previous", "result" to it.name.lowercase(), "count" to _cards.size))
@@ -717,25 +708,24 @@ class EgPopupDeckState {
         return EgPopupNavResult.BOUNDARY
     }
 
-    /** 右边缘向左滑：展示下一张（把之前暂存到前方的卡片滑回来）。 */
+    /** 右边缘向左滑（循环队列）：活跃卡 >1 时把最底部活跃卡升到顶部；只有 1 张活跃卡时返回 BOUNDARY，绝不恢复已关闭卡。 */
     fun goNext(): EgPopupNavResult {
-        val card = _forward.lastOrNull()
-        if (card == null) {
-            logEvent("deck.switch", "info", "switch", mapOf("direction" to "next", "result" to EgPopupNavResult.BOUNDARY.name.lowercase(), "count" to _cards.size))
-            return EgPopupNavResult.BOUNDARY
+        if (_cards.size > 1) {
+            val bottom = _cards.removeAt(0)
+            restoreActive(bottom, enterFrom = -1)
+            logEvent("deck.switch", "info", "switch", mapOf("direction" to "next", "result" to EgPopupNavResult.MOVED.name.lowercase(), "count" to _cards.size))
+            return EgPopupNavResult.MOVED
         }
-        _forward.removeAt(_forward.lastIndex)
-        restoreActive(card, enterFrom = 1)
-        logEvent("deck.switch", "info", "switch", mapOf("direction" to "next", "result" to EgPopupNavResult.MOVED.name.lowercase(), "count" to _cards.size))
-        return EgPopupNavResult.MOVED
+        logEvent("deck.switch", "info", "switch", mapOf("direction" to "next", "result" to EgPopupNavResult.BOUNDARY.name.lowercase(), "count" to _cards.size))
+        return EgPopupNavResult.BOUNDARY
     }
 
-    /** 下一次左滑（右边缘向左）会展示的卡片预览。 */
-    val nextPreviewCard: EgPopupCard? get() = _forward.lastOrNull()
+    /** 下一次左滑（右边缘向左）会展示的活跃牌堆最底部卡片预览；不包含已关闭卡。 */
+    val nextPreviewCard: EgPopupCard? get() = if (_cards.size > 1) _cards.first() else null
 
-    /** 下一次右滑（左边缘向右）会展示/拉回的卡片预览。 */
+    /** 下一次右滑（左边缘向右）会展示的活跃牌堆上一张预览；不包含已关闭卡片。 */
     val previousPreviewCard: EgPopupCard?
-        get() = _closed.lastOrNull() ?: if (_cards.size > 1) _cards[_cards.lastIndex - 1] else null
+        get() = if (_cards.size > 1) _cards[_cards.lastIndex - 1] else null
 
     /**
      * 退场动画结束后由宿主计时器调用。仅当记录仍在且 token 代次匹配、卡片未恢复为 active 时，
@@ -762,9 +752,9 @@ class EgPopupDeckState {
     /** 横滑认领时调用：把候选目标从退场旁路摘下并复位视觉状态，避免预览与退场副本叠影。 */
     fun releaseEdgeTarget(dir: Int) {
         val target = if (dir < 0) {
-            _forward.lastOrNull()
+            if (_cards.size > 1) _cards.first() else null
         } else {
-            _closed.lastOrNull() ?: _cards.getOrNull(_cards.lastIndex - 1)
+            if (_cards.size > 1) _cards[_cards.lastIndex - 1] else null
         } ?: return
         invalidateLeaving(target.id)
         target.closing = false
@@ -794,7 +784,7 @@ class EgPopupDeckState {
         _leaving.add(LeaveRecord(card, token))
     }
 
-    /** 从历史恢复为 active：摘退场旁路、复位退出/进入视觉标记，代次 +1 驱动条目动画重建。 */
+    /** 循环升顶 / 恢复为 active：摘退场旁路、复位退出/进入视觉标记，代次 +1 驱动条目动画重建。 */
     private fun restoreActive(card: EgPopupCard, enterFrom: Int) {
         invalidateLeaving(card.id)
         card.closing = false
@@ -812,7 +802,7 @@ class EgPopupDeckState {
 
     /**
      * 边缘切卡提交后，把栈内新顶卡直接扶正：跳过深度回弹簧，以预览最终姿态就位。
-     * 该一次性 direct 标记只在新顶卡仍处顶位期间有效，离开顶位（新卡压顶 / 退场 / 被恢复卡盖住）即被清除。
+     * 该一次性 direct 标记只在新顶卡仍处顶位期间有效，离开顶位（新卡压顶 / 退场 / 被循环顶卡盖住）即被清除。
      */
     internal fun promoteTopAfterEdge() {
         val top = _cards.lastOrNull() ?: return
@@ -840,7 +830,7 @@ class EgPopupDeckState {
         val leavingIds = _leaving.map { it.card.id }.toSet()
         if (cardIds.intersect(leavingIds).isNotEmpty()) error("popup-deck: card/leaving overlap")
         if (_cards.size != cardIds.size) error("popup-deck: duplicate card id")
-        if (_cards.isEmpty() && _forward.isNotEmpty()) error("popup-deck: forward without live card")
+        if (_forward.isNotEmpty()) error("popup-deck: legacy forward must stay empty")
         if (_cards.count { it.settledDirect } > 1) error("popup-deck: multiple settledDirect cards")
         if (_cards.dropLast(1).any { it.settledDirect }) error("popup-deck: settledDirect on non-top card")
         val renderIds = (_cards + _leaving.map { it.card }).map { it.id }
@@ -864,7 +854,7 @@ fun rememberEgPopupDeckState(): EgPopupDeckState = remember { EgPopupDeckState()
  * - 展开态：正文正常滚动，返回键先收起展开回牌堆（不提供收起按钮）；调度器 PASSIVE；
  * - 点空白：直接收起整副牌堆回宿主正常界面（不销毁数据）；再次 push 新卡重新展开；
  * - 除横条外的卡片区域上滑：关闭当前顶卡（位移 + 淡出 + 下一张浮回）；
- * - 卡身横滑：右滑看上一张 / 恢复已关闭卡片，左滑看下一张；
+ * - 卡身横滑：右滑看活跃牌堆上一张，左滑看下一张（仅活跃牌堆内切换，关闭即永久移出不可恢复）；
  *   两端无目标时阻尼 overscroll 回弹；卡身上滑交回卡身关闭，空白 tap 调 hide()。
  */
 @Composable
@@ -1298,7 +1288,7 @@ fun EgPopupDeckHost(
         state.releaseEdgeTarget(dir)
         val preview = if (dir < 0) state.nextPreviewCard else state.previousPreviewCard
         edgeHolder.hasTarget = preview != null
-        // 目标来源：右滑拉回栈内后卡 = 原地深度抬升；其余（forward / closed 历史恢复）= 深度出现过渡。
+        // 目标来源：右滑循环后卡 = 原地深度抬升；左滑循环底卡升顶 = 深度出现过渡。
         edgeHolder.targetKind = when {
             preview == null -> EgEdgeTargetKind.NONE
             dir > 0 && state.cards.any { it.id == preview.id } -> EgEdgeTargetKind.STACK_PREVIOUS
