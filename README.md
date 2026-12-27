@@ -1,8 +1,8 @@
 # EGUI — Elegant Geek UI
 
-> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.11.1`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
+> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.11.2`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.11.1**（在 0.11.0 的关闭 API internal / 全部销毁 `nextId=1` 重置 / 左滑 Q 弹 / 非等比展开之上：补手势决策纯函数与提交台账单测、低层接线 API 归类、只读列表快照、`clear()` 退场代次对齐与清理；接入 Skill 文档 **V1.10.1**）。
+当前版本：**0.11.2**（在 0.11.0 / 0.11.1 之上：左滑拉回（`HISTORY_RESTORE`）改居中抬升（不再屏外整卡横移导致两卡并排）、上滑展开恢复等比缩放并让圆角更圆润柔和；接入 Skill 文档 **V1.10.2**）。
 
 ## 架构口径
 
@@ -16,11 +16,11 @@
 | 路径 | 说明 |
 | --- | --- |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`）。除 `miuix-ui/build.gradle.kts` 为仓库构建做最小适配（移除 baselineprofile 模块依赖）外，全部文件与上游逐字节一致 |
-| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.11.1`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.10.1**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
-| `tools/check_egui_architecture.py` | **0.11.1 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
+| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.11.2`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.10.2**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
+| `tools/check_egui_architecture.py` | **0.11.2 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
 | `tools/miuix-upstream-0.9.5.sha256` | 上游 Miuix 0.9.5 的 10 个模块全部 1052 个文件的 SHA-256 清单，用于验证 Miuix 未被 EGUI 改动 |
-| `tools/package_egui_maven.py` | 把 `EGUI-0.11.1-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
+| `tools/package_egui_maven.py` | 把 `EGUI-0.11.2-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
 | `tools/SDK-MAVEN-README.md` | Maven zip 内的接入说明模板 |
 | `AGENTS.md` | 本仓库开发规则（完整上游 Miuix 不改、EGUI 只做 `:egui` 加法、无 Demo/APK、校验与发布走 egr） |
 
@@ -35,24 +35,24 @@
 
 ## 接入 EGUI（自包含 Maven，单坐标）
 
-`EGUI-0.11.1-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
+`EGUI-0.11.2-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
 
-- `com.elegantgeek.egui:egui:0.11.1` / `egui-android:0.11.1`（pom / module / aar / sources / 校验和）；
+- `com.elegantgeek.egui:egui:0.11.2` / `egui-android:0.11.2`（pom / module / aar / sources / 校验和）；
 - **完整上游 Miuix 0.9.5** 的 7 个必要模块（Maven 坐标 `top.yukonga.miuix.kmp:*:0.9.5`：`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass`，各含 root 元数据 + `-android` AAR，未对 Miuix 做任何删改）；
 - `README-SDK.md` 接入说明。
 
 接入方解压一个目录、在宿主声明这个本地仓库 + 单坐标即可解析全部依赖（**无需 mavenLocal，无需手工发布 Miuix**）：
 
 ```kotlin
-// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.11.1-maven.zip 后的目录）
+// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.11.2-maven.zip 后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.11.1-maven") }
+    maven { url = uri("/path/to/EGUI-0.11.2-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.11.1")
+    implementation("com.elegantgeek.egui:egui:0.11.2")
     // 用 MiuixIcons.Symbol.* 时必加：miuix-ui-android 的 androidApiElements-published 不含 miuix-icons-symbol
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -118,7 +118,7 @@ Scaffold(
 
 - **`EgPopupDeck` 牌堆**：`rememberEgPopupDeckState()` / `LocalEgPopupDeck` / `EgPopupDeckHost` / `EgPopupCard` / `EgCardRow` / 手势与展开层控制器等，按 Miuix 组件与风格拼造的 EGUI 自有组件；边缘目标枚举统一命名为 `EgEdgeTargetKind`。
 - **`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板**：状态、文案、动作全由宿主注入（`state` / `texts` / 回调），不含文件读写、网络、进程或服务端实现。
-- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.10.1）。
+- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.10.2）。
 
 ## 构建、检查与本地打包
 
@@ -157,7 +157,14 @@ python3 tools/package_egui_maven.py
 ```
 
 - 架构检查脚本为 `tools/check_egui_architecture.py`（已由旧命名重命名），覆盖上游完整性、模块边界、`Eg*` 公开命名、固定主题、默认导航、牌堆与面板、仓库纯度、版本与 Maven 打包、文档一致。
-- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.11.1-maven.zip`。
+- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.11.2-maven.zip`。
+
+## 0.11.2 变更（Skill V1.10.2：左滑拉回改居中抬升 / 上滑展开恢复等比 + 圆角更圆润）
+
+- **左滑拉回（`HISTORY_RESTORE`）改为居中抬升，修复「两张卡左右并排分屏」**：底部活跃卡不再用 `historyX` 从屏幕右缘整卡横移滑入（同时顶卡镜像左移导致两卡各占半屏、中间露大空隙）；改为留在居中牌堆下层原地抬升到顶卡姿态，与右滑 `STACK_PREVIOUS` 同构。新增 `restoreScale / restoreY / restoreRotation / restoreX / restoreDim / restoreShadow / restoreTintAlpha(p, depth)`，按 `historySpringEase`（back-out，c1=1.35，峰值≈1.06）从深度基线插值到顶卡姿态（p=0 与深度卡逐项同值、p=1 精确为顶卡姿态，轻微过冲 Q 弹）；删除 `historyX / historyScale / historyY / historyRotation / historyAlpha`、`LayerEdgePreview` 预览浮层与相关常量。顶卡仍跟手左移 / 旋转 / 缩放 / 下沉（与右滑镜像对称）；循环队列、永久关闭、commit ledger 状态机不变。
+- **上滑展开恢复等比缩放**：撤销 0.11.0 的「高度先拉长、宽度滞后」非等比，`EgExpandPose` 恢复 `scale = 1 + (coverScale − 1) × p`（`coverScale = max(hostW/cardW, hostH/cardH)`，`scaleX` 与 `scaleY` 恒相等，字段保留兼容）；`p=1` 精确覆盖宿主，无白边 / 裁切。
+- **展开圆角更圆润柔和**：`CornerShrinkStart` 由 0.72 推迟到 **0.82**；新增 `CornerRoundnessBoost = 0.30` 与纯函数 `cornerRoundness(p)`（1 → 1.30 平滑增益，p=0 为 1 不跳变）、`cornerShrink(p)`（0.82 之前为 0，之后 `1 − (1 − t)²` 平滑收拢）；视觉圆角 `cornerPx = 原始圆角 × scale × cornerRoundness(p) × (1 − cornerShrink(p))`：`p=0` 等于原卡圆角、`[0, 0.82]` 单调不减、`[0.82, 1]` 单调递减到 0（全屏方形铺满宿主）。
+- **测试**：重写 `EgPopupEdgeGestureTest` 的居中抬升（`restore*`）断言与 `EgPopupExpandScaleTest` 的等比 + 圆角单调性断言；Android-only `:egui:assemble :egui:testAndroidHostTest` 通过（46 项）；`python3 tools/check_egui_architecture.py` PASS=84（0 FAIL）。
 
 ## 0.11.1 变更（Skill V1.10.1：决策纯函数单测 / 低层接线 API 归类 / 健壮性与清理）
 
@@ -166,7 +173,7 @@ python3 tools/package_egui_maven.py
 - **只读列表返回快照**：`cards` / `closedCards` / `forwardCards` getter 改为 `.toList()` 快照，外部无法改到内部状态。
 - **`clear()` 退场代次对称**：`clear()` 先推进 `leaveToken` 并清空旧 `_leaving` 再 park 当前活跃卡，与 `clearImmediately()` 对齐；`push()` 空牌堆分支补 `_closed.clear()` 防御。
 - **清理**：发布约定头注释版本号更新；删除未引用的 `GenerateVersionInfoTask.kt`；修正 forward 过期注释；`EgEdgeDrawPose.commitTravel` 委托 `EgEdgeGesture.commitTravel` 去重。
-- **Skill V1.10.1**：步骤 9 动作枚举去重「刷新」；补低层接线 API 归类；版本锚点对齐 0.11.1。
+- **Skill V1.10.2**：步骤 9 动作枚举去重「刷新」；补低层接线 API 归类；版本锚点对齐 0.11.2。
 - **测试**：Android-only `:egui:assemble :egui:testAndroidHostTest` 通过（42 项）；`python3 tools/check_egui_architecture.py` PASS=81（0 FAIL）。
 
 ## 0.11.0 变更（Skill V1.10.0：关闭 API 收口 / 牌堆重置 / 拉回弹簧 / 非等比展开）
@@ -201,6 +208,6 @@ python3 tools/package_egui_maven.py
 
 ## Release
 
-- 最新 Release：<https://github.com/ElegantGeek/egui/releases/tag/v0.11.1>
-- 发布资产（4 件）：`EGUI-0.11.1-maven.zip`（自包含本地 Maven 仓库：EGUI + 完整上游 Miuix 0.9.5 必要模块）、`EGUI-0.11.1-src.zip`（源码包）、`EGUI-CHANGELOG-v0.11.1.md`、`EGUI-SHA256SUMS-v0.11.1.txt`；无 APK，不含旧减法压缩包。
+- 最新 Release：<https://github.com/ElegantGeek/egui/releases/tag/v0.11.2>
+- 发布资产（4 件）：`EGUI-0.11.2-maven.zip`（自包含本地 Maven 仓库：EGUI + 完整上游 Miuix 0.9.5 必要模块）、`EGUI-0.11.2-src.zip`（源码包）、`EGUI-CHANGELOG-v0.11.2.md`、`EGUI-SHA256SUMS-v0.11.2.txt`；无 APK，不含旧减法压缩包。
 - 许可：EGUI 与 Miuix 均为 Apache-2.0；见 `LICENSE` 与 `THIRD_PARTY_NOTICES.md`。

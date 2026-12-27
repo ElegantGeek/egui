@@ -7,7 +7,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 class EgPopupExpandScaleTest {
     private val cardX = 50f
@@ -45,46 +44,118 @@ class EgPopupExpandScaleTest {
         val end = pose(1f)
         assertEquals(coverScale, end.scaleX, 1e-4f)
         assertEquals(coverScale, end.scaleY, 1e-4f)
+        assertEquals(coverScale, end.scale, 1e-4f)
         assertEquals(cardW * coverScale, end.scaledWidth, 1e-2f)
         assertEquals(cardH * coverScale, end.scaledHeight, 1e-2f)
         assertTrue(end.scaledWidth >= hostW && end.scaledHeight >= hostH)
         assertEquals(hostW / 2f, end.scaledCenterX, 1e-3f)
         assertEquals(hostH / 2f, end.scaledCenterY, 1e-3f)
+        assertTrue(end.left <= 0f && end.top <= 0f)
         assertEquals(0f, end.cornerPx, 1e-4f)
     }
 
     @Test
-    fun heightGrowsFasterThanWidthAtEveryIntermediateProgress() {
-        var prev = pose(0f)
-        for (i in 1 until 20) {
-            val p = i / 20f
+    fun scaleIsUniformAndMonotonicAtEveryProgress() {
+        val samples = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+        var prevScale = 1f
+        for (p in samples) {
             val cur = pose(p)
-            val heightGrowth = cur.scaledHeight / cardH
-            val widthGrowth = cur.scaledWidth / cardW
-            assertTrue(heightGrowth > widthGrowth, "p=$p height=$heightGrowth width=$widthGrowth")
-            assertTrue(cur.scaleY > cur.scaleX, "p=$p scaleY=${cur.scaleY} scaleX=${cur.scaleX}")
-            // 宽高单调不倒退
-            assertTrue(cur.scaledWidth >= prev.scaledWidth - 1e-3f, "width regressed at p=$p")
-            assertTrue(cur.scaledHeight >= prev.scaledHeight - 1e-3f, "height regressed at p=$p")
-            assertTrue(abs(cur.scale - sqrt(cur.scaleX * cur.scaleY)) < 1e-5f)
-            prev = cur
+            val expectedScale = 1f + (coverScale - 1f) * p
+            assertEquals(expectedScale, cur.scale, 1e-4f)
+            assertEquals(cur.scale, cur.scaleX, 1e-5f)
+            assertEquals(cur.scale, cur.scaleY, 1e-5f)
+            // 等比：宽高放大倍率相同
+            assertEquals(cur.scaledHeight / cardH, cur.scaledWidth / cardW, 1e-4f)
+            assertTrue(cur.scale >= prevScale - 1e-5f, "scale regressed at p=$p")
+            prevScale = cur.scale
         }
     }
 
     @Test
-    fun progressIsClampedAndCollapseUsesSameCurve() {
-        assertEquals(pose(0f), pose(-1f))
-        assertEquals(pose(1f), pose(2f))
-        val nearEnd = pose(0.999f)
-        val end = pose(1f)
-        assertTrue(abs(nearEnd.scaledHeight - end.scaledHeight) < 1f)
-        assertTrue(abs(nearEnd.scaledWidth - end.scaledWidth) < 1f)
-        // 收起只是进度反向：中间进度姿态严格介于原卡与铺满终点之间，宽高均单调放大
-        val p = 0.3f
-        val mid = pose(p)
-        assertTrue(mid.scaleX > 1f && mid.scaleX < coverScale)
-        assertTrue(mid.scaleY > 1f && mid.scaleY < coverScale)
-        assertTrue(mid.scaledWidth > cardW && mid.scaledWidth < cardW * coverScale)
-        assertTrue(mid.scaledHeight > cardH && mid.scaledHeight < cardH * coverScale)
+    fun centerInterpolatesLinearlyBetweenCardAndHost() {
+        val cardCenterX = cardX + cardW / 2f
+        val cardCenterY = cardY + cardH / 2f
+        val hostCenterX = hostW / 2f
+        val hostCenterY = hostH / 2f
+        for (p in listOf(0f, 0.25f, 0.5f, 0.75f, 1f)) {
+            val cur = pose(p)
+            assertEquals(cardCenterX + (hostCenterX - cardCenterX) * p, cur.scaledCenterX, 1e-3f)
+            assertEquals(cardCenterY + (hostCenterY - cardCenterY) * p, cur.scaledCenterY, 1e-3f)
+        }
+    }
+
+    @Test
+    fun cornerRoundnessAndShrinkHelpers() {
+        assertEquals(1f, EgPopupExpandScale.cornerRoundness(0f), 1e-6f)
+        assertEquals(1f + EgPopupExpandScale.CornerRoundnessBoost,
+            EgPopupExpandScale.cornerRoundness(EgPopupExpandScale.CornerShrinkStart), 1e-6f)
+        assertEquals(1.30f, EgPopupExpandScale.cornerRoundness(EgPopupExpandScale.CornerShrinkStart), 1e-6f)
+
+        assertEquals(0f, EgPopupExpandScale.cornerShrink(0f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.cornerShrink(EgPopupExpandScale.CornerShrinkStart), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.cornerShrink(1f), 1e-6f)
+    }
+
+    @Test
+    fun cornerIsRoundedMidwayThenSmoothlyCollapsesToZero() {
+        // 中段（p=0.5）圆角比原始卡更圆润。
+        assertTrue(pose(0.5f).cornerPx > corner, "midway corner should be rounder")
+
+        // [0, CornerShrinkStart]：圆角单调不减（缩放与圆润增益均递增）。
+        val steps = 100
+        var prev = pose(0f).cornerPx
+        for (i in 1..steps) {
+            val p = EgPopupExpandScale.CornerShrinkStart * i / steps
+            val cur = pose(p).cornerPx
+            assertTrue(cur >= prev - 1e-4f, "corner regressed before shrink start at p=$p")
+            prev = cur
+        }
+
+        // [CornerShrinkStart, 1]：圆角单调递减到 0。
+        prev = pose(EgPopupExpandScale.CornerShrinkStart).cornerPx
+        for (i in 1..steps) {
+            val p = EgPopupExpandScale.CornerShrinkStart +
+                (1f - EgPopupExpandScale.CornerShrinkStart) * i / steps
+            val cur = pose(p).cornerPx
+            assertTrue(cur <= prev + 1e-4f, "corner rose during shrink at p=$p")
+            prev = cur
+        }
+        assertEquals(0f, pose(1f).cornerPx, 1e-4f)
+    }
+
+    @Test
+    fun progressIsClampedToZeroToOne() {
+        assertEquals(pose(0f).scale, pose(-1f).scale, 1e-5f)
+        assertEquals(pose(0f).cornerPx, pose(-1f).cornerPx, 1e-3f)
+        assertEquals(pose(1f).scale, pose(2f).scale, 1e-5f)
+        assertEquals(pose(1f).cornerPx, pose(2f).cornerPx, 1e-4f)
+    }
+
+    @Test
+    fun contentAlphaAndLayoutSpecSmoke() {
+        // 缩放态旧内容：起点不透明，终点淡出为 0。
+        assertEquals(1f, EgPopupExpandScale.scaledContentAlpha(0f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.scaledContentAlpha(1f), 1e-6f)
+
+        // 全屏自适应内容：reveal 0→0、1→1。
+        assertEquals(0f, EgPopupExpandScale.pageContentAlpha(0f), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.pageContentAlpha(1f), 1e-6f)
+
+        // 收起阶段页面内容：progress=1 为 1，progress=0 为 0。
+        assertEquals(1f, EgPopupExpandScale.collapseReveal(1f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.collapseReveal(0f), 1e-6f)
+
+        val spec = EgPopupExpandScale.layoutSpec(
+            hostW = 500f, hostH = 900f,
+            safeTopPx = 24f, safeBottomPx = 20f,
+            sideInsetPx = 16f, headerReservedPx = 0f,
+            bottomBarReservedPx = 64f, scrollEnabled = true,
+        )
+        assertEquals(1f, spec.textScale, 1e-6f)
+        assertEquals(468f, spec.contentWidth, 1e-3f)
+        assertTrue(spec.bodyHeight > 0f)
+        assertTrue(spec.scrollEnabled)
+        assertTrue(abs(EgPopupExpandScale.pageContentScale(0f) - 0.985f) < 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.pageContentScale(1f), 1e-6f)
     }
 }

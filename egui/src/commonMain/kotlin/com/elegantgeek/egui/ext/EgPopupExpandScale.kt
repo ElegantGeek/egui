@@ -1,28 +1,26 @@
 // Copyright 2026, EGUI contributors
 // SPDX-License-Identifier: Apache-2.0
-// EGUI 横条上拉展开：高度先拉长、宽度滞后跟上的非等比展开纯计算姿态，
+// EGUI 横条上拉展开：等比放大的纯计算姿态（scaleX 与 scaleY 恒相等），
 // 以及缩放态 / 自适应全屏态交叉淡变与全屏布局规格的纯函数。
 
 package com.elegantgeek.egui.ext
 
-import kotlin.math.sqrt
-
 /**
  * 一张卡片在展开进度 `0..1` 下的几何姿态（宿主局部坐标，px）。
  *
- * - 非等比展开：垂直进度领先（高度先按 easeOutCubic 拉长），宽度用更滞后的 smoothstep 慢跟上，
+ * - 等比放大：`scaleX` 与 `scaleY` 恒相等，按线性进度从 1 插值到覆盖宿主的 `coverScale`，
  *   `p=0` 是原卡尺寸，`p=1` 两向都到达覆盖宿主的 `coverScale`；
  * - 卡片中心从原卡中心线性插值到宿主中心；
- * - 圆角随几何平均缩放从 `cornerPx` 收到 0。
+ * - 圆角在放大前期随缩放放大并更圆润，推迟到 [EgPopupExpandScale.CornerShrinkStart] 之后才平滑收 0。
  */
 data class EgExpandPose(
     /** 归一化进度，已裁剪到 [0, 1]。 */
     val progress: Float,
-    /** 兼容字段：几何平均缩放 `sqrt(scaleX * scaleY)`，`1f` 为原卡尺寸。 */
+    /** 等比缩放系数（与 scaleX / scaleY 相等），`1f` 为原卡尺寸。 */
     val scale: Float,
-    /** 宽度缩放系数（更滞后的 smoothstep 跟随，`1f` 为原卡宽度）。 */
+    /** 宽度缩放系数（与 scaleY 恒相等），`1f` 为原卡宽度。 */
     val scaleX: Float,
-    /** 高度缩放系数（领先的 easeOutCubic 拉长，`1f` 为原卡高度）。 */
+    /** 高度缩放系数（与 scaleX 恒相等），`1f` 为原卡高度。 */
     val scaleY: Float,
     /** 放大后视觉中心 x（宿主局部 px）。 */
     val scaledCenterX: Float,
@@ -64,11 +62,33 @@ object EgPopupExpandScale {
     /** 页面内容渐显进度达到该值后，正文滚动与底部按钮才可交互。 */
     const val PageRevealInteractiveThreshold: Float = 0.90f
 
-    /** 圆角开始向 0 收拢的进度：之前保持随卡片几何平均缩放的圆角形态，接近铺满时才收成直角。 */
-    const val CornerShrinkStart: Float = 0.72f
+    /** 圆角开始向 0 收拢的进度：之前保持随卡片等比缩放并更圆润的圆角形态，接近铺满时才收成直角。 */
+    const val CornerShrinkStart: Float = 0.82f
+
+    /** 圆角圆润增益：收拢前圆角半径在缩放基础上额外放大的比例（1 + boost），轮廓更柔和。 */
+    const val CornerRoundnessBoost: Float = 0.30f
 
     /**
-     * 缩放态（随外框非等比拉大的旧卡内容）透明度。
+     * 圆角圆润系数：p=0 为 1，随进度 smoothstep 升到 [CornerRoundnessBoost] 对应的 1.30，
+     * 在开始收拢前保持轮廓圆润柔和。
+     */
+    fun cornerRoundness(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        return 1f + CornerRoundnessBoost * smoothstep((p / CornerShrinkStart).coerceIn(0f, 1f))
+    }
+
+    /**
+     * 圆角收拢系数：p ≤ [CornerShrinkStart] 为 0（不收拢）；之后按二次方曲线平滑升到 1，p=1 精确为 0 圆角。
+     */
+    fun cornerShrink(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        if (p <= CornerShrinkStart) return 0f
+        val t = (p - CornerShrinkStart) / (1f - CornerShrinkStart)
+        return 1f - (1f - t) * (1f - t)
+    }
+
+    /**
+     * 缩放态（随外框等比拉大的旧卡内容）透明度。
      *
      * - `progress <= FadeStart`：1，保持与牌堆态一致；
      * - `FadeStart .. ScaledFadeEnd`：smoothstep 1 → 0；
@@ -154,25 +174,20 @@ object EgPopupExpandScale {
         val hostCenterX = hw / 2f
         val hostCenterY = hh / 2f
 
-        // 目标为覆盖宿主：两向终点都用 coverScale；中间进度高度领先、宽度滞后，形成“先纵向拉长再拉大”。
+        // 目标为覆盖宿主：两向终点都用 coverScale；等比线性插值，宽度与高度同步放大。
         val coverScale = maxOf(hw / cw, hh / ch)
-        val easeY = 1f - (1f - p) * (1f - p) * (1f - p) // easeOutCubic：高度先快速拉长
-        val easeX = smoothstep(p) // 宽度用更滞后的 smoothstep 慢慢跟上
-        val scaleX = 1f + (coverScale - 1f) * easeX
-        val scaleY = 1f + (coverScale - 1f) * easeY
-        val scale = sqrt(scaleX * scaleY)
+        val scale = 1f + (coverScale - 1f) * p
+        val scaleX = scale
+        val scaleY = scale
 
         val centerX = cardCenterX + (hostCenterX - cardCenterX) * p
         val centerY = cardCenterY + (hostCenterY - cardCenterY) * p
 
         val scaledWidth = cw * scaleX
         val scaledHeight = ch * scaleY
-        // 视觉圆角按几何平均缩放随框架放大；接近铺满（CornerShrinkStart 之后）才平滑收到 0，
-        // 保留“缩放中始终是圆角卡”的形态。
-        val cornerT = smoothstep(
-            ((p - CornerShrinkStart) / (1f - CornerShrinkStart)).coerceIn(0f, 1f),
-        )
-        val corner = cornerPx.coerceAtLeast(0f) * scale * (1f - cornerT)
+        // 圆角：放大前期随等比缩放放大并叠加圆润增益（轮廓更柔和），推迟到 CornerShrinkStart 之后
+        // 才按二次方曲线平滑收 0；p=0 与原卡圆角一致，p=1 精确为 0（全屏方形，铺满无裁切）。
+        val corner = cornerPx.coerceAtLeast(0f) * scale * cornerRoundness(p) * (1f - cornerShrink(p))
 
         return EgExpandPose(
             progress = p,

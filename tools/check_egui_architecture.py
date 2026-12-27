@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGUI 0.11.1 架构一致性检查（A–H）。
+"""EGUI 0.11.2 架构一致性检查（A–H）。
 
 架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
 EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
@@ -20,9 +20,9 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   D 固定主题色：EgTheme 默认绿 #36D167、7 套预设、显式 keyColor、无平台动态取色、单测存在。
   E 牌堆与纯 UI 面板：EgPopupDeck 公共 API 存在；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
-  G 版本与 Maven 打包：BuildConfig 0.11.1 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  G 版本与 Maven 打包：BuildConfig 0.11.2 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.10.1），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.10.2），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -158,8 +158,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.11.1"
-SKILL_VERSION = "1.10.1"
+EGUI_VERSION = "0.11.2"
+SKILL_VERSION = "1.10.2"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -488,14 +488,42 @@ def group_e() -> None:
         check("nextId = 1L" in txt and "_closed.clear()" in txt and "_leaving.clear()" in txt,
               "全关 / clear 后整副重置 nextId=1、清空 _closed 与残留 _leaving", "缺少整副重置状态逻辑")
         check("isHistoryEdge" not in txt, "HISTORY_RESTORE 顶卡不再特殊静止（无 isHistoryEdge 分支）", "仍保留 isHistoryEdge 顶卡冻结分支")
+        check(
+            "LayerEdgePreview" not in txt and "historyX" not in txt and "historyScale" not in txt
+            and "historyRotation" not in txt and "historyAlpha" not in txt,
+            "左滑拉回不再用屏外横移预览层（无 LayerEdgePreview / historyX / historyScale 等旧公式）",
+            "仍残留屏外横移预览层或旧 history* 公式",
+        )
+        edge_path = EGUI_EXT / "EgPopupEdgeGesture.kt"
+        edge_txt = read(edge_path) if edge_path.is_file() else ""
+        restore_syms = [
+            "restoreScale(", "restoreY(", "restoreRotation(", "restoreX(",
+            "restoreDim(", "restoreShadow(", "restoreTintAlpha(",
+        ]
+        miss_restore = [s for s in restore_syms if s not in edge_txt]
+        check(
+            not miss_restore and "historyX(" not in edge_txt and "historyScale(" not in edge_txt
+            and "LayerEdgePreview" not in edge_txt,
+            "HISTORY_RESTORE 改为栈内居中抬升（restoreScale/Y/Rotation/X/Dim/Shadow/TintAlpha），旧 historyX 等公式已删",
+            f"HISTORY_RESTORE 居中抬升姿态缺失: {miss_restore}",
+        )
         old_uniform = re.search(r"scale[XY]\s*=\s*pose\.scale(?!X|Y)\b", txt)
         check("scaleX = pose.scaleX" in txt and "scaleY = pose.scaleY" in txt and not old_uniform,
               "EgPopupExpandLayer graphicsLayer 使用 pose.scaleX / pose.scaleY", "展开层仍用等比 pose.scale")
     if EXPAND_SCALE.is_file():
         ex = read(EXPAND_SCALE)
-        ex_miss = [t for t in ["val scaleX: Float", "val scaleY: Float", "sqrt(scaleX * scaleY)", "easeOutCubic", "smoothstep"] if t not in ex]
-        check(not ex_miss, "EgPopupExpandScale 非等比（scaleX/scaleY + easeOutCubic 高领先 + smoothstep 宽滞后）", f"展开姿态缺少: {ex_miss}")
-        check("scaleX == scaleY" not in ex and "scaleX==scaleY" not in ex, "EgPopupExpandScale 不再严格等比", "仍残留严格等比实现")
+        ex_miss = [t for t in [
+            "val scaleX: Float", "val scaleY: Float", "val coverScale",
+            "1f + (coverScale - 1f) * p", "scaleX = scale", "scaleY = scale",
+            "CornerShrinkStart", "CornerRoundnessBoost", "cornerRoundness", "cornerShrink", "smoothstep",
+        ] if t not in ex]
+        check(not ex_miss, "EgPopupExpandScale 等比展开（scale = 1 + (coverScale-1)*p）+ 圆角圆润曲线（CornerShrinkStart / CornerRoundnessBoost）", f"展开姿态缺少: {ex_miss}")
+        check(
+            "easeOutCubic" not in ex and "sqrt(scaleX" not in ex and "scale = sqrt(" not in ex,
+            "EgPopupExpandScale 不再非等比拉伸（无 easeOutCubic 高领先 / 几何平均缩放）",
+            "仍残留非等比展开公式",
+        )
+        check("CornerShrinkStart: Float = 0.82f" in ex, "圆角收拢推迟到 CornerShrinkStart = 0.82", "CornerShrinkStart 不是 0.82")
     else:
         fail("缺少 EgPopupExpandScale.kt")
     panel_ok = True

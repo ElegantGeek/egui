@@ -146,7 +146,7 @@ class EgEdgeCommitLedger {
     }
 }
 
-/** 横滑目标来源类型，决定后卡 / 恢复卡的连续抬升姿态。 */
+/** 横滑目标来源类型，决定目标卡的连续抬升姿态。 */
 enum class EgEdgeTargetKind {
     /** 无目标（边界 overscroll）。 */
     NONE,
@@ -155,8 +155,8 @@ enum class EgEdgeTargetKind {
     STACK_PREVIOUS,
 
     /**
-     * 左滑拉回循环底卡（预览覆盖语义）：底卡从屏外带回弹曲线拉回并盖在当前顶卡之上；
-     * 顶卡与右滑一样跟手横移 / 倾斜 / 缩放 / 下沉，预览卡按 [EgEdgeDrawPose.historyX] 等弹簧姿态拉回居中。
+     * 左滑把循环底卡升顶：底卡留在居中牌堆下层原地抬升到顶（back-out 弹簧轻微过冲），
+     * 顶卡对称跟手左移 / 旋转 / 缩放 / 下沉；两张卡始终同轴居中抬升，不做屏外整卡横移。
      */
     HISTORY_RESTORE,
 }
@@ -167,16 +167,15 @@ enum class EgEdgeTargetKind {
  * 两种目标分别走独立的姿态插值：
  * - [EgEdgeTargetKind.STACK_PREVIOUS]：后卡按进度从其栈内深度姿态（缩放 <1、下移、旋转、压暗、阴影、交错位移）
  *   连续抬升到顶卡姿态；`p=0` 与栈内隐藏前完全一致，`p=1` 与顶卡姿态完全一致，端点无跳变。
- * - [EgEdgeTargetKind.HISTORY_RESTORE]：左滑拉回预览卡——与右滑镜像对称：顶卡同样跟手横移 / 旋转 / 缩放 / 下沉，
- *   拉回卡按 [historyX]（back-out 弹簧曲线）从屏外带回弹滑入并叠在顶卡之上，同时以 [historyScale] /
- *   [historyRotation] / [historyY] 做背后抬升与轻微过冲回弹；`p=1` 精确居中与顶卡重合，提交后无缝接管为顶卡。
+ * - [EgEdgeTargetKind.HISTORY_RESTORE]：左滑把循环底卡升顶——与右滑同构，目标卡留在居中牌堆下层，
+ *   从当前深度基线按 [historySpringEase]（back-out 弹簧轻微过冲）连续抬升到顶卡姿态；顶卡与右滑镜像对称，
+ *   同样跟手横移 / 旋转 / 缩放 / 下沉。两张卡始终同轴居中抬升，不从屏外整卡横移，不会并排分屏。
  *
  * 顶卡在两种目标 / 边界 overscroll 下都随手横移并带克制的旋转 / 缩放 / 下沉避让，后台其余卡做镜像对称的轻量视差；
  * 所有值在宿主 `graphicsLayer {}` draw lambda 中读取，不参与 composition 计算。
  */
 object EgEdgeDrawPose {
-    /** 牌堆卡面 zIndex 层级：历史恢复预览位于当前顶卡之上（覆盖滑入），离场卡位于最上层。 */
-    const val LayerEdgePreview: Float = 140f
+    /** 牌堆卡面 zIndex 层级：离场卡位于最上层，顶卡次之，后台深度卡逐层递减。 */
     const val LayerLeaving: Float = 120f
     const val LayerTop: Float = 100f
 
@@ -221,7 +220,7 @@ object EgEdgeDrawPose {
         return if (d % 2 == 0) -5f * d else 5f * d
     }
 
-    /** 进度缓动：easeOutCubic，供历史恢复卡的出现过渡使用。 */
+    /** 通用 ease-out 三次缓动：1 - (1-t)³，先快后慢。 */
     fun easeOut(p: Float): Float {
         val t = p.coerceIn(0f, 1f)
         return 1f - (1f - t) * (1f - t) * (1f - t)
@@ -274,7 +273,7 @@ object EgEdgeDrawPose {
     }
 
     /**
-     * 后台深度卡（非顶卡 / 非目标卡，且非预览层）的最终视差位移 px —— 宿主 draw lambda 的唯一入口。
+     * 后台深度卡（非顶卡 / 非目标卡）的最终视差位移 px —— 宿主 draw lambda 的唯一入口。
      * 左右滑镜像对称：`STACK_PREVIOUS`、`HISTORY_RESTORE` 与边界 overscroll 都让后台卡轻量跟随顶卡，
      * 并在 `p → 1` 收敛到 0（见 [backgroundOffsetX]），避免提交帧整叠跳回。
      * [targetKind] 保留作签名兼容，不再对 HISTORY_RESTORE 特殊置零。
@@ -347,11 +346,11 @@ object EgEdgeDrawPose {
     fun targetTintAlpha(p: Float, depth: Int): Float =
         (1f - targetDim(p, depth)) * DepthTintStrength
 
-    // ---- 左滑拉回预览卡（HISTORY_RESTORE，与右滑划走对称的 Q 弹姿态）----
+    // ---- 左滑底卡升顶（HISTORY_RESTORE，居中牌堆内原地抬升，back-out 弹簧轻微过冲）----
 
     /**
-     * 拉回预览卡的弹簧缓动（back-out，轻微过冲后回落）：0→0、1→1，约 p≈0.65 处峰值 ≈1.06。
-     * 用于位移 / 缩放 / 旋转 / 抬升的同一套弹性曲线，提交与取消都自然回弹。
+     * `HISTORY_RESTORE` 居中抬升的弹簧缓动：与 [liftEase]（smoothstep 无过冲）区分，
+     * 用于缩放 / 旋转 / 位移 / 抬升，带轻微过冲 Q 弹：0→0、1→1，约 p≈0.65 处峰值 ≈1.06。
      */
     fun historySpringEase(p: Float): Float {
         val t = p.coerceIn(0f, 1f)
@@ -361,58 +360,39 @@ object EgEdgeDrawPose {
         return 1f + c3 * u * u * u + c1 * u * u
     }
 
-    /** 拉回预览卡起始缩放：从略小 / 背后状态抬升到 1（带轻微过冲回弹）。 */
-    const val HistoryRestoreStartScale: Float = 0.90f
-
-    /** 拉回预览卡轻微旋转角（度，进入时略倾斜，带过冲回正）。 */
-    const val HistoryRotationDeg: Float = 2.2f
-
-    /** 拉回预览卡起始下沉量（占宿主高度比例，随弹簧抬升回 0 并轻微过冲）。 */
-    const val HistoryRestoreLiftRatio: Float = 0.018f
-
-    /** 拉回预览卡缩放：0.90 → 1（back-out 弹簧，带轻微过冲后回落，端点精确 1）。 */
-    fun historyScale(p: Float): Float =
-        HistoryRestoreStartScale + (1f - HistoryRestoreStartScale) * historySpringEase(p)
-
-    /** 拉回预览卡垂直偏移 px：从略低位置抬升回 0，带轻微过冲（负值）后回落。 */
-    fun historyY(p: Float, hostHeight: Float): Float =
-        hostHeight.coerceAtLeast(0f) * HistoryRestoreLiftRatio * (1f - historySpringEase(p))
-
     /**
-     * 拉回预览卡透明度：p=0 完全隐藏（整卡停在屏外时连阴影也不从屏幕边缘渗出），
-     * 一旦开始拉回就整卡不透明，不在滑入过程中做淡入（避免与顶卡叠影）。
+     * `HISTORY_RESTORE` 居中抬升姿态：从「当前深度基线」逐项插值到「顶卡姿态」，全部走 [historySpringEase]，带轻微过冲。
+     * 起点 p=0 与底卡当前深度卡姿态逐项同值（认领瞬间不跳变）；p=1 精确为顶卡姿态（scale=1、Y=0、旋转 0、
+     * X=0、阴影 26dp、压暗 0）；中途带轻微过冲。不再从屏外横移，两张卡始终同轴居中抬升，不会并排分屏。
      */
-    fun historyAlpha(p: Float): Float = if (p <= 0f) 0f else 1f
 
-    // ---- 左滑拉回预览卡覆盖滑入（HISTORY_RESTORE）----
-    //
-    // 与右滑 STACK_PREVIOUS 镜像对称：顶卡在宿主里跟手横移 / 倾斜 / 缩放 / 下沉，后台轻量视差；
-    // 预览卡（循环队列最底部活跃卡）从手势反方向的屏外带着 back-out 弹簧曲线拉回，叠在顶卡之上，
-    // 同时从 0.90 略小 / 略低 / 轻微倾斜状态抬升，过冲回弹后落到 1 / 0 / 0。
-    // 卡片宽 C、屏宽 W，左右留白 m=(W-C)/2，滑入行程 exitDist=W-m=(W+C)/2：
-    // - dir=-1（左滑把底卡升顶）：p=0 时预览位移 +exitDist，左缘 = m+exitDist = W（整卡在右侧屏外）；
-    // - p=1 时位移精确为 0，缩放 1、旋转 0、Y 0，预览卡居中并与顶卡完全重合，提交后作为新顶卡无缝接管。
+    /** 抬升缩放：从深度基线缩放到 1（弹簧轻微过冲）。 */
+    fun restoreScale(p: Float, depth: Int): Float =
+        lerp(depthScale(depth), 1f, historySpringEase(p))
 
-    /**
-     * 拉回预览卡相对「居中位」的横向位移（px），带 back-out 弹簧过冲（越过居中位一点再回弹）。
-     *
-     * @param p 进度 0..1（行程占屏宽 W 的比例，由宿主 [progress] 归一化）。
-     * @param dir 手势语义方向：-1 左滑（从右侧屏外拉回）/ +1 右滑（兼容镜像）。
-     * @param hostWidth 宿主屏宽 W。
-     * @param cardWidth 实测卡片宽 C（夹在 0..W），与顶卡同一个数。
-     */
-    fun historyX(p: Float, dir: Int, hostWidth: Float, cardWidth: Float): Float {
-        val t = p.coerceIn(0f, 1f)
-        val w = hostWidth.coerceAtLeast(1f)
-        val c = cardWidth.coerceIn(0f, w)
-        val m = (w - c) / 2f
-        val exitDist = w - m
-        return -dir * exitDist * (1f - historySpringEase(t))
-    }
+    /** 抬升下移（dp）：从深度基线回到 0（弹簧轻微过冲，可短暂为负）。 */
+    fun restoreY(p: Float, depth: Int): Float =
+        lerp(depthY(depth), 0f, historySpringEase(p))
 
-    /** 拉回预览卡轻微旋转（度）：进入时略倾斜，随弹簧回正并带轻微反向过冲。 */
-    fun historyRotation(p: Float, dir: Int): Float =
-        -dir * HistoryRotationDeg * (1f - historySpringEase(p))
+    /** 抬升旋转（度）：从深度交错旋转回到 0（弹簧轻微过冲）。 */
+    fun restoreRotation(p: Float, depth: Int): Float =
+        lerp(depthRotation(depth), 0f, historySpringEase(p))
+
+    /** 抬升水平位移（dp）：从深度交错位移回到 0（弹簧轻微过冲）。 */
+    fun restoreX(p: Float, depth: Int): Float =
+        lerp(depthStaggerX(depth), 0f, historySpringEase(p))
+
+    /** 抬升压暗：从深度基线压暗回到 1（不压暗）。 */
+    fun restoreDim(p: Float, depth: Int): Float =
+        lerp(depthDim(depth), 1f, historySpringEase(p))
+
+    /** 抬升阴影（dp）：从深度基线阴影回到顶卡 26dp。 */
+    fun restoreShadow(p: Float, depth: Int): Float =
+        lerp(depthShadow(depth), 26f, historySpringEase(p))
+
+    /** 抬升压暗遮罩 alpha：p=0 与 [depthTintAlpha] 一致，p=1 精确为 0；全程 ≥0，过冲不产生负压暗。 */
+    fun restoreTintAlpha(p: Float, depth: Int): Float =
+        ((1f - restoreDim(p, depth)) * DepthTintStrength).coerceIn(0f, 1f)
 
     /**
      * 提交切卡时顶卡滑出屏外的目标行程：完整屏宽。

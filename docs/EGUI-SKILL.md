@@ -1,8 +1,8 @@
 ---
 name: egui
-description: "V1.10.1 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI 插件层 SDK 0.11.1（com.elegantgeek.egui:egui:0.11.1）的 Eg* 组件：完整上游 Miuix 0.9.5 基线 + EGUI 插件层（只做加法、不改 Miuix 源码）；Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定绿色主题（#36D167，7 套预设）、默认液态玻璃底部悬浮导航栏 EgNavigationBar、EgPopupDeck 牌堆、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障、宿主页面装配与版式基线（只放一个「新加卡片」按钮，关闭 API 收口为 internal）。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于改 SDK / Miuix 源码或发版打包（走 egr）、EGLC 日志（eglc）、EGM MCP（egm）。"
+description: "V1.10.2 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI 插件层 SDK 0.11.2（com.elegantgeek.egui:egui:0.11.2）的 Eg* 组件：完整上游 Miuix 0.9.5 基线 + EGUI 插件层（只做加法、不改 Miuix 源码）；Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定绿色主题（#36D167，7 套预设）、默认液态玻璃底部悬浮导航栏 EgNavigationBar、EgPopupDeck 牌堆、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障、宿主页面装配与版式基线（只放一个「新加卡片」按钮，关闭 API 收口为 internal）。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于改 SDK / Miuix 源码或发版打包（走 egr）、EGLC 日志（eglc）、EGM MCP（egm）。"
 metadata:
-  version: "1.10.1"
+  version: "1.10.2"
   category: "workflow"
   tags: "egui, sdk, android, compose, miuix, popupdeck, navigation, panel, theme"
   owner: "ElegantGeek"
@@ -10,21 +10,21 @@ metadata:
 
 # EGUI — 接入与使用 EGUI 插件层 SDK
 
-职责边界：这是 EGUI 插件层 SDK 的接入与使用手册。EGUI 固定以**完整上游 Miuix 0.9.5** 为基线（同仓库原封不动保存，只做加法，不改 Miuix 源码/组件/测试），在同一仓库里以独立的 `:egui` 模块提供插件式上层组件：`EgPopupDeck` 牌堆、固定主题色 `EgTheme`（默认绿色 `#36D167`，7 套预设，不走系统壁纸动态取色）、默认液态玻璃底部悬浮导航栏 `EgNavigationBar`、纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`，以及原有 `Eg*` 手势与展开原语（`com.elegantgeek.egui.ext`，`com.elegantgeek.egui:egui:0.11.1`）。按 SDK 实际公共 API 在宿主工程完成依赖、主题色、接线、弹卡、导航栏、面板、文案与排障；仅 Android 目标。SDK 里有什么就对接什么，API 或行为异常以 SDK 源码与实物为准。
+职责边界：这是 EGUI 插件层 SDK 的接入与使用手册。EGUI 固定以**完整上游 Miuix 0.9.5** 为基线（同仓库原封不动保存，只做加法，不改 Miuix 源码/组件/测试），在同一仓库里以独立的 `:egui` 模块提供插件式上层组件：`EgPopupDeck` 牌堆、固定主题色 `EgTheme`（默认绿色 `#36D167`，7 套预设，不走系统壁纸动态取色）、默认液态玻璃底部悬浮导航栏 `EgNavigationBar`、纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`，以及原有 `Eg*` 手势与展开原语（`com.elegantgeek.egui.ext`，`com.elegantgeek.egui:egui:0.11.2`）。按 SDK 实际公共 API 在宿主工程完成依赖、主题色、接线、弹卡、导航栏、面板、文案与排障；仅 Android 目标。SDK 里有什么就对接什么，API 或行为异常以 SDK 源码与实物为准。
 
 ## 键
 
 - `H` = 宿主工程根；未给先问或读上下文，缺省用占位，不猜。
 - `R` = EGUI 源码仓库根（`https://github.com/ElegantGeek/egui`，本地 clone 则用本地路径）；查 EGUI SDK 读 `R/README.md`、`R/docs/EGUI-SKILL.md` 与 `R/egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/`；查上游 Miuix 源码读同仓库 `R/miuix-*/`（与上游 0.9.5 逐文件一致）。
-- `V` = SDK 版本，基线 `0.11.1`；宿主 / prompt / `R` 出现其他版本号或冲突 → 以 `R` 的 `README.md` 与 Release 实物为准，先同步本 skill 再执行，不按 prompt 直接改坐标。
+- `V` = SDK 版本，基线 `0.11.2`；宿主 / prompt / `R` 出现其他版本号或冲突 → 以 `R` 的 `README.md` 与 Release 实物为准，先同步本 skill 再执行，不按 prompt 直接改坐标。
 - `A` = 「宿主页面装配」契约：捕获层边界 / 内容全高 + `innerPadding` 用法 / `Card insideMargin` / 系统栏图标 / minSdk `overrideLibrary` + `backdrop` 门控。
 
-## 事实快照（EGUI 插件层 SDK 0.11.1）
+## 事实快照（EGUI 插件层 SDK 0.11.2）
 
 - 架构：同一仓库 = **完整上游 Miuix 0.9.5 基线**（10 个 `miuix-*` 模块，`top.yukonga.miuix.*` / `Miuix*` / `miuix-*` 原命名、原功能，含上游 `NavigationBar` / `NavigationRail` / `GlassNavigationBar` / `GlassNavigationRail` 等全部组件与测试；上游完整性校验见 `R/tools/miuix-upstream-0.9.5.sha256`） + 独立 **EGUI 插件层** `:egui`（`com.elegantgeek.egui.*` / `Eg*`，只做加法，不改不删 Miuix）。仓库只含这 10 个 `miuix-*` 与 `:egui`，无其它模块 / Demo / APK；公开顶层类型与函数统一 Eg 前缀（含 `EgEdgeTargetKind`）。
-- 坐标：`com.elegantgeek.egui:egui:0.11.1`（KMP 根；Gradle 经 `.module` 的 `available-at` 解析到 `egui-android:0.11.1`，含 `-sources.jar`）。
-- 获取与仓库形态：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.11.1> 或 `EGUI-0.11.1-maven.zip`。**该 zip 是自包含本地 Maven 仓库**：同时包含 `com/elegantgeek/egui/**`（`egui` + `egui-android`）与**完整上游 Miuix 0.9.5** 的 7 个必要模块（`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass` 的根元数据 + `-android` AAR，未经任何删改）。解压一个目录、宿主只配该本地仓库 + 声明单坐标即可解析全部依赖，**不需要 mavenLocal，不需要手工发布 Miuix**。源码仓重新打包 / 发布走 egr（见 `R/README.md`）。
-- 传递依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.5`（api）、`miuix-blur:0.9.5`（api，暴露 `Backdrop` 等公开类型）、`miuix-glass:0.9.5`（api，完整上游玻璃组件可直接使用）、`org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`；经 `miuix-ui-android` / `miuix-blur-android` / `miuix-glass-android` 传递出 `miuix-core-android` / `miuix-squircle-android` / `miuix-material-android` / `miuix-icons-symbol-android`。这些 `0.9.5` 坐标全部在 0.11.1 的 maven zip 内；宿主 `dependencies` 只声明 EGUI 坐标、不改 Miuix 版本；例外：用 `MiuixIcons.Symbol.*` 时显式加 `implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")`（原因见坑表）。
+- 坐标：`com.elegantgeek.egui:egui:0.11.2`（KMP 根；Gradle 经 `.module` 的 `available-at` 解析到 `egui-android:0.11.2`，含 `-sources.jar`）。
+- 获取与仓库形态：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.11.2> 或 `EGUI-0.11.2-maven.zip`。**该 zip 是自包含本地 Maven 仓库**：同时包含 `com/elegantgeek/egui/**`（`egui` + `egui-android`）与**完整上游 Miuix 0.9.5** 的 7 个必要模块（`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass` 的根元数据 + `-android` AAR，未经任何删改）。解压一个目录、宿主只配该本地仓库 + 声明单坐标即可解析全部依赖，**不需要 mavenLocal，不需要手工发布 Miuix**。源码仓重新打包 / 发布走 egr（见 `R/README.md`）。
+- 传递依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.5`（api）、`miuix-blur:0.9.5`（api，暴露 `Backdrop` 等公开类型）、`miuix-glass:0.9.5`（api，完整上游玻璃组件可直接使用）、`org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`；经 `miuix-ui-android` / `miuix-blur-android` / `miuix-glass-android` 传递出 `miuix-core-android` / `miuix-squircle-android` / `miuix-material-android` / `miuix-icons-symbol-android`。这些 `0.9.5` 坐标全部在 0.11.2 的 maven zip 内；宿主 `dependencies` 只声明 EGUI 坐标、不改 Miuix 版本；例外：用 `MiuixIcons.Symbol.*` 时显式加 `implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")`（原因见坑表）。
 - 仓库形态：只交付 SDK；EGUI 插件层只在 `:egui` 做加法，不向 `miuix-*` 写入任何代码或改上游公开 API。
 - 环境：Kotlin 2.5.0 · Compose Multiplatform 1.13 · Miuix 0.9.5 · AGP 9.5.3 · JDK 21 · compileSdk·targetSdk 37；SDK `minSdk 24`，`miuix-blur` AAR 声明 minSdk 33 → 宿主 minSdk < 33 按 `A`；与 EGK 4.0.0（要求 ≥ 26）组合时有效基线 = minSdk 26 + overrideLibrary；仅 Android。
 - 主题色：EGUI 固定预设色，默认绿 `#36D167`；7 套预设：Green `#36D167` / Blue `#3482FF` / Purple `#7C4DFF` / Yellow `#FFB21D` / Orange `#FF5722` / Pink `#E91E63` / Teal `#00BCD4`。始终显式 `keyColor = themeColor.color`，不读系统壁纸动态取色（`platformDynamicColors` 不可达）；插件式覆盖内部调用 `MiuixTheme(controller = ...)`，不改 Miuix 源码；API 见速查表。
@@ -34,8 +34,8 @@ metadata:
 ## 流程（接入线）
 
 1. **确认目标**：用 `V` 的 EGUI 插件层 SDK 接入 / 使用 / 排障 → 第 2 步；改 SDK 源码或发版打包 → 转 egr。出口：场景确认。
-2. **取现状**：读 `H` 的 `settings.gradle.kts` / 根 `build.gradle.kts` / 目标模块 `build.gradle.kts`、主题入口（`MiuixTheme` 所在处）、Activity / 根 Composable、已有返回键接线；确认 SDK 来源（0.11.1 maven zip 解压路径、本地仓库或源码模块），缺的只问一次。出口：仓库路径、模块、主题入口、根 Composable、返回键方案齐。
-3. **加依赖**：解压 `EGUI-0.11.1-maven.zip` 到本地目录；宿主 `repositories` 加 `maven { url = uri("<EGUI-0.11.1-maven 解压目录>") }`（`google()` / `mavenCentral()` 照旧；**无需 mavenLocal**）；目标模块加 `implementation("com.elegantgeek.egui:egui:0.11.1")`，不单独声明 Miuix（`MiuixIcons.Symbol.*` 按模板补 `miuix-icons-symbol:0.9.5`）；核对能解析 `top.yukonga.miuix.kmp:*:0.9.5`、foundation 1.13.0、kotlin-stdlib 2.5.0；minSdk / Manifest 按 `A`；出口：宿主 Gradle 构建通过（含 `processDebugMainManifest`）。
+2. **取现状**：读 `H` 的 `settings.gradle.kts` / 根 `build.gradle.kts` / 目标模块 `build.gradle.kts`、主题入口（`MiuixTheme` 所在处）、Activity / 根 Composable、已有返回键接线；确认 SDK 来源（0.11.2 maven zip 解压路径、本地仓库或源码模块），缺的只问一次。出口：仓库路径、模块、主题入口、根 Composable、返回键方案齐。
+3. **加依赖**：解压 `EGUI-0.11.2-maven.zip` 到本地目录；宿主 `repositories` 加 `maven { url = uri("<EGUI-0.11.2-maven 解压目录>") }`（`google()` / `mavenCentral()` 照旧；**无需 mavenLocal**）；目标模块加 `implementation("com.elegantgeek.egui:egui:0.11.2")`，不单独声明 Miuix（`MiuixIcons.Symbol.*` 按模板补 `miuix-icons-symbol:0.9.5`）；核对能解析 `top.yukonga.miuix.kmp:*:0.9.5`、foundation 1.13.0、kotlin-stdlib 2.5.0；minSdk / Manifest 按 `A`；出口：宿主 Gradle 构建通过（含 `processDebugMainManifest`）。
 4. **固定主题色与前置主题**：宿主根主题优先直接用 `EgTheme(colorMode = EgColorMode.System, themeColor = EgThemeColor.Default, content = …)`（默认绿 `#36D167`；7 套预设用 `EgThemeColor.All` / `egThemeColorAt(index)`，亮暗用 `EgColorMode.System / Light / Dark`）；已有 `MiuixTheme` 或需要自定义 `textStyles` 时用 `MiuixTheme(controller = rememberEgThemeController(colorMode, themeColor, isDark), textStyles = …, content = …)`。不要用 `ThemeController(keyColor = null)` 或平台动态取色。含 `EgPopupDeckHost` / `EgNavigationBar` / 面板组件的子树必须在 `MiuixTheme` 之下（组件颜色 / 文字层级读 `MiuixTheme.colorScheme` / `textStyles`，无独立兜底）；edge-to-edge 与系统栏由宿主 Activity 自行处理，SDK 不调（见 `A`）。出口：固定主题色与主题层级就位。
 5. **接线牌堆**：根级 `rememberEgPopupDeckState()` 建一次 → `CompositionLocalProvider(LocalEgPopupDeck provides deck)` → 原有内容之后的覆盖 `Box` 挂 `EgPopupDeckHost(state = deck, modifier = …, backdrop = null|LayerBackdrop)`（铺满父容器，无文案参数）→ 宿主自接返回键：`enabled / isBackEnabled = deck.canHandleBack`、`onBack / onBackCompleted = deck.handleBack()`（`BackHandler` / `NavigationBackHandler` 按宿主体系）。出口：空牌堆可编译启动。
 6. **弹卡与操作**：页面 `LocalEgPopupDeck.current`（可空）→ 只通过 `push(title, subtitle, rows = listOf(EgCardRow(title, subtitle, status, dotColor, statusColor)), badge, cancelText, confirmText, onCancel, onConfirm)` 创建卡片并打开排队窗口；宿主侧只用 `push` 创建入口 + 卡片手势（上滑关闭、左右循环、横条上拉展开）+ 返回键 `handleBack()`（及点空白自动 `hide()`）；`dismissTop()` / `dismissCard(id)` / `clear()` / `clearImmediately()` 已收为 `internal`（SDK 内 Host / 卡片 Cancel·Confirm / 返回键 / 展开桥使用），宿主代码不得调用、不要依赖；`hide()` / `expandTop()` / `collapseExpanded()` / `handleBack()` / `goNext()` / `goPrevious()` 为公开方法（循环牌堆：活跃卡 >1 时右滑顶卡沉底露出上一张、左滑底卡升顶；仅 1 张时均 boundary；关闭永久移出，`_closed` 不参与循环/恢复；全部关闭销毁后整副牌堆重置，`nextId=1`，再次 `push` 从 1 重新编号）；审计接 `deck.onEvent = { action, phase, message, fields -> … }`。`onCancel` / `onConfirm` 只写业务，宿主随后自动关闭卡片，回调里不要再调关闭 API。出口：弹卡、按钮、上滑关闭、横滑切卡、横条上拉展开、点空白收起都走通。
@@ -53,17 +53,17 @@ metadata:
 
 ## 模板
 
-Gradle 接入（0.11.1 maven zip 自包含 EGUI + 完整上游 Miuix 0.9.5 必要模块）：
+Gradle 接入（0.11.2 maven zip 自包含 EGUI + 完整上游 Miuix 0.9.5 必要模块）：
 ```kotlin
-// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.11.1-maven.zip 后的目录）
+// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.11.2-maven.zip 后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.11.1-maven") }
+    maven { url = uri("/path/to/EGUI-0.11.2-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.11.1")
+    implementation("com.elegantgeek.egui:egui:0.11.2")
     // 用 MiuixIcons.Symbol.* 时必加：miuix-ui-android 的 androidApiElements-published 不含它（只在 runtime elements）
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -248,9 +248,9 @@ EgEglcPanel(
 | `EgExpandBridge` | 展开层与状态机同步交接桥：`onExpandRequested(cardId: Long)`（`expanded` false→true 前回调）、`onCollapseRequested(): Boolean`（`expanded` true→false 前回调，返回 true 表示已接管）、`onExpandedDismissRequested(cardId: Long): Boolean`（展开卡被关闭：先收回到卡片位，到位后再 `dismissCard`）、`onExpansionAborted()`（`clear/clearImmediately` 立刻卸载）。`EgPopupDeckHost` 已自动 `attachExpandBridge`，自绘宿主可 `state.attachExpandBridge(自己的桥)` 并配合 `EgExpandLayerController` |
 | `EgExpandLayerController` | 展开层挂载连续性纯状态机：快照状态 `mounted`、`collapsing`、`pendingDismissId`；方法 `onDragStart()`、`onExpanded(): Boolean`、`onCollapse(): Boolean`、`onDismissExpanded(cardId): Boolean`、`onCollapseFinished(): Long?`、`abort()`；不变量：mounted 只在回弹到位 / 收起到位 / 强制中止时变 false，收起请求本身绝不卸载 |
 | `EgEdgeCommitLedger` | 边缘切卡「待提交事务」账本：`pendingDirection`（+1 右滑 / -1 左滑 / 0 无）、`hasPending`、`begin(dir): Int`（返回本次 token）、`settle(token, dir): Int`（token 仍有效且方向一致时清空并返回切卡方向，只生效一次，否则 0）、`finalizePending(): Int`（新操作前提前落账：返回 pending 方向并作废旧 token，无则 0）、`cancel()`。Host 内部已接；只有自绘横滑时才需要自己按同一协议接线 |
-| `EgEdgeDrawPose` | 层级 `LayerEdgePreview=140 / LayerLeaving=120 / LayerTop=100`；`layerDepth(depth)`；深度基线 `depthScale/Y/Rotation/Dim/Shadow/StaggerX(depth)`；顶卡 `topOffsetX/topOffsetY/backgroundOffsetX/backgroundParallaxX/topScale/topRotation/topY/progress`；目标卡 `targetScale/Y/Rotation/Dim/Shadow/X/Alpha/TintAlpha`；左右滑镜像对称，`HISTORY_RESTORE` 顶卡同样跟手横移 / 倾斜 / 缩放 / 下沉、后台同样按 `backgroundParallaxX` 视差；拉回预览卡走 back-out 弹簧 `historySpringEase(p)`（`c1=1.35`，0→0、1→1、约 p≈0.65 峰值≈1.06）：`historyX = -dir · exitDist · (1 − ease)`（m=(W−C)/2、exitDist=(W+C)/2）、`historyScale = 0.90 + 0.10 · ease`、`historyY = hostH · 0.018 · (1 − ease)`、`historyRotation = -dir · 2.2 · (1 − ease)`、`historyAlpha=(p<=0?0:1)`；提交 / 取消同一套弹簧；`commitTravel`、`easeOut/liftEase`；`EgEdgeTargetKind = NONE / STACK_PREVIOUS / HISTORY_RESTORE` |
+| `EgEdgeDrawPose` | 层级 `LayerLeaving=120 / LayerTop=100` + `layerDepth(depth)`（无屏外预览层，旧预览层级常量已删除）；深度基线 `depthScale/Y/Rotation/Dim/Shadow/StaggerX(depth)`；顶卡 `topOffsetX/topOffsetY/backgroundOffsetX/backgroundParallaxX/topScale/topRotation/topY/progress`；`STACK_PREVIOUS` 目标卡 `targetScale/Y/Rotation/Dim/Shadow/X/Alpha/TintAlpha` + `liftEase`（smoothstep 无过冲）；`HISTORY_RESTORE` 与 `STACK_PREVIOUS` 同构：底卡留在居中牌堆下层（zIndex = `layerDepth(depth)`，depth = 底卡深度）原地抬升到顶卡姿态，无屏外整卡横移预览层；缓动 `historySpringEase(p)`（back-out，c1=1.35，0→0、1→1、约 p≈0.65 峰值≈1.06，轻微过冲 Q 弹）；新增 `restoreScale(p, depth)` / `restoreY(p, depth)` / `restoreRotation(p, depth)` / `restoreX(p, depth)` / `restoreDim(p, depth)` / `restoreShadow(p, depth)` / `restoreTintAlpha(p, depth)`，均从 `depth*` 深度基线 → 顶卡姿态（1 / 0 / 0 / 0 / 1 / 26dp / 0）按 `historySpringEase` 插值（p=0 与深度卡姿态逐项同值、p=1 精确为顶卡姿态）；顶卡仍跟手横移 / 倾斜 / 缩放 / 下沉（左右镜像对称），后台其余卡仍按 `backgroundParallaxX` 视差；`commitTravel`、`easeOut/liftEase`；`EgEdgeTargetKind = NONE / STACK_PREVIOUS / HISTORY_RESTORE` |
 | `EgExpandGesture` | `FullDrag = 190.dp`、`CommitFraction = 0.30f`、`FlingVelocity = 900.dp`、`HandleTouchHeight = 44.dp`、`HandleVisualWidth = 36.dp`、`HandleVisualHeight = 4.dp`、`HitTarget = HANDLE/BODY/BACKDROP`、`progress/shouldExpand/inHandleZone/routeHit` |
-| `EgPopupExpandScale` | `AdaptiveInteractiveThreshold = 0.97f`、`PageRevealDurationMs = 260`、`PageRevealInteractiveThreshold = 0.90f`；**非等比展开**：`EgExpandPose` 含 `scaleX` / `scaleY`（兼容字段 `scale = sqrt(scaleX*scaleY)`），高度用 easeOutCubic 领先拉长、宽度用 smoothstep 滞后跟上（`p=0` 原卡尺寸，`p=1` 两向到达 `coverScale = max(hostW/cardW, hostH/cardH)` 铺满宿主；任意中间进度高度增长比例 > 宽度增长比例，宽高单调不倒退），宿主 `graphicsLayer` 用 `scaleX` / `scaleY`；两阶段：旧内容 `FadeStart 0.04 → ScaledFadeEnd 0.42` 淡出，铺满完成后页面内容按独立 reveal 进度渐显；圆角 `CornerShrinkStart 0.72 → 1`（按几何平均缩放随框架放大）；`scaledContentAlpha/pageContentAlpha/pageContentTranslateY/pageContentScale/pose(...)/layoutSpec(...)`；收起阶段 `CollapseRevealStart = 0.55f` 与 `collapseReveal(progress)`，收起用同一函数按进度反演不跳帧 |
+| `EgPopupExpandScale` | `AdaptiveInteractiveThreshold = 0.97f`、`PageRevealDurationMs = 260`、`PageRevealInteractiveThreshold = 0.90f`；等比展开：`pose()` 中 `scale = 1f + (coverScale - 1f) * p`，`coverScale = max(hostW/cardW, hostH/cardH)`；`EgExpandPose` 的 `scaleX` 与 `scaleY` 字段保留但恒相等（= `scale`），宿主 `graphicsLayer` 用 `pose.scaleX` / `pose.scaleY`；圆角：`CornerShrinkStart = 0.82f`、`CornerRoundnessBoost = 0.30f`；`cornerRoundness(progress) = 1 + 0.30 · smoothstep(p / 0.82)`（p=0 → 1，p≥0.82 → 1.30）；`cornerShrink(progress)`：p≤0.82 → 0，p>0.82 → `1 − (1 − t)²`，`t=(p − 0.82)/0.18`（p=1 → 1）；视觉圆角 `cornerPx = 原始 cornerPx × scale × cornerRoundness(p) × (1 − cornerShrink(p))`：p=0 精确等于原卡圆角（认领不跳变）、p∈[0,0.82] 单调不减、p∈[0.82,1] 单调递减到 0、p=1 精确为 0（全屏方形铺满宿主、不留缝不裁切）；两阶段：旧内容 `FadeStart 0.04 → ScaledFadeEnd 0.42` 淡出，铺满完成后页面内容按独立 reveal 进度渐显；`scaledContentAlpha/pageContentAlpha/pageContentTranslateY/pageContentScale/pose(...)/layoutSpec(...)`；收起阶段 `CollapseRevealStart = 0.55f` 与 `collapseReveal(progress)`，收起用同一函数按进度反演不跳帧 |
 | `EgTokens` | `PopupCorner = 28.dp`、`PopupButtonHeight = 50.dp`、`POPUP_ENTER_MS = 320`、`POPUP_EXIT_MS = 180` |
 | `EgPopupDeckDebug` | `enabled = false`、`listener: ((String) -> Unit)?`、`eventCount`、`lastEvent`、`emit(tag, detail = "")`、`reset()` |
 
@@ -282,13 +282,13 @@ EgEglcPanel(
 | 手势 | 阈值 / 行为 |
 | --- | --- |
 | 横条上拉展开 | 满拖 190dp；松手进度 ≥ 30% 或上甩速度 > 900dp/s 即展开；展开后无收起按钮，返回键先收起 |
-| 展开形变 | 高先拉长：`scaleY` 用 easeOutCubic 领先，`scaleX` 用 smoothstep 滞后，保持 Miuix 柔和圆角与克制弹性；任意中间进度 `scaledHeight/cardH > scaledWidth/cardW`，`p=1` 精确覆盖宿主且圆角收 0，无白边 / 叠字 / 跳帧 |
-| 边缘拉回 | 左滑把最底部活跃卡拉回顶部与右滑镜像：顶卡跟手横移 / 倾斜 / 缩放 / 下沉，预览卡从右侧屏外带 back-out 弹簧滑入（缩放 0.90→1、轻微旋转、抬升与轻微过冲回弹），提交 / 取消同一套弹簧，无叠影 / 闪帧 |
+| 展开形变 | 等比放大：`scale = 1 + (coverScale − 1)·p`，`scaleX` 与 `scaleY` 恒相等；圆角随进度先圆润放大（`cornerRoundness` 1→1.30）后在 `p>0.82` 收缩到 0；`p=1` 精确覆盖宿主、全屏方形铺满不留缝，无白边 / 叠字 / 跳帧 |
+| 边缘拉回 | 左滑把最底部活跃卡升顶，与右滑镜像：底卡留在居中牌堆下层原地居中抬升到顶卡姿态（不再屏外横移预览、不再两卡并排分屏），顶卡跟手横移 / 倾斜 / 缩放 / 下沉；抬升走 back-out 弹簧 `historySpringEase`（约 p≈0.65 峰值≈1.06，轻微过冲 Q 弹），提交 / 取消同一套弹簧，无叠影 / 闪帧 |
 | 卡身上滑关闭 | 上移 ≥ `max(76dp, 顶卡高 × 0.12)` 关闭顶卡（down 不消费，卡内按钮可点） |
 | 卡身横滑切卡 | 越 touchSlop 后 `|dx| ≥ |dy|` 横向优先；阈值 `max(88dp, 屏宽 × 0.18)` 或同向速度 ≥ 900px/s；无目标边界按 34dp 阻尼回弹；无边缘热区；提交弹簧 `dampingRatio = 0.88 / stiffness = 700 / visibilityThreshold = 0.5px`，初速度 clamp 到 `0..3×屏宽/秒`，约 0.25~0.35s 视觉到位即切状态；提交尾段被新手势打断时先落账再开始新手势（`EgEdgeCommitLedger`），不会丢切卡或瞬间跳回；提交后循环切卡：右滑顶卡沉底露出上一张活跃卡、左滑最底部活跃卡升顶（拉回动画与右滑镜像对称、Q 弹），仅 1 张活跃卡时两向均 boundary，已关闭卡永不进入循环 |
 | 点空白 | 调 `hide()` 直接收起整副回宿主正常界面（保留数据与顺序，`isShowing=false`、返回键不消费）；不渲染隐藏界面 / 顶部工具条；再次点「新加」`push()` 时重新展开 |
 | 返回键 | `handleBack()`：展开态先 `collapseExpanded()` 再关顶卡；无卡返回 false 交还系统 |
-| 展开动画 | 顶卡非等比“高先拉长、宽慢跟上”展开（`scaleY` easeOutCubic 领先、`scaleX` smoothstep 滞后，中间进度高度增长比例 > 宽度增长比例）铺满宿主，拖动手势全程显示圆角缩放预览；旧文字 0.04→0.42 淡出只留圆角空卡，**铺满完成后**启动独立 reveal（260ms）渐显页面内容（不重叠双字）；松手回弹首帧不闪回，展开 / 渐显协程可取消；不再铺全屏背景层 |
+| 展开动画 | 顶卡等比放大铺满宿主（`scale = 1 + (coverScale − 1)·p`，`scaleX` 与 `scaleY` 恒相等），拖动手势全程显示圆角缩放预览；旧文字 0.04→0.42 淡出只留圆角空卡，**铺满完成后**启动独立 reveal（260ms）渐显页面内容（不重叠双字）；松手回弹首帧不闪回，展开 / 渐显协程可取消；不再铺全屏背景层 |
 | 展开交互 | `expanded && !collapsing && 进度 ≥ 0.97 && reveal ≥ 0.90` 才启用正文滚动与按钮；牌堆态正文不可滚动（把纵向手势让给上滑关闭）；展开层过渡期（拖起 / 回弹 / 收起）层层保持挂载且拦截全部指针事件，调度器按 EXPANDED PASSIVE，不穿透误触下方卡片 |
 | 多指 / 中断 | 第二指按下或取消 → 当前拖动回弹，不认领动作 |
 
@@ -296,7 +296,7 @@ EgEglcPanel(
 
 | 现象 | 根因 | 修法 |
 | --- | --- | --- |
-| 依赖解析失败：找不到 `top.yukonga.miuix.kmp:*:0.9.5` | 用了 0.7.x 及更早的 maven zip（只含 `com/elegantgeek/egui/**`）；或只配了 Maven Central（只有 `0.9.5-rc06`） | 改用 0.11.1 的自包含 `EGUI-0.11.1-maven.zip`（内含完整上游 Miuix 0.9.5 的 7 个必要模块 Android 产物），只配该本地仓库并声明 `com.elegantgeek.egui:egui:0.11.1`；不再需要 mavenLocal |
+| 依赖解析失败：找不到 `top.yukonga.miuix.kmp:*:0.9.5` | 用了 0.7.x 及更早的 maven zip（只含 `com/elegantgeek/egui/**`）；或只配了 Maven Central（只有 `0.9.5-rc06`） | 改用 0.11.2 的自包含 `EGUI-0.11.2-maven.zip`（内含完整上游 Miuix 0.9.5 的 7 个必要模块 Android 产物），只配该本地仓库并声明 `com.elegantgeek.egui:egui:0.11.2`；不再需要 mavenLocal |
 | 编译过但颜色 / 字体异常或 Host 崩 | 不在 `MiuixTheme` / `EgTheme` 下 | 把 Host / 导航栏 / 面板子树包进 `EgTheme { }` 或 `MiuixTheme { }` |
 | 主题色跟随壁纸变化 / 出现默认动态取色 | 绕过 `EgTheme` 用了 `ThemeController(keyColor = null)` 或平台动态色 | 用 `EgTheme(colorMode, themeColor)` 或 `rememberEgThemeController(...)`；`themeColor` 取 `EgThemeColor` 7 套预设（默认 `Green #36D167`），不传 null |
 | 升级后找不到原来的固定主题色辅助类 | 旧辅助类来自 0.7.x Demo；0.8.0 起已迁入 `:egui` 并按 `Eg*` 命名 | 改用 `EgTheme` / `EgThemeColor` / `EgColorMode` / `egThemeColorAt` / `rememberEgThemeController`，不要自行复制旧 Demo 文件 |
@@ -317,8 +317,9 @@ EgEglcPanel(
 | 上滑关闭的卡片被右滑拉回；全部关闭只剩 1 张活跃卡时，右滑会恢复之前关闭的卡 | 旧实现 `_closed` 参与导航：`canGoPrevious` 检查 `_closed`，`goPrevious` / `previousPreviewCard` / `releaseEdgeTarget(+1)` 优先取 `_closed` | 0.10.1 起关闭即永久移出：`canGoPrevious` / `canGoNext` 只看 `_cards.size > 1`；活跃牌堆改为循环队列（右滑顶卡沉底、左滑底卡升顶），`goPrevious` / `goNext` / `previousPreviewCard` / `nextPreviewCard` / `releaseEdgeTarget` 只操作 `_cards`；`_closed` 仅作 `closedCount` / `closedCards` 只读诊断记录；`EgPopupNavResult.RESTORED` 仅兼容保留不再返回 |
 | 宿主页面出现「关闭最上 / 全部关闭」按钮 | 0.10.x 及更早公开了关闭 API，宿主自行加了按钮 | 0.11.0 起 `dismissTop()` / `dismissCard(id)` / `clear()` / `clearImmediately()` 为 `internal`；宿主页面只留一个「新加卡片」按钮调 `push(...)`，关闭靠卡片内 Cancel·Confirm、上滑手势、返回键，禁止再放关闭按钮 |
 | 全部关闭后重新创建，卡片 id 仍是 3 / 4 | 旧 `nextId` 只增不减 | 0.11.0 起全关或 `clear` / `clearImmediately` 后整副重置 `nextId=1`、清空 `_closed` / `_forward`；`push()` 空牌堆时清残留 `_leaving` 并递增离开 token；新卡从 1 重新编号且不受旧退场计时器影响 |
-| 左滑拉回卡片僵硬线性、没有右滑那种 Q 弹 | 旧 `HISTORY_RESTORE` 顶卡静止、预览卡纯线性平移 | 0.11.0 起左右滑镜像对称：顶卡跟手横移 / 倾斜 / 缩放 / 下沉，预览卡 `historyScale/Y/X/Rotation` 走 back-out 弹簧（0.90→1、轻微旋转与过冲回弹），提交 / 取消同一套弹簧 |
-| 上滑展开像硬邦邦等比放大、缺少 Miuix 氛围 | `EgPopupExpandScale` 旧实现只用单一 `coverScale = max(hw/cw, hh/ch)` 等比缩放 | 0.11.0 起非等比：`scaleY` 用 easeOutCubic 领先拉长、`scaleX` 用 smoothstep 滞后跟上，宿主 `graphicsLayer` 使用 `pose.scaleX` / `pose.scaleY`；展开 / 收起同一函数反演 |
+| 左滑拉回卡片僵硬线性、没有右滑那种 Q 弹；恢复卡沉底跳变 | 旧 `HISTORY_RESTORE` 顶卡静止、预览卡纯线性平移；0.11.0–0.11.1 虽加了镜像跟手与弹簧，但仍做屏外横移预览层 | 0.11.2 起 `HISTORY_RESTORE` 与 `STACK_PREVIOUS` 同构：底卡留在居中牌堆下层原地抬升，`restoreScale/Y/Rotation/X/Dim/Shadow/TintAlpha(p, depth)` 按 `historySpringEase` 从深度基线插值到顶卡姿态；顶卡跟手横移 / 倾斜 / 缩放 / 下沉，后台按 `backgroundParallaxX` 视差；提交 / 取消同一套弹簧 |
+| 左滑时两张卡左右并排、中间露大空隙（分屏观感） | 旧屏外横移预览层把恢复卡带到屏侧，叠加顶卡反移，两卡并排分屏 | 0.11.2 起取消屏外整卡横移预览层，底卡原地居中抬升到顶卡姿态（`layerDepth(depth)` 层级 + `restore*` 插值），无侧滑预览、无并排分屏 |
+| 上滑展开宽高比例不协调 / 边角偏硬 | 0.11.0–0.11.1 曾做宽高不同步的形变；圆角收缩起点偏早、缺圆润度 | 0.11.2 恢复等比：`scale = 1 + (coverScale − 1)·p`，`scaleX` 与 `scaleY` 恒相等；圆角 `cornerRoundness` 1→1.30 更圆润，`cornerShrink` 在 `p>0.82` 后单调收到 0，p=1 全屏方形铺满不留缝；展开 / 收起同一函数反演 |
 | 查不到调试日志 | `EgPopupDeckDebug` 默认静默 | 临时设 `listener = { log(it) }` 或 `enabled = true`，查完还原 |
 | `EgNavigationBar` 没有模糊、底下列表文字清晰透出叠在导航栏上 | `Modifier.layerBackdrop(backdrop)` 挂在包住 `Scaffold` / 导航栏的外层 Box，导航栏自己在捕获层内，Miuix `LayerBackdrop.shouldSkipSampling` 跳过采样并只 `println("Miuix: Skipping backdrop self-sampling...")`；EGUI 的 `fallback` 只认 `backdrop == null \|\| !isRuntimeShaderSupported()`，不感知自采样跳过 | 把 `Modifier.layerBackdrop(backdrop)` 移到 `Scaffold` content lambda 内的内容 Box；`bottomBar` 与 `EgPopupDeckHost` 留在捕获层外；验收跑 `adb logcat -d \| grep -c "Skipping backdrop self-sampling"` 必须为 0 |
 | 编译报 `Unresolved reference 'symbol'` / `'HomeScreen'`（`MiuixIcons.Symbol.*`） | `miuix-ui-android-0.9.5.module` 的 `androidApiElements-published` 不含 `miuix-icons-symbol`（只在 `androidRuntimeElements-published`），编译 classpath 缺失 | 显式加 `implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")`；其余 Miuix 模块仍不单独引入 |
@@ -341,7 +342,7 @@ EgEglcPanel(
 - 主题色固定走 `EgTheme` / `rememberEgThemeController` 的 7 套预设、默认绿 `#36D167`，不提供 Default / 系统壁纸取色；所有组件颜色仍从 `MiuixTheme.colorScheme` 读取，不绕过主题硬编码颜色；只通过 `MiuixTheme(controller = ...)` 插件式覆盖，不改 Miuix 源码。
 - 默认导航栏用 `EgNavigationBar`，只传 `items / selectedIndex / onSelect / modifier / backdrop`；不加样式 / 颜色 / 高度 / 对齐 / 显隐参数；Miuix 原生导航组件完整保留，不用即可、不要删改；`layerBackdrop`、`innerPadding`、`backdrop` 门控按 `A`。
 - 面板是纯 UI：不在组件内读文件、联网、起服务或调原生；文案必须由宿主经 `texts` 注入。
-- 0.11.1 的 SDK 依赖从自包含 `EGUI-0.11.1-maven.zip` 单仓库解析；不单独引入 Miuix、不改 Miuix 坐标版本（唯一例外：`miuix-icons-symbol:0.9.5` 为编译期显式依赖）；仓库不含 Demo / APK；宿主 minSdk < 33 按 `A`。
+- 0.11.2 的 SDK 依赖从自包含 `EGUI-0.11.2-maven.zip` 单仓库解析；不单独引入 Miuix、不改 Miuix 坐标版本（唯一例外：`miuix-icons-symbol:0.9.5` 为编译期显式依赖）；仓库不含 Demo / APK；宿主 minSdk < 33 按 `A`。
 - 版本、坐标、依赖、发布资产以 `R` 的 `README.md` / `BuildConfig` 与 Release 实物为准；未实测写「未实测」，不编造。
 - 不写死机器路径（用 `<…>` 占位）；改宿主已有主题、导航、依赖版本前先说清影响，破坏性操作先问。
 - 测试本 skill 自身（试构建、试跑）开子代理，只带结论回主上下文。
