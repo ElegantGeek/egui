@@ -94,8 +94,8 @@ object EgEdgeGesture {
  *    有 pending 就立即返回切卡方向并作废旧 token，由宿主同步执行 `goNext` / `goPrevious`，再进入新会话；
  * 4. [cancel] 用于回弹 / 取消：作废 pending 与代次。
  *
- * 这样右滑提交后立刻左滑，会先把上一张正式置顶（旧顶卡进入 forward），左滑再照常把 forward 卡从屏外拉回，
- * 不会瞬间跳回旧顶卡，也不会退化成边界 overscroll。
+ * 这样右滑提交后立刻左滑，会先把上一张在循环牌堆内正式切换为顶卡（旧版 forward 暂存已废弃恒空），
+ * 左滑再照常把下一张从牌堆内拉到顶位，不会瞬间跳回旧顶卡，也不会退化成边界 overscroll。
  */
 class EgEdgeCommitLedger {
     /** 待提交方向：+1 上一张（右滑）/ -1 下一张（左滑）/ 0 无。 */
@@ -414,8 +414,11 @@ object EgEdgeDrawPose {
     fun historyRotation(p: Float, dir: Int): Float =
         -dir * HistoryRotationDeg * (1f - historySpringEase(p))
 
-    /** 提交切卡时顶卡滑出屏外的目标行程：完整屏宽。 */
-    fun commitTravel(hostWidth: Float): Float = hostWidth.coerceAtLeast(1f)
+    /**
+     * 提交切卡时顶卡滑出屏外的目标行程：完整屏宽。
+     * 委托 [EgEdgeGesture.commitTravel]，保持单一实现；签名兼容保留。
+     */
+    fun commitTravel(hostWidth: Float): Float = EgEdgeGesture.commitTravel(hostWidth)
 
     private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 }

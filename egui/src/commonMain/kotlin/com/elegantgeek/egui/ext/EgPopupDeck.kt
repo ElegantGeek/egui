@@ -407,8 +407,8 @@ class EgPopupDeckState {
     /** 退场记录代次令牌，每次进入退场旁路单调递增。 */
     private var leaveToken = 0L
 
-    /** 当前仍在牌堆中的卡片（底 → 顶，不包含正在退场的历史卡片）。 */
-    val cards: List<EgPopupCard> get() = _cards
+    /** 当前仍在牌堆中的卡片（底 → 顶，不包含正在退场的历史卡片）。返回当前快照，避免外部持有可变列表。 */
+    val cards: List<EgPopupCard> get() = _cards.toList()
     val count: Int get() = _cards.size
     val isShowing: Boolean get() = !hidden && (_cards.isNotEmpty() || _leaving.isNotEmpty())
     /** 当前最上层卡片。 */
@@ -418,22 +418,31 @@ class EgPopupDeckState {
     val canGoNext: Boolean get() = _cards.size > 1
     val canGoPrevious: Boolean get() = _cards.size > 1
 
-    /** 正在播放退场动画的卡片（关闭中的卡），供宿主继续绘制。 */
+    /**
+     * 正在播放退场动画的卡片（关闭中的卡），供宿主继续绘制。
+     * 自绘宿主低层接线 / 诊断辅助：常规宿主不直接调用（Host 内部已接线）。返回当前快照。
+     */
     val leavingCards: List<EgPopupCard> get() = _leaving.map { it.card }
 
-    /** 已关闭卡片的只读记录（仅诊断日志用，不参与导航 / 恢复；关闭即永久移出）。 */
-    val closedCards: List<EgPopupCard> get() = _closed
+    /** 已关闭卡片的只读记录（仅诊断日志用，不参与导航 / 恢复；关闭即永久移出）。返回当前快照。 */
+    val closedCards: List<EgPopupCard> get() = _closed.toList()
 
-    /** 旧版前方暂存只读 API（兼容保留，恒为空；循环切换不再使用）。 */
-    val forwardCards: List<EgPopupCard> get() = _forward
+    /** 旧版前方暂存只读 API（兼容保留，恒为空；循环切换不再使用）。返回当前快照。 */
+    val forwardCards: List<EgPopupCard> get() = _forward.toList()
 
     /** 退场旁路记录（卡片 + 代次 token），宿主计时器据此绑定代次。 */
     internal val leavingRecords: List<LeaveRecord> get() = _leaving
 
-    /** 该卡当前是否处于退场旁路。 */
+    /**
+     * 该卡当前是否处于退场旁路。
+     * 自绘宿主低层接线 / 诊断辅助：常规宿主不直接调用（Host 内部已接线）。
+     */
     fun isLeaving(id: Long): Boolean = _leaving.any { it.card.id == id }
 
-    /** 该卡退场记录的代次 token；不在退场旁路时返回 null。 */
+    /**
+     * 该卡退场记录的代次 token；不在退场旁路时返回 null。
+     * 自绘宿主低层接线 / 诊断辅助：常规宿主不直接调用（Host 内部已接线）。
+     */
     fun leavingTokenFor(id: Long): Long? = _leaving.firstOrNull { it.card.id == id }?.token
 
     /** 宿主可注册的牌堆事件钩子（用于 EGLC 审计日志）；回调异常不影响牌堆状态机。 */
@@ -537,6 +546,7 @@ class EgPopupDeckState {
                 _leaving.clear()
                 leaveToken++
             }
+            _closed.clear()
             _forward.clear()
             nextId = 1L
         }
@@ -631,6 +641,10 @@ class EgPopupDeckState {
     internal fun clear() {
         val active = _cards.toList()
         abortExpansion()
+        // 与 clearImmediately 对称：先作废旧退场旁路（旧计时器持有的旧 token 一律失效），
+        // 再把本次活跃卡送进退场旁路；最终 _leaving 只包含本次 clear 的活跃卡。
+        leaveToken++
+        _leaving.clear()
         _cards.clear()
         active.forEach { parkLeaving(it, exitToSide = 0) }
         _closed.clear()
@@ -744,6 +758,8 @@ class EgPopupDeckState {
     /**
      * 退场动画结束后由宿主计时器调用。仅当记录仍在且 token 代次匹配、卡片未恢复为 active 时，
      * 才从退场旁路移除；旧代次计时器晚到直接忽略，绝不改动恢复后的卡片。
+     *
+     * 自绘宿主低层接线 / 诊断辅助：常规宿主不直接调用（Host 内部已接线）。
      */
     fun finishLeaving(id: Long, token: Long) {
         val index = _leaving.indexOfFirst { it.card.id == id }
@@ -763,7 +779,11 @@ class EgPopupDeckState {
         }
     }
 
-    /** 横滑认领时调用：把候选目标从退场旁路摘下并复位视觉状态，避免预览与退场副本叠影。 */
+    /**
+     * 横滑认领时调用：把候选目标从退场旁路摘下并复位视觉状态，避免预览与退场副本叠影。
+     *
+     * 自绘宿主低层接线 / 诊断辅助：常规宿主不直接调用（Host 内部已接线）。
+     */
     fun releaseEdgeTarget(dir: Int) {
         val target = if (dir < 0) {
             if (_cards.size > 1) _cards.first() else null

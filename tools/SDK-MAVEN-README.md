@@ -54,7 +54,7 @@ Android 消费方所需的 7 个必要模块，每个都包含根模块元数据
 
 其余第三方依赖（AndroidX、Jetpack Compose、Material Color Utilities、NavigationEvent 等）由宿主的 `google()` / `mavenCentral()` 解析。
 
-## 3. 0.11.0 SDK 要点
+## 3. 0.11.1 SDK 要点
 
 - **完整上游 Miuix + EGUI 插件层**：同一仓库内 Miuix 10 个模块与上游 0.9.5 逐文件一致；`:egui` 只依赖 / 封装 Miuix，做加法，不改 Miuix 源码。
 - **固定主题色（默认绿色）**：`EgTheme` / `rememberEgThemeController` / `EgThemeColor` / `EgColorMode` / `egThemeColorAt(index)`。默认绿色 `#36D167`，共 7 套预设（Green / Blue / Purple / Yellow / Orange / Pink / Teal）；始终以显式 `keyColor` 种子派生配色，不走系统壁纸动态取色（`platformDynamicColors` 路径不可达）。宿主引入 EGUI 后优先调用 `EgTheme`（或使用 `rememberEgThemeController`）。

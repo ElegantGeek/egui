@@ -79,8 +79,12 @@ class EgPopupExpandScaleTest {
         val end = pose(1f)
         assertTrue(abs(nearEnd.scaledHeight - end.scaledHeight) < 1f)
         assertTrue(abs(nearEnd.scaledWidth - end.scaledWidth) < 1f)
-        // 收起只是进度反向：同一函数在 p 处姿态一致，无跳帧
+        // 收起只是进度反向：中间进度姿态严格介于原卡与铺满终点之间，宽高均单调放大
         val p = 0.3f
-        assertEquals(pose(p), pose(1f - (1f - p)))
+        val mid = pose(p)
+        assertTrue(mid.scaleX > 1f && mid.scaleX < coverScale)
+        assertTrue(mid.scaleY > 1f && mid.scaleY < coverScale)
+        assertTrue(mid.scaledWidth > cardW && mid.scaledWidth < cardW * coverScale)
+        assertTrue(mid.scaledHeight > cardH && mid.scaledHeight < cardH * coverScale)
     }
 }

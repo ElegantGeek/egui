@@ -67,9 +67,21 @@ class EgPopupEdgeGestureTest {
     @Test
     fun topAndBackgroundFeedbackAreSymmetricBetweenDirections() {
         val p = 0.5f
-        assertEquals(EgEdgeDrawPose.topScale(p), EgEdgeDrawPose.topScale(p), 1e-6f)
+        // 顶卡缩放：p=0 为 1，p=1 为 1-TopScaleDrop，线性插值且随手势单调递减，与方向无关
+        assertEquals(1f, EgEdgeDrawPose.topScale(0f), 1e-6f)
+        assertEquals(1f - EgEdgeDrawPose.TopScaleDrop, EgEdgeDrawPose.topScale(1f), 1e-6f)
+        assertEquals(1f - EgEdgeDrawPose.TopScaleDrop * p, EgEdgeDrawPose.topScale(p), 1e-6f)
+        assertTrue(EgEdgeDrawPose.topScale(0.8f) < EgEdgeDrawPose.topScale(0.2f))
+        assertEquals(1f - EgEdgeDrawPose.TopScaleDrop, EgEdgeDrawPose.topScale(2f), 1e-6f)
+
         assertEquals(EgEdgeDrawPose.topRotation(p, -1), -EgEdgeDrawPose.topRotation(p, 1), 1e-6f)
-        assertEquals(EgEdgeDrawPose.topY(p), EgEdgeDrawPose.topY(p), 1e-6f)
+
+        // 顶卡下沉：p=0 为 0，p=1 为 TopSettleDp，线性插值且随手势单调递增，p>1 夹取
+        assertEquals(0f, EgEdgeDrawPose.topY(0f), 1e-6f)
+        assertEquals(EgEdgeDrawPose.TopSettleDp, EgEdgeDrawPose.topY(1f), 1e-6f)
+        assertEquals(EgEdgeDrawPose.TopSettleDp * p, EgEdgeDrawPose.topY(p), 1e-6f)
+        assertTrue(EgEdgeDrawPose.topY(0.8f) > EgEdgeDrawPose.topY(0.2f))
+        assertEquals(EgEdgeDrawPose.TopSettleDp, EgEdgeDrawPose.topY(2f), 1e-6f)
 
         // HISTORY_RESTORE 不再把后台视差置零：左右滑走同一套背景跟手与衰减逻辑
         val parallaxHistory = EgEdgeDrawPose.backgroundParallaxX(

@@ -1,4 +1,4 @@
-// EGUI SDK 发布约定：单模块单 artifact（com.elegantgeek.egui:egui:0.6.0）。
+// EGUI SDK 发布约定：单模块单 artifact（com.elegantgeek.egui:egui:0.11.1）。
 // 不复用 Miuix 的 group / url / 签名元数据；不要求 signing 或云端凭据。
 // 本地仓库：rootProject/build/repository/local（仓库名 "local"）；
 // publishToMavenLocal 与 publishAllPublicationsToLocalRepository 任务均由 maven-publish 生成。
