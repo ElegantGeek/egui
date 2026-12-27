@@ -2,7 +2,7 @@
 
 > **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.10.1`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.10.1**（纯度清理 + 公开 API 统一 `Eg*` 前缀；接入 Skill 文档 **V1.8.1**）。
+当前版本：**0.10.1**（纯度清理 + 公开 API 统一 `Eg*` 前缀；接入 Skill 文档 **V1.9.0**）。
 
 ## 架构口径
 
@@ -17,7 +17,7 @@
 | --- | --- |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`）。除 `miuix-ui/build.gradle.kts` 为仓库构建做最小适配（移除 baselineprofile 模块依赖）外，全部文件与上游逐字节一致 |
 | `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.10.1`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.8.1**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.9.0**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
 | `tools/check_egui_architecture.py` | **0.10.1 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
 | `tools/miuix-upstream-0.9.5.sha256` | 上游 Miuix 0.9.5 的 10 个模块全部 1052 个文件的 SHA-256 清单，用于验证 Miuix 未被 EGUI 改动 |
 | `tools/package_egui_maven.py` | 把 `EGUI-0.10.1-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
@@ -118,7 +118,7 @@ Scaffold(
 
 - **`EgPopupDeck` 牌堆**：`rememberEgPopupDeckState()` / `LocalEgPopupDeck` / `EgPopupDeckHost` / `EgPopupCard` / `EgCardRow` / 手势与展开层控制器等，按 Miuix 组件与风格拼造的 EGUI 自有组件；边缘目标枚举统一命名为 `EgEdgeTargetKind`。
 - **`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板**：状态、文案、动作全由宿主注入（`state` / `texts` / 回调），不含文件读写、网络、进程或服务端实现。
-- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.8.1）。
+- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.9.0）。
 
 ## 构建、检查与本地打包
 
