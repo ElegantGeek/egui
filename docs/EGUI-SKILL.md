@@ -1,8 +1,8 @@
 ---
 name: egui
-description: "V1.7.1 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI 插件层 SDK 0.9.0（com.elegantgeek.egui:egui:0.9.0）的 Eg* 组件：完整上游 Miuix 0.9.5 基线 + EGUI 插件层（只做加法、不改 Miuix 源码）；Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定绿色主题（#36D167，7 套预设）、默认液态玻璃底部悬浮导航栏 EgNavigationBar、EgPopupDeck 牌堆、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障、宿主页面装配与版式基线。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于改 SDK / Miuix 源码或发版打包（走 egr）、EGLC 日志（eglc）、EGM MCP（egm）。"
+description: "V1.7.2 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI 插件层 SDK 0.9.0（com.elegantgeek.egui:egui:0.9.0）的 Eg* 组件：完整上游 Miuix 0.9.5 基线 + EGUI 插件层（只做加法、不改 Miuix 源码）；Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定绿色主题（#36D167，7 套预设）、默认液态玻璃底部悬浮导航栏 EgNavigationBar、EgPopupDeck 牌堆、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障、宿主页面装配与版式基线。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于改 SDK / Miuix 源码或发版打包（走 egr）、EGLC 日志（eglc）、EGM MCP（egm）。"
 metadata:
-  version: "1.7.1"
+  version: "1.7.2"
   category: "workflow"
   tags: "egui, sdk, android, compose, miuix, popupdeck, navigation, panel, theme"
   owner: "ElegantGeek"
@@ -27,7 +27,7 @@ metadata:
 - 仓库形态：只交付 SDK；无 Demo / 示例 App / APK。EGUI 插件层只在 `:egui` 做加法，不向 `miuix-*` 写入任何代码或改上游公开 API。
 - 环境：Kotlin 2.5.0 · Compose Multiplatform 1.13 · Miuix 0.9.5 · AGP 9.5.3 · JDK 21 · compileSdk·targetSdk 37；SDK 自身 `minSdk 24`（`egui-native` 26），但 `miuix-blur-android-0.9.5.aar` 声明 `minSdkVersion 33` → 宿主 minSdk < 33 必须按「宿主页面装配」加 `overrideLibrary` 并门控 `LayerBackdrop`；与 EGK 4.0.0（要求 ≥ 26）组合时有效基线 = minSdk 26 + overrideLibrary；仅 Android 目标。
 - 主题色：EGUI 固定预设色，默认绿 `#36D167`；7 套预设：Green `#36D167` / Blue `#3482FF` / Purple `#7C4DFF` / Yellow `#FFB21D` / Orange `#FF5722` / Pink `#E91E63` / Teal `#00BCD4`。SDK 提供 `EgThemeColor`（枚举，`Default = Green`，`All = entries`）、`EgColorMode { System, Light, Dark }`、`egThemeColorAt(index)`（越界回退默认绿）、`rememberEgThemeController(colorMode, themeColor, isDark)`、`EgTheme(colorMode, themeColor, isDark, textStyles, content)`；始终把 `themeColor.color` 作为显式 `keyColor` 传给 `ThemeController`，不读取系统壁纸动态取色（`platformDynamicColors` 不可达）。它是插件式覆盖：内部调用 `MiuixTheme(controller = ...)`，不改 Miuix 源码。
-- 默认导航栏：`EgNavigationBar(items, selectedIndex, onSelect, modifier, backdrop)` + `EgNavItem`，基于 Miuix 液态玻璃材质（`glassPanel` / `GlassMaterials` / `GlassMotion` / `GlassEdgeStrokes` / `GlassShadows`）拼造的底部悬浮胶囊导航栏，选中项与指示器取 `MiuixTheme.colorScheme.primary`（跟随固定主题色）；`backdrop` 传入宿主 `rememberLayerBackdrop` 采样页面层即呈现液态玻璃，`backdrop = null` 回退主题 `surfaceContainer` 实底；`Modifier.layerBackdrop(backdrop)` 只挂 Scaffold content 内层（不得包住导航栏 / `EgPopupDeckHost`，否则自采样跳过，见「宿主页面装配」）。任何宽度都保持底部悬浮形态（最大宽度 480dp 居中 + 16dp 边距 + 系统栏 insets）。上游 Miuix 原生导航组件完整保留、互不冲突；宿主引入 EGUI 后默认用 `EgNavigationBar` 即可。
+- 默认导航栏：`EgNavigationBar(items, selectedIndex, onSelect, modifier, backdrop)` + `EgNavItem`，基于 Miuix 液态玻璃材质（`glassPanel` / `GlassMaterials` / `GlassMotion` / `GlassEdgeStrokes` / `GlassShadows`）拼造的底部悬浮胶囊导航栏（内容全高从胶囊下穿过，不是占位底栏），选中项与指示器取 `MiuixTheme.colorScheme.primary`（跟随固定主题色）；`backdrop` 传入宿主 `rememberLayerBackdrop` 采样页面层即呈现液态玻璃，`backdrop = null` 回退主题 `surfaceContainer` 实底；`Modifier.layerBackdrop(backdrop)` 只挂 Scaffold content 内层（不得包住导航栏 / `EgPopupDeckHost`，否则自采样跳过，见「宿主页面装配」）。任何宽度都保持底部悬浮形态（最大宽度 480dp 居中 + 16dp 边距 + 系统栏 insets）。上游 Miuix 原生导航组件完整保留、互不冲突；宿主引入 EGUI 后默认用 `EgNavigationBar` 即可。
 - 命名边界：Miuix 原组件保持 `top.yukonga.miuix.*` / `Miuix*` / `miuix-*` 原名；EGUI 新增 / 包装后的对外组件统一在 `:egui` 的 `com.elegantgeek.egui.ext`，公开 API 前缀 `Eg*`。
 
 ## 流程（接入线）
@@ -39,10 +39,10 @@ metadata:
 5. **接线牌堆**：根级 `rememberEgPopupDeckState()` 建一次 → `CompositionLocalProvider(LocalEgPopupDeck provides deck)` → 原有内容之后的覆盖 `Box` 挂 `EgPopupDeckHost(state = deck, modifier = …, backdrop = null|LayerBackdrop)`（铺满父容器，无文案参数）→ 宿主自接返回键：`enabled / isBackEnabled = deck.canHandleBack`、`onBack / onBackCompleted = deck.handleBack()`（`BackHandler` / `NavigationBackHandler` 按宿主体系）。出口：空牌堆可编译启动。
 6. **弹卡与操作**：页面 `LocalEgPopupDeck.current`（可空）→ `push(title, subtitle, rows = listOf(EgCardRow(title, subtitle, status, dotColor, statusColor)), badge, cancelText, confirmText, onCancel, onConfirm)` 弹卡并打开排队窗口；`dismissTop()` / `dismissCard(id)` / `clear()` / `clearImmediately()` / `hide()` / `expandTop()` / `collapseExpanded()` / `handleBack()` / `goNext()` / `goPrevious()`；审计接 `deck.onEvent = { action, phase, message, fields -> … }`。`onCancel` / `onConfirm` 只写业务，宿主随后自动 `dismissCard(card.id)`，回调里不要再 dismiss。出口：弹卡、按钮、上滑关闭、横滑切卡、横条上拉展开、点空白收起都走通。
 7. **新加与收起**：宿主正常页放「新加」按钮，点击 `push(...)` 新增一张卡并弹出排队窗口；点击空白由 Host 调 `hide()` 直接收起回正常界面（不保留独立隐藏界面，不渲染顶部控制按钮）；收起后再次点「新加」继续 `push(...)`，原牌堆连同新卡重新召唤出来，数据与顺序保留。出口：新增、点空白收起、再次新加唤出都走通。
-8. **接线默认导航栏**：`Scaffold(bottomBar = { EgNavigationBar(items, selectedIndex, onSelect, backdrop = backdrop) })`；`backdrop`、`layerBackdrop` 放置与 `innerPadding` / `Card` 版式按「宿主页面装配」（捕获层不得包住 `bottomBar` / 导航栏 / `EgPopupDeckHost`；浮层 / 无法采样处 `backdrop = null` 走实底）。宽屏不另加侧栏 / 导轨，保持同一条底部悬浮栏；但上游 Miuix 原生导航组件完整保留，宿主如另行选用它们与 `EgNavigationBar` 互不冲突。若宿主有牌堆同层导航副本，按本 skill「默认底部悬浮导航栏」表的固定规则：牌堆浮层态（`egPopupDeck.isShowing && !egPopupDeck.isExpansionActive`）在 `EgPopupDeckHost` 之后渲染同一条 `EgNavigationBar(backdrop = null)`，展开全屏期间隐藏。出口：导航栏跟随选中态切换并可点击切页。
+8. **接线默认导航栏**：`Scaffold(bottomBar = { EgNavigationBar(items, selectedIndex, onSelect, backdrop = backdrop) })`；`backdrop`、`layerBackdrop` 放置与 `innerPadding` / `Card` 版式按「宿主页面装配」（捕获层不得包住 `bottomBar` / 导航栏 / `EgPopupDeckHost`；内容全高铺满在胶囊下，`innerPadding` 只进滚动 `contentPadding` / 尾部留白，不缩视口；浮层 / 无法采样处 `backdrop = null` 走实底）。宽屏不另加侧栏 / 导轨，保持同一条底部悬浮栏；但上游 Miuix 原生导航组件完整保留，宿主如另行选用它们与 `EgNavigationBar` 互不冲突。若宿主有牌堆同层导航副本，按本 skill「默认底部悬浮导航栏」表的固定规则：牌堆浮层态（`egPopupDeck.isShowing && !egPopupDeck.isExpansionActive`）在 `EgPopupDeckHost` 之后渲染同一条 `EgNavigationBar(backdrop = null)`，展开全屏期间隐藏。出口：导航栏跟随选中态切换并可点击切页。
 9. **接入纯 UI 面板**：按宿主自有数据源构造 `EgEglcPanelState` / `EgEgmPanelState` 与 `EgEglcPanelTexts` / `EgEgmPanelTexts`（全量字段、按当前语言注入），把刷新 / 导出 / 清空 / 启停 / 刷新等动作经回调上抛给宿主实现；组件本身不读文件、不联网、不起服务。出口：面板渲染状态、文案与回调接通。
 10. **调试与自定义原语**：`EgPopupDeckDebug` 默认完全静默，查问题才设 `listener = { … }` 或 `enabled = true`（挂了 listener 走 listener；未挂 listener 且 `enabled = true` 才 `println`）；backdrop 自采样跳过只有 Miuix 的 `println`（关键字见验收，release 未必可见）；只有不用 Host、自绘牌堆 / 手势时才直接消费 `EgDeckTouchRouter` / `EgEdgeGesture` / `EgEdgeDrawPose` / `EgExpandGesture` / `EgPopupExpandScale` / `EgTokens`（阈值见下表）。出口：调试路径或自绘接线明确。
-11. **验收**：构建通过（含 Manifest 合并）；`adb logcat -d | grep -c "Skipping backdrop self-sampling"` 必须为 0（非 0 = 导航栏在 `layerBackdrop` 捕获层内）；真机截图核对：导航栏区域为模糊、底下列表文字不透出叠字，卡片文字不贴 squircle 圆角，首屏内容不被悬浮导航栏遮挡，状态栏 / 导航栏图标可见；按「手势硬参数」核对展开 / 关闭 / 切卡 / 隐藏行为，返回键逐层收起（展开 → 顶卡 → 无卡交还系统）；`EgTheme` 亮 / 暗 / 跟随系统下不取系统壁纸色、默认绿 `#36D167`，切换 7 色即时生效；Miuix 上游组件（含原生导航组件）仍可正常使用、未被 EGUI 改动；真机未测就写「未实测」。出口：验收清单过或列明未测项。
+11. **验收**：构建通过（含 Manifest 合并）；`adb logcat -d | grep -c "Skipping backdrop self-sampling"` 必须为 0（非 0 = 导航栏在 `layerBackdrop` 捕获层内）；真机截图核对：导航栏区域为模糊、内容从胶囊下穿过时呈模糊而非清晰文字叠字，列表滚到底最后一项完整露出不被胶囊挡住，卡片文字不贴 squircle 圆角，状态栏 / 导航栏图标可见；按「手势硬参数」核对展开 / 关闭 / 切卡 / 隐藏行为，返回键逐层收起（展开 → 顶卡 → 无卡交还系统）；`EgTheme` 亮 / 暗 / 跟随系统下不取系统壁纸色、默认绿 `#36D167`，切换 7 色即时生效；Miuix 上游组件（含原生导航组件）仍可正常使用、未被 EGUI 改动；真机未测就写「未实测」。出口：验收清单过或列明未测项。
 12. **交付**：报改动文件、SDK 与 Maven 仓库配置、接线位置、已跑命令与结果、未实测项。出口：用户可复跑。
 
 ## 维护（`V` 变更时）
@@ -168,12 +168,15 @@ fun HostScreen(colorMode: EgColorMode = EgColorMode.System) {
                     .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(inner), // 视口让出 bottomBar（含系统栏 inset），首屏不被悬浮栏压住
-                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.fillMaxSize(), // 视口全高：内容从胶囊下穿过，玻璃才有内容可采样
+                    contentPadding = inner,            // innerPadding 只进 contentPadding：首项避开状态栏、末项可滚出胶囊
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item {
-                        Card(insideMargin = PaddingValues(16.dp)) { // Miuix 0.9.5 CardDefaults.InsideMargin = 0.dp，不传文字贴 squircle 圆角
+                        Card(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            insideMargin = PaddingValues(16.dp), // Miuix 0.9.5 CardDefaults.InsideMargin = 0.dp，不传文字贴 squircle 圆角
+                        ) {
                             // 行内容
                         }
                     }
@@ -188,9 +191,9 @@ fun HostScreen(colorMode: EgColorMode = EgColorMode.System) {
 | --- | --- |
 | backdrop 捕获层 | `Modifier.layerBackdrop(backdrop)` 只挂 `Scaffold` content lambda 的内层 Box；`bottomBar` / `EgNavigationBar` / `EgPopupDeckHost` 必须在捕获层外 |
 | Card 内边距 | Miuix 0.9.5 `CardDefaults.InsideMargin = PaddingValues(0.dp)`；`Card(insideMargin = PaddingValues(16.dp))` 或内容外层加 padding，文字不得贴圆角 |
-| 悬浮栏避让 | Miuix `Scaffold` 的 `bottomBar` 叠在 content 上层；只把 `innerPadding` 当 `contentPadding` 时首屏仍会被悬浮栏压住 → 内容根 / `LazyColumn` modifier 必须 `Modifier.padding(innerPadding)` |
+| 悬浮栏避让 | Miuix `Scaffold` 把 `bottomBar` 叠在 content 上层、不缩 content；`innerPadding` 只作滚动内容 `contentPadding`（`LazyColumn(contentPadding = inner)`）或滚到底部留白（非滚动 `Column.verticalScroll`：顶部 `padding(top = inner.calculateTopPadding())` + 内容末尾 `Spacer(inner.calculateBottomPadding())`）→ 内容全高从胶囊下穿过、末项可滚出胶囊；**不要**把 `Modifier.padding(innerPadding)` 加在内容根 / 列表 modifier（视口被裁在胶囊顶边 = 占位底栏硬切边，非真悬浮） |
 | 系统栏图标 | `enableEdgeToEdge()` 后 `SideEffect` 按当前亮暗设 `WindowInsetsController.isAppearanceLightStatusBars / isAppearanceLightNavigationBars`；`EgTheme` 不自动同步 |
-| 验收截图 | 导航栏呈模糊且下方文字不可读透出、卡片文字不贴圆角、首屏内容与导航栏不重叠、状态栏图标可见 |
+| 验收截图 | 胶囊区域呈模糊（内容穿过时模糊、非清晰文字叠字）、滚到底最后一项完整露出、卡片文字不贴圆角、状态栏图标可见 |
 
 面板 texts 注入（双语自备，字段无默认文案）：
 ```kotlin
@@ -310,7 +313,8 @@ EgEglcPanel(
 | `EgNavigationBar` 没有模糊、底下列表文字清晰透出叠在导航栏上 | `Modifier.layerBackdrop(backdrop)` 挂在包住 `Scaffold` / 导航栏的外层 Box，导航栏自己在捕获层内，Miuix `LayerBackdrop.shouldSkipSampling` 跳过采样并只 `println("Miuix: Skipping backdrop self-sampling...")`；EGUI 的 `fallback` 只认 `backdrop == null \|\| !isRuntimeShaderSupported()`，不感知自采样跳过 | 把 `Modifier.layerBackdrop(backdrop)` 移到 `Scaffold` content lambda 内的内容 Box；`bottomBar` 与 `EgPopupDeckHost` 留在捕获层外；验收跑 `adb logcat -d \| grep -c "Skipping backdrop self-sampling"` 必须为 0 |
 | 编译报 `Unresolved reference 'symbol'` / `'HomeScreen'`（`MiuixIcons.Symbol.*`） | `miuix-ui-android-0.9.5.module` 的 `androidApiElements-published` 不含 `miuix-icons-symbol`（只在 `androidRuntimeElements-published`），编译 classpath 缺失 | 显式加 `implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")`；其余 Miuix 模块仍不单独引入 |
 | `processDebugMainManifest` 报 `uses-sdk:minSdkVersion ... cannot be smaller than version 33`；或用了 blur 的低版本机崩 | `miuix-blur-android-0.9.5.aar` 声明 `minSdkVersion 33`（构建期 AAR 合并约束）；SDK 自身 minSdk 24 不代表宿主可直接合并 | Manifest 加 `<uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />`；运行时 `if (isRuntimeShaderSupported()) rememberLayerBackdrop() else null`，`null` 走 `surfaceContainer` 实底；与 EGK 4.0.0 组合基线 minSdk 26 + overrideLibrary |
-| 卡片文字贴 squircle 圆角、首屏内容与悬浮导航栏重叠、状态栏图标看不见 | Miuix 0.9.5 `CardDefaults.InsideMargin = PaddingValues(0.dp)`；`Scaffold` 的 `bottomBar` 叠在 content 上层，`innerPadding` 只当 `contentPadding` 不避让首屏；`EgTheme` 不同步系统栏图标 | `Card(insideMargin = PaddingValues(16.dp))`（或内容加 padding）；内容根 `Modifier.padding(innerPadding)`；`SideEffect` 按当前亮暗设 `isAppearanceLightStatusBars / isAppearanceLightNavigationBars`（见「宿主页面装配」） |
+| 卡片文字贴 squircle 圆角 / 状态栏图标看不见 | Miuix 0.9.5 `CardDefaults.InsideMargin = PaddingValues(0.dp)`；`EgTheme` 不同步系统栏图标 | `Card(insideMargin = PaddingValues(16.dp))`（或内容加 padding）；`SideEffect` 按当前亮暗设 `isAppearanceLightStatusBars / isAppearanceLightNavigationBars`（见「宿主页面装配」） |
+| 胶囊顶边出现硬裁切线、卡片只露一条 / 像粘在导航栏上，不是真悬浮 | 把 `Modifier.padding(innerPadding)` 加在内容根 / `LazyColumn` modifier，视口被裁在胶囊顶边、胶囊后没有内容可采样（Scaffold 实际把 `bottomBar` 叠在 content 上层，不缩 content）；若再叠加 `backdrop` 被写死 `null`（API ≥ 33 本应走玻璃）、实底 `surfaceContainer` 与 Card 默认背景同色、卡片比胶囊宽，粘连观感被放大 | 内容全高铺满，`innerPadding` 只进滚动 `contentPadding` / 尾部留白（见「宿主页面装配」）；`backdrop` 按 `isRuntimeShaderSupported()` 门控，不写死 `null`；旧设备实底回退时底部内容留白拉开层次 |
 | 想用 Miuix 原生导航组件 / 从旧版迁移找不到 | 0.8.0 曾误做减法；0.9.0 已恢复完整上游 Miuix，导航组件与测试原样保留 | 想用原生组件直接 `import top.yukonga.miuix.kmp.basic.NavigationBar` 等；想用 EGUI 默认导航用 `EgNavigationBar`；两者互不冲突 |
 | 从 0.7.x 升级后找不到 Demo 里的面板演示入口 | 0.8.0 起已移除 Demo / 示例 App，仓库只交付 SDK | 宿主自行用 SDK 公共组件搭建页面；面板直接用 `EgEglcPanel` / `EgEgmPanel` + 自有数据源与 `texts` |
 | 面板编译报错 / 字段缺失 | `EgEglcPanelTexts` 26 字段、`EgEgmPanelTexts` 16 字段无默认文案 | 按当前语言全量注入 texts，`levelLabels` 按级别枚举配齐；不要在组件内硬编码文案 |
@@ -324,7 +328,7 @@ EgEglcPanel(
 - 只用公共 API：不构造 `EgPopupCard`、不碰 internal / private 状态、用了 Host 就别再包一层 `EgDeckTouchRouter`；不编造默认文案、不把 i18n 塞进 SDK。
 - EGUI 接入只按 SDK 实际公共 API 与源码行为对接；SDK 里有什么就对接什么，SDK 有问题就修 SDK 并同步本 skill，不在接入层自造能力。
 - 主题色固定走 `EgTheme` / `rememberEgThemeController` 的 7 套预设、默认绿 `#36D167`，不提供 Default / 系统壁纸取色；所有组件颜色仍从 `MiuixTheme.colorScheme` 读取，不绕过主题硬编码颜色；只通过 `MiuixTheme(controller = ...)` 插件式覆盖，不改 Miuix 源码。
-- 默认导航栏用 `EgNavigationBar`，只传 `items / selectedIndex / onSelect / modifier / backdrop`；不向 `EgNavigationBar` 加样式 / 颜色 / 高度 / 对齐 / 显隐参数。Miuix 原生导航组件完整保留，不用即可、不要删改。`Modifier.layerBackdrop` 只能包 content，不得包住导航栏或 `EgPopupDeckHost`。
+- 默认导航栏用 `EgNavigationBar`，只传 `items / selectedIndex / onSelect / modifier / backdrop`；不向 `EgNavigationBar` 加样式 / 颜色 / 高度 / 对齐 / 显隐参数。Miuix 原生导航组件完整保留，不用即可、不要删改。`Modifier.layerBackdrop` 只能包 content，不得包住导航栏或 `EgPopupDeckHost`。内容全高从胶囊下穿过（`innerPadding` 只进滚动 `contentPadding` / 尾部留白，不缩视口）；`backdrop` 按 `isRuntimeShaderSupported()` 门控，不写死 `null`。
 - 面板是纯 UI：不在组件内读文件、联网、起服务或调原生；文案必须由宿主经 `texts` 注入。
 - 0.9.0 的 SDK 依赖从自包含 `EGUI-0.9.0-maven.zip` 单仓库解析；不单独引入 Miuix、不改 Miuix 坐标版本（唯一例外：`miuix-icons-symbol:0.9.5` 为编译期显式依赖）；仓库不含 Demo / APK。宿主 minSdk < 33 必须 Manifest `tools:overrideLibrary` + 运行时 `isRuntimeShaderSupported()` 门控创建 backdrop，不得无条件 `rememberLayerBackdrop()`。
 - 版本、坐标、依赖、发布资产以 `R` 的 `README.md` / `BuildConfig` 与 Release 实物为准；未实测写「未实测」，不编造。
