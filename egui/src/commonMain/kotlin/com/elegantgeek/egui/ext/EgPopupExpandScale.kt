@@ -80,6 +80,20 @@ object EgPopupExpandScale {
     const val BlendStart: Float = 0.52f
     const val BlendEnd: Float = 0.92f
 
+    /**
+     * 外框在归一化弹簧进度到该值时就已铺满宿主：之后弹簧过冲 / 回摆不再缩放外框（避免边缘露出底页闪一下），
+     * 只由全屏内容的轻微放大回落表现 Q 弹落定。
+     */
+    const val ExpandFrameComplete: Float = 0.92f
+
+    /** 收起阶段全屏页面的淡出区间（进度下降方向：>=Start 全显，<=End 全隐）。 */
+    const val CollapsePageFadeStart: Float = 0.90f
+    const val CollapsePageFadeEnd: Float = 0.62f
+
+    /** 收起阶段缩放态卡内容的淡入区间（进度下降方向：>=Start 隐藏，<=End 全显）。 */
+    const val CollapseCardFadeStart: Float = 0.64f
+    const val CollapseCardFadeEnd: Float = 0.34f
+
     /** 绿色 + 放大：Miuix folmeSpring 弹簧参数（damping / response，轻微过冲 Q 弹）。 */
     const val ExpandSpringDamping: Float = 0.74f
     const val ExpandSpringResponse: Float = 0.36f
@@ -147,6 +161,26 @@ object EgPopupExpandScale {
     fun contentBlendAlpha(progress: Float): Float {
         val p = progress.coerceIn(0f, 1f)
         val t = ((p - BlendStart) / (BlendEnd - BlendStart)).coerceIn(0f, 1f)
+        return smoothstep(t)
+    }
+
+    /**
+     * 收起时全屏页面的透明度（p=1 → 1，p 降到 CollapsePageFadeEnd 时已淡出为 0）。
+     * 先让页面淡化退场，再让缩放态卡内容淡入（见 [collapseCardAlpha]），避免两种排版的文字同时叠影。
+     */
+    fun collapsePageAlpha(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        val t = ((p - CollapsePageFadeEnd) / (CollapsePageFadeStart - CollapsePageFadeEnd)).coerceIn(0f, 1f)
+        return smoothstep(t)
+    }
+
+    /**
+     * 收起时缩放态卡内容的透明度（p 从 CollapseCardFadeStart 降到 CollapseCardFadeEnd 时由 0 淡入到 1）。
+     * 与 [collapsePageAlpha] 区间几乎不重叠：视觉顺序是「页面淡化消失 → 露出卡内容并继续缩回原卡」。
+     */
+    fun collapseCardAlpha(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        val t = ((CollapseCardFadeStart - p) / (CollapseCardFadeStart - CollapseCardFadeEnd)).coerceIn(0f, 1f)
         return smoothstep(t)
     }
 

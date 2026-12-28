@@ -152,6 +152,15 @@ class EgPopupExpandScaleTest {
             prevExpandAlpha = a
         }
 
+        // 收起阶段方向性淡化：页面 p=1→1、p<=0.62 归零；卡内容 p>=0.64 为 0、p<=0.34 为 1。
+        assertEquals(1f, EgPopupExpandScale.collapsePageAlpha(1f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.collapsePageAlpha(EgPopupExpandScale.CollapsePageFadeEnd), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.collapseCardAlpha(1f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.collapseCardAlpha(EgPopupExpandScale.CollapseCardFadeStart), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.collapseCardAlpha(EgPopupExpandScale.CollapseCardFadeEnd), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.collapseCardAlpha(0f), 1e-6f)
+        assertTrue(EgPopupExpandScale.ExpandFrameComplete <= EgPopupExpandScale.BlendEnd + 1e-6f)
+
         // 全屏自适应内容：reveal 0→0、1→1。
         assertEquals(0f, EgPopupExpandScale.pageContentAlpha(0f), 1e-6f)
         assertEquals(1f, EgPopupExpandScale.pageContentAlpha(1f), 1e-6f)
