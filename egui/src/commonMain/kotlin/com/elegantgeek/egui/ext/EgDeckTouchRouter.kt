@@ -24,7 +24,7 @@ enum class EgDeckMode {
 
 /** 触点命中区域。 */
 enum class EgDeckTouchZone {
-    /** 顶部横条：上拉展开，点击不触发空白 toggle。 */
+    /** 顶部横条：轻触 / 短拉回弹，按住上拉；松手时仍越过阈值才展开，点击不触发空白 toggle。 */
     HANDLE,
 
     /** 工具条 / 展开层等可交互区域：PASSIVE，按钮可点，不触发空白 toggle。 */
@@ -69,9 +69,10 @@ data class EgDeckGeometry(
 /** 调度器阈值配置（px）。 */
 data class EgDeckTouchConfig(
     val touchSlopPx: Float,
-    val handleFullDragPx: Float,
-    val handleCommitFraction: Float = EgExpandGesture.CommitFraction,
-    val handleFlingVelocityPx: Float,
+    /** 横条松手提交展开的当前向上行程阈值（px）；只看松手时位置，不看速度。 */
+    val handleCommitDragPx: Float,
+    /** 横条跟手参考行程（px），用于把向上位移归一化为 0..1 拖动进度。 */
+    val handleFollowDragPx: Float,
     val bodyThresholdPx: Float,
     /** 横滑切卡的提交行程阈值（px）。 */
     val edgeThresholdPx: Float = 0f,
@@ -140,11 +141,12 @@ class EgDeckTouchRouter {
     /** 横条 down 认领（Initial pass 已消费 down）。 */
     var onHandleClaim: () -> Unit = {}
 
-    /** 横条拖动进度跟随（0..1）。 */
+    /** 横条拖动进度跟随（0..1，向上行程 / 跟手参考行程；向下拖动为 0）。 */
     var onHandleProgress: (progress: Float) -> Unit = {}
 
     /**
-     * 横条抬手。[committed] 为 true 时承诺展开，否则回弹。
+     * 横条抬手。[committed] 为 true 时当前向上行程达到阈值、提交展开；否则回弹（含轻触 / 短拉 / 拉出后回拉）。
+     * [velocityYPx] 为抬手瞬时 y 轴速度（px/s，向上为负），仅供回弹 / 展开弹簧做初速度。
      */
     var onHandleRelease: (progress: Float, velocityYPx: Float, committed: Boolean) -> Unit = { _, _, _ -> }
 
@@ -183,6 +185,7 @@ class EgDeckTouchRouter {
     private var lastY = 0f
     private var claimed = false
     private var handleProgress = 0f
+    private var handleDragUpPx = 0f
     private var bodyDragUpPx = 0f
     private var edgeDir = 0
     private var edgeInCard = false
@@ -264,6 +267,7 @@ class EgDeckTouchRouter {
                 session = EgDeckSession.HANDLE
                 claimed = true
                 handleProgress = 0f
+                handleDragUpPx = 0f
                 onHandleClaim()
                 EgPopupDeckDebug.emit("claim-handle")
                 return EgDeckTouchDecision(
@@ -327,15 +331,16 @@ class EgDeckTouchRouter {
 
         when (session) {
             EgDeckSession.HANDLE -> {
-                val dy = y - lastY
                 lastY = y
                 // 横条 down 后首次明显为横向、且尚未拉起：结束横条复位，转卡身横滑，不让横条吃掉横向。
-                if (handleProgress <= 0.01f && abs(totalDx) > slop && abs(totalDx) > abs(totalDy)) {
+                if (handleDragUpPx <= slop && abs(totalDx) > slop && abs(totalDx) > abs(totalDy)) {
                     onHandleRelease(handleProgress, 0f, false)
                     startSwipe(totalDx)
                     return
                 }
-                handleProgress = EgExpandGesture.progress(handleProgress, dy, config.handleFullDragPx)
+                // 只跟随「相对按下点的当前向上位移」：向上拉跟随，向下拉回到 0，拉出再拉回自然回落。
+                handleDragUpPx = (startY - y).coerceAtLeast(0f)
+                handleProgress = EgExpandGesture.followProgress(handleDragUpPx, config.handleFollowDragPx)
                 onHandleProgress(handleProgress)
             }
             EgDeckSession.BODY -> {
@@ -402,11 +407,9 @@ class EgDeckTouchRouter {
         if (id != pointerId) return EgDeckRelease(zone, committed = false, dismissed = false, blankToggle = false)
         val release = when (session) {
             EgDeckSession.HANDLE -> {
-                val committed = EgExpandGesture.shouldExpand(
-                    progress = handleProgress,
-                    velocityYPx = velocityYPx,
-                    commitFraction = config.handleCommitFraction,
-                    flingVelocityPx = config.handleFlingVelocityPx,
+                val committed = claimed && EgExpandGesture.shouldExpand(
+                    dragUpPx = handleDragUpPx,
+                    commitDragPx = config.handleCommitDragPx,
                 )
                 onHandleRelease(handleProgress, velocityYPx, committed)
                 EgDeckRelease(zone, committed = committed, dismissed = false, blankToggle = false)
@@ -444,7 +447,7 @@ class EgDeckTouchRouter {
         } ?: ""
         EgPopupDeckDebug.emit(
             "release",
-            "${release.zone} c=${release.committed} d=${release.dismissed} b=${release.blankToggle}$edgeDetail",
+            "${release.zone} c=${release.committed} d=${release.dismissed} b=${release.blankToggle} up=${handleDragUpPx}$edgeDetail",
         )
         resetSession()
         return release
@@ -467,6 +470,7 @@ class EgDeckTouchRouter {
         pointerId = -1
         claimed = false
         handleProgress = 0f
+        handleDragUpPx = 0f
         bodyDragUpPx = 0f
         startX = 0f
         startY = 0f

@@ -8,53 +8,72 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** [EgExpandGesture] 展开进度 / 松手决策 / 触点路由纯函数单测。 */
+/** [EgExpandGesture] 跟手进度 / 位置阈值提交 / 触点路由纯函数单测。 */
 class EgExpandGestureTest {
 
-    private val fullDragPx = 200f
+    private val commitDragPx = 216f
+    private val followDragPx = 384f
     private val cardHeightPx = 600f
     private val handleHeightPx = 44f
-    private val commitFraction = EgExpandGesture.CommitFraction
-    private val flingVelocityPx = 900f
 
-    // ---- progress() ----
+    // ---- followProgress() ----
 
     @Test
-    fun progressRisesOnUpDragAndFallsOnDownDrag() {
-        assertEquals(0.2f, EgExpandGesture.progress(current = 0f, dragDyPx = -40f, fullDragPx = fullDragPx), 1e-6f)
-        assertEquals(0.4f, EgExpandGesture.progress(current = 0.5f, dragDyPx = 20f, fullDragPx = fullDragPx), 1e-6f)
+    fun followProgressFollowsUpDragLinearly() {
+        assertEquals(0.25f, EgExpandGesture.followProgress(96f, followDragPx), 1e-6f)
+        assertEquals(0.5f, EgExpandGesture.followProgress(192f, followDragPx), 1e-6f)
+        assertEquals(1f, EgExpandGesture.followProgress(followDragPx, followDragPx), 1e-6f)
     }
 
     @Test
-    fun progressClampedToZeroToOne() {
-        assertEquals(1f, EgExpandGesture.progress(current = 0.9f, dragDyPx = -200f, fullDragPx = fullDragPx), 1e-6f)
-        assertEquals(0f, EgExpandGesture.progress(current = 0.1f, dragDyPx = 200f, fullDragPx = fullDragPx), 1e-6f)
+    fun followProgressClampedToZeroOneAndDownDragIsZero() {
+        assertEquals(0f, EgExpandGesture.followProgress(-80f, followDragPx), 1e-6f)
+        assertEquals(0f, EgExpandGesture.followProgress(0f, followDragPx), 1e-6f)
+        assertEquals(1f, EgExpandGesture.followProgress(followDragPx + 300f, followDragPx), 1e-6f)
     }
 
     @Test
-    fun progressDoesNotDivideByZeroWhenFullDragNonPositive() {
-        // fullDragPx <= 0 兜底按 1px 处理，不抛除零；越界裁剪到 0..1
-        assertEquals(1f, EgExpandGesture.progress(current = 0.5f, dragDyPx = -10f, fullDragPx = 0f), 1e-6f)
-        assertEquals(0f, EgExpandGesture.progress(current = 0.5f, dragDyPx = 10f, fullDragPx = -5f), 1e-6f)
+    fun followProgressDoesNotDivideByZeroWhenFollowDragNonPositive() {
+        assertEquals(1f, EgExpandGesture.followProgress(10f, 0f), 1e-6f)
+        assertEquals(1f, EgExpandGesture.followProgress(10f, -5f), 1e-6f)
+        assertEquals(0f, EgExpandGesture.followProgress(0f, 0f), 1e-6f)
     }
 
-    // ---- shouldExpand() ----
+    // ---- shouldExpand()：只看松手瞬间的当前位移 ----
 
     @Test
-    fun shouldExpandWhenProgressReachesFraction() {
-        assertTrue(EgExpandGesture.shouldExpand(0.30f, 0f, commitFraction, flingVelocityPx))
-        assertTrue(EgExpandGesture.shouldExpand(commitFraction, 0f, commitFraction, flingVelocityPx))
-        assertFalse(EgExpandGesture.shouldExpand(0.29f, 0f, commitFraction, flingVelocityPx))
+    fun shouldExpandOnlyWhenCurrentDragReachesCommitDistance() {
+        assertFalse(EgExpandGesture.shouldExpand(0f, commitDragPx))
+        assertFalse(EgExpandGesture.shouldExpand(commitDragPx - 1f, commitDragPx))
+        assertTrue(EgExpandGesture.shouldExpand(commitDragPx, commitDragPx))
+        assertTrue(EgExpandGesture.shouldExpand(commitDragPx + 80f, commitDragPx))
     }
 
     @Test
-    fun shouldExpandOnFastUpwardFlingOnly() {
-        assertTrue(EgExpandGesture.shouldExpand(0.1f, -1000f, commitFraction, flingVelocityPx))
-        // 向下甩动不触发
-        assertFalse(EgExpandGesture.shouldExpand(0.1f, 1000f, commitFraction, flingVelocityPx))
-        // 速度恰好等于阈值：严格小于才触发
-        assertFalse(EgExpandGesture.shouldExpand(0.1f, -900f, commitFraction, flingVelocityPx))
-        assertTrue(EgExpandGesture.shouldExpand(0.1f, -901f, commitFraction, flingVelocityPx))
+    fun shouldExpandFalseWhenPulledPastThresholdThenReturnedInside() {
+        // 拉出阈值再拉回阈值内：松手位置未达阈值 → 回弹，不提交
+        assertFalse(EgExpandGesture.shouldExpand(commitDragPx - 40f, commitDragPx))
+        assertEquals(minOf(1f, (commitDragPx + 100f) / followDragPx), EgExpandGesture.followProgress(commitDragPx + 100f, followDragPx), 1e-6f)
+        assertEquals((commitDragPx - 40f) / followDragPx, EgExpandGesture.followProgress(commitDragPx - 40f, followDragPx), 1e-6f)
+    }
+
+    @Test
+    fun shouldExpandGuardsNonPositiveCommitDrag() {
+        assertFalse(EgExpandGesture.shouldExpand(-1f, commitDragPx))
+        assertTrue(EgExpandGesture.shouldExpand(1f, 0f))
+        assertTrue(EgExpandGesture.shouldExpand(1f, -10f))
+    }
+
+    // ---- 常量 ----
+
+    @Test
+    fun gestureConstantsMatchNewInteraction() {
+        assertEquals(72f, EgExpandGesture.CommitDrag.value, 0.001f)
+        assertEquals(128f, EgExpandGesture.FollowDrag.value, 0.001f)
+        assertEquals(10f, EgExpandGesture.TapBounceLift.value, 0.001f)
+        assertTrue(EgExpandGesture.FollowDrag > EgExpandGesture.CommitDrag)
+        assertTrue(EgExpandGesture.TapBounceLift.value > 0f)
+        assertTrue(EgExpandGesture.BounceDampingRatio < EgExpandGesture.CommitDampingRatio)
     }
 
     // ---- routeHit() ----

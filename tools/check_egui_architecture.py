@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGUI 0.12.2 架构一致性检查（A–H）。
+"""EGUI 0.13.0 架构一致性检查（A–H）。
 
 架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
 EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
@@ -21,9 +21,9 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   E 牌堆、Tab 转场与纯 UI 面板：EgPopupDeck 公共 API 存在；左滑覆盖式拉回（顶卡冻结 + LayerEdgePreview 预览层）；
     公开 EgTabContent Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变 / 无 fade / 无 SizeTransform）；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
-  G 版本与 Maven 打包：BuildConfig 0.12.2 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  G 版本与 Maven 打包：BuildConfig 0.13.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.11.3），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.12.0），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -160,8 +160,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.12.2"
-SKILL_VERSION = "1.11.3"
+EGUI_VERSION = "0.13.0"
+SKILL_VERSION = "1.12.0"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -183,6 +183,12 @@ DOC_REQUIRED = [
     "EgPopupDeck",
     "EgEdgeTargetKind",
     "EgTheme",
+    "CommitDrag = 72.dp",
+    "FollowDrag = 128.dp",
+    "TapBounceLift = 10.dp",
+    "轻触",
+    "拉回",
+    "Q 弹",
     "EgThemeColor",
     "EgColorMode",
     "EgEglcPanel",
@@ -591,6 +597,43 @@ def group_e() -> None:
         check("CornerShrinkStart: Float = 0.82f" in ex, "圆角收拢推迟到 CornerShrinkStart = 0.82", "CornerShrinkStart 不是 0.82")
     else:
         fail("缺少 EgPopupExpandScale.kt")
+    # 0.13.0 横条交互：轻触 / 短拉 Q 弹回位、按住上拉跟手、松手当前位移 ≥ CommitDrag 才提交；无甩速提交
+    expand_gesture_path = EGUI_EXT / "EgExpandGesture.kt"
+    if expand_gesture_path.is_file():
+        eg_txt = read(expand_gesture_path)
+        eg_must = [
+            "val CommitDrag: Dp = 72.dp", "val FollowDrag: Dp = 128.dp", "val TapBounceLift: Dp = 10.dp",
+            "const val BounceDampingRatio: Float = 0.42f", "const val BounceStiffness: Float = 420f",
+            "const val CommitDampingRatio: Float = 0.72f", "const val CommitStiffness: Float = 220f",
+            "fun followProgress(", "fun shouldExpand(", "dragUpPx >= commitDragPx.coerceAtLeast(1f)",
+        ]
+        miss_eg = [t for t in eg_must if t not in eg_txt]
+        check(not miss_eg, "EgExpandGesture 为轻触回弹 / 跟手 / 当前位移阈值模型（CommitDrag 72dp / FollowDrag 128dp / TapBounceLift 10dp）",
+              f"EgExpandGesture 新模型缺失: {miss_eg}")
+        eg_banned = ["FullDrag", "CommitFraction", "fun progress(", "flingVelocityPx"]
+        hit_eg_banned = [t for t in eg_banned if t in eg_txt]
+        check(not hit_eg_banned, "EgExpandGesture 已移除旧 FullDrag / CommitFraction / FlingVelocity / progress 规则",
+              f"EgExpandGesture 仍残留旧规则: {hit_eg_banned}")
+    else:
+        fail("缺少 EgExpandGesture.kt")
+    router_path = EGUI_EXT / "EgDeckTouchRouter.kt"
+    if router_path.is_file():
+        rt = read(router_path)
+        rt_must = ["handleCommitDragPx", "handleFollowDragPx", "handleDragUpPx", "followProgress(", "shouldExpand(", "startY - y"]
+        miss_rt = [t for t in rt_must if t not in rt]
+        check(not miss_rt, "EgDeckTouchRouter 横条按相对按下点的当前向上位移跟手，并按当前位置阈值提交",
+              f"EgDeckTouchRouter 横条逻辑缺失: {miss_rt}")
+        rt_banned = ["handleFullDragPx", "handleCommitFraction", "handleFlingVelocityPx"]
+        hit_rt_banned = [t for t in rt_banned if t in rt]
+        check(not hit_rt_banned, "EgDeckTouchRouter 已移除旧 handleFullDrag / CommitFraction / FlingVelocity 配置",
+              f"EgDeckTouchRouter 仍残留旧配置: {hit_rt_banned}")
+    else:
+        fail("缺少 EgDeckTouchRouter.kt")
+    deck_must = ["liftAnim", "tapBounceLiftPx", "handleLiftPx", "BounceDampingRatio", "BounceStiffness", "CommitDampingRatio", "CommitStiffness"]
+    miss_deck_expand = [t for t in deck_must if t not in txt]
+    check(not miss_deck_expand, "EgPopupDeckHost 横条：轻触 / 短拉 Q 弹 liftAnim、跟手 liftPx、提交后缩放；展开层位移随 p 收敛",
+          f"EgPopupDeckHost 横条接线缺失: {miss_deck_expand}")
+    check("liftPx() * (1f - pose.progress)" in txt, "展开层跟手抬升按 (1 - progress) 收敛，铺满时无残余位移", "展开层未把 lift 乘以 (1-p) 收敛")
     panel_ok = True
     for p in PANEL_FILES:
         if not p.is_file():
@@ -739,9 +782,9 @@ def group_h() -> None:
         "fadeIn", "fadeOut", "0.965f", "0.985f", "delayMillis", "SizeTransform(clip",
     ] if t in doc_txt]
     check(not bad_expand, "docs/EGUI-SKILL.md 展开 / 左滑描述已更新（等比展开 + 左滑=顶卡冻结覆盖式拉回，无旧 restore* / 非等比）", f"文档残留旧动画表述: {bad_expand}")
-    tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase", "LayerEdgePreview", "slideInHorizontally", "slideOutHorizontally", "scaleOut", "scaleIn", "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms", "底栏固定", "不参与转场", "只包页面主体"]
+    tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase", "LayerEdgePreview", "slideInHorizontally", "slideOutHorizontally", "scaleOut", "scaleIn", "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms", "底栏固定", "不参与转场", "只包页面主体", "CommitDrag = 72dp", "FollowDrag = 128dp", "TapBounceLift = 10dp", "BounceDampingRatio = 0.42f", "BounceStiffness = 420f", "followProgress", "shouldExpand", "Q 弹", "拉出阈值再拉回", "不看甩速"]
     miss_tab_doc = [t for t in tab_req if t not in doc_txt]
-    check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法（EgTabContent 包裹 when，禁止裸 when(selectedTab)）与左滑覆盖拉回说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
+    check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法、左滑覆盖拉回与 0.13.0 横条轻触回弹 / 跟手 / 阈值展开说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
     tab_template_ok = ("Scaffold(" in doc_txt and "bottomBar = {" in doc_txt and "EgTabContent(selectedIndex = page)" in doc_txt
                        and "禁止包 Scaffold / EgNavigationBar" in doc_txt and "底栏固定" in doc_txt)
     check(tab_template_ok, "docs/EGUI-SKILL.md 宿主模板把 EgNavigationBar 固定在 Scaffold bottomBar，EgTabContent 只包页面主体（禁止包 Scaffold / 底栏）",
