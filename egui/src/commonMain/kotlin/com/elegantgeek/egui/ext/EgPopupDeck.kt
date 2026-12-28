@@ -6,7 +6,6 @@ package com.elegantgeek.egui.ext
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -20,10 +19,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,13 +61,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -95,6 +95,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -102,6 +103,9 @@ import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 弹出卡片正文的一行：状态点 + 标题 + 副标题 + 右侧状态。 */
@@ -1100,23 +1104,6 @@ fun EgPopupDeckHost(
         }
     }
 
-    // ---- 卡身上滑「滑动排队」（整卡跟手上移 / 下一张接替 / 松手 Q 弹回位或排队切换；不再关闭卡片）----
-    val queueSettle = remember { Animatable(0f) }
-    var queueDragUpPx by remember { mutableFloatStateOf(0f) }
-    var queueActive by remember { mutableStateOf(false) }
-    var queueDragCardId by remember { mutableStateOf<Long?>(null) }
-    var queueJob by remember { mutableStateOf<Job?>(null) }
-    val queueThresholdPx = EgQueueSwipe.thresholdPx(
-        cardHeightPx = topCardRect?.h ?: 1f,
-        minThresholdPx = with(density) { EgQueueSwipe.ThresholdMin.toPx() },
-    )
-    val queueLiftPx: () -> Float = {
-        if (queueActive) queueDragUpPx else queueSettle.value
-    }
-    val queueProgress: () -> Float = {
-        EgQueueSwipe.progress(queueLiftPx(), queueThresholdPx)
-    }
-
     // ---- 左右边缘横滑切卡（拖动位移 / 回弹 / overscroll 由 draw-phase 容器维护）----
     // 跟手值只在 pointer 回调 / 协程写入，只在 graphicsLayer draw lambda 读取；
     // composition 不读取，pointer move 不重组 Host / 卡片列表 / 预览 / 工具条 / 遮罩。
@@ -1136,7 +1123,6 @@ fun EgPopupDeckHost(
 
     val config = EgDeckTouchConfig(
         touchSlopPx = viewConfiguration.touchSlop,
-        queueThresholdPx = queueThresholdPx,
         edgeThresholdPx = edgeThresholdPx,
     )
     val configHolder = remember { PlainHolder(config) }
@@ -1182,65 +1168,7 @@ fun EgPopupDeckHost(
         clearEdgeDragState()
     }
 
-    // 调度器回调 → 状态 / 动画接线。
-    router.onQueueClaim = {
-        cancelEdgeGesture()
-        // 上滑排队认领：取消未完成的展开 / 收起动画与旧队列协程，避免两套动画并发。
-        queueJob?.cancel()
-        queueJob = null
-        resetExpandAnimation()
-        cancelRevealAnimation()
-        queueActive = true
-        queueDragUpPx = 0f
-        queueDragCardId = state.topCard?.id
-    }
-    router.onQueueDrag = { queueDragUpPx = it }
-    router.onQueueRelease = { dragUp, committed ->
-        val top = state.topCard
-        val draggingId = queueDragCardId
-        val canCycle = state.canGoPrevious
-        val h = (topCardRect?.h ?: 1f).coerceAtLeast(1f)
-        queueJob?.cancel()
-        if (committed && top != null && canCycle) {
-            // 达到较长排队阈值：顶卡继续向上滑出屏幕，背景下一张已随拖动升到顶卡姿态；
-            // 滑出完成后循环队列（旧顶卡沉到最底部，新顶卡同帧无缝接管）。
-            queueJob = scope.launch {
-                queueSettle.snapTo(dragUp)
-                queueDragUpPx = 0f
-                queueActive = false
-                queueSettle.animateTo(
-                    h * 1.16f,
-                    tween(EgQueueSwipe.ExitDurationMs, easing = LinearOutSlowInEasing),
-                )
-                if (queueDragCardId == draggingId) {
-                    state.goPrevious()
-                    queueDragCardId = null
-                }
-                queueSettle.snapTo(0f)
-            }
-        } else if (dragUp > 0f) {
-            // 未过阈值 / 只有一张活跃卡：整卡从当前位置 Q 弹回位（与左右滑取消同一弹簧）。
-            queueJob = scope.launch {
-                queueSettle.snapTo(dragUp)
-                queueDragUpPx = 0f
-                queueActive = false
-                queueSettle.animateTo(
-                    0f,
-                    spring(
-                        dampingRatio = EgQueueSwipe.CancelDampingRatio,
-                        stiffness = EgQueueSwipe.CancelStiffness,
-                        visibilityThreshold = 0.5f,
-                    ),
-                )
-                if (queueDragCardId == draggingId) queueDragCardId = null
-                queueSettle.snapTo(0f)
-            }
-        } else {
-            queueActive = false
-            queueDragUpPx = 0f
-            if (queueDragCardId == draggingId) queueDragCardId = null
-        }
-    }
+    // 调度器回调 → 状态 / 动画接线（纵向滑动放行给卡片正文滚动，不在此接线）。
     router.onBlankTap = {
         // 待提交切卡先落账再收起：已提交的切卡不能被空白点击吞掉。
         finalizePendingEdgeCommit()
@@ -1255,12 +1183,6 @@ fun EgPopupDeckHost(
         // 转入横滑切卡前先取消未完成的程序化展开 / 收起动画，避免与横滑并发。
         resetExpandAnimation()
         cancelRevealAnimation()
-        // 新横滑开始时取消未完成的队列滑动动画，避免横滑与纵向排队并发。再取消队列协程并清空姿态。
-        queueJob?.cancel()
-        queueJob = null
-        queueActive = false
-        queueDragUpPx = 0f
-        queueDragCardId = null
         // 摘下候选目标的退场旁路并复位视觉标记，避免目标卡与退场副本同卡叠绘。
         state.releaseEdgeTarget(dir)
         val preview = if (dir < 0) state.nextPreviewCard else state.previousPreviewCard
@@ -1469,8 +1391,6 @@ fun EgPopupDeckHost(
 
             // 牌堆：点击空白直接隐藏整个宿主，返回正常界面。
             Box(modifier = Modifier.fillMaxSize()) {
-                    // 卡身上滑排队位移：跟随手指 / 回弹动画，由宿主统一维护后传给顶卡。
-                    val queueUpOffsetPx = if (queueActive) -queueDragUpPx else -queueSettle.value
                     // 展开过程中底层牌堆保持原位 / 原 alpha：被不透明的放大卡片自然盖住，不再上移缩小淡出。
                     // 横滑背景视差改挂在“非顶卡 / 非目标卡”的卡片层上，不能再平移整个牌堆容器，
                     // 否则即将被扶正的栈内后卡也会被带偏，造成偏移、裁边和提交时跳回居中。
@@ -1511,9 +1431,6 @@ fun EgPopupDeckHost(
                                     isTop = isTop,
                                     isLeaving = isLeaving,
                                     state = state,
-                                    queueUpOffsetPx = if (card.id == queueDragCardId) queueUpOffsetPx else 0f,
-                                    isQueueDragging = card.id == queueDragCardId,
-                                    queueProgress = queueProgress,
                                     toHostRect = toHostRect,
                                     onCardGeometry = {
                                         if (isTop) {
@@ -1616,9 +1533,6 @@ private fun EgPopupCardItem(
     isTop: Boolean,
     isLeaving: Boolean,
     state: EgPopupDeckState,
-    queueUpOffsetPx: Float,
-    isQueueDragging: Boolean,
-    queueProgress: () -> Float,
     toHostRect: (LayoutCoordinates) -> EgDeckRect?,
     onCardGeometry: (EgDeckRect) -> Unit,
     onHandleGeometry: (EgDeckRect) -> Unit,
@@ -1736,10 +1650,6 @@ private fun EgPopupCardItem(
         (1f - enterProgress) * card.enterFrom * cardWidthPx * 0.42f
     }
 
-    val upOffsetPx = queueUpOffsetPx
-    // 上滑排队：背景下一张（depth1）随拖动进度从深度姿态连续抬到顶卡姿态，提交后无缝接管。
-    val queueNextProgress = if (!isTop && !isLeaving && depth == 1) queueProgress() else 0f
-
     // 侧向滑出位移仅在退场旁路生效；屏外退场副本保持屏外零透明度，不重播侧滑退场。
     val sideExitX = when {
         exiting && card.parkedOffscreen -> card.exitToSide * cardWidthPx * 1.15f
@@ -1765,7 +1675,7 @@ private fun EgPopupCardItem(
             }
         }
         !isLeaving && clampedDepth > 0 -> {
-            { (1f - poseDim) * EgEdgeDrawPose.DepthTintStrength * (1f - queueNextProgress) }
+            { (1f - poseDim) * EgEdgeDrawPose.DepthTintStrength }
         }
         else -> null
     }
@@ -1849,30 +1759,25 @@ private fun EgPopupCardItem(
                     isEdgeTarget -> with(density) {
                         EgEdgeDrawPose.targetY(p, depth).dp.toPx()
                     }
-                    else -> with(density) { poseOffset.toPx() * (1f - queueNextProgress) }
+                    else -> with(density) { poseOffset.toPx() }
                 }
                 val edgeScale = when {
                     isHistoryEdge -> 1f
                     isEdgeTop -> EgEdgeDrawPose.topScale(p)
                     isEdgeTarget -> EgEdgeDrawPose.targetScale(p, depth)
-                    else -> poseScale + (1f - poseScale) * queueNextProgress
+                    else -> poseScale
                 }
                 val edgeRotation = when {
                     isHistoryEdge -> 0f
                     isEdgeTop -> EgEdgeDrawPose.topRotation(p, edgeHolder.direction)
                     isEdgeTarget -> EgEdgeDrawPose.targetRotation(p, depth)
-                    else -> if (isTop) 0f else depthRotation * (1f - queueNextProgress)
-                }
-                val queueTopScale = if (isQueueDragging && isTop && !isLeaving) {
-                    EgQueueSwipe.topScale(queueProgress())
-                } else {
-                    1f
+                    else -> if (isTop) 0f else depthRotation
                 }
                 translationX = edgeX + enterTranslationX + sideExitX
-                translationY = edgeY + enterTranslationY + upOffsetPx
+                translationY = edgeY + enterTranslationY
                 rotationZ = edgeRotation
-                scaleX = edgeScale * enterScale * queueTopScale
-                scaleY = edgeScale * enterScale * queueTopScale
+                scaleX = edgeScale * enterScale
+                scaleY = edgeScale * enterScale
                 // 整卡 layer alpha 只服务于真正的退场 / 进场动画；后台压暗走卡面颜色混合，不再让整卡透出背景。
                 // 多卡横滑期间背景卡保持整卡可见（alpha 不变），姿态连续由 depth 弹簧 + 衰减视差保证。
                 val baseAlpha = if (direct) 1f else alpha
@@ -1930,11 +1835,12 @@ private fun EgPopupCardSurface(
         modifier = modifier
             .fillMaxWidth(0.94f)
             .widthIn(max = 420.dp)
-            .heightIn(max = 590.dp),
+            .aspectRatio(EgTokens.PopupCardAspectRatio),
     ) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight()
                 .then(shadowModifier),
             cornerRadius = EgTokens.PopupCorner,
             insideMargin = PaddingValues(0.dp),
@@ -1970,7 +1876,7 @@ private fun EgPopupCardSurface(
                     expanded = false,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false),
+                        .weight(1f),
                     onCancel = onCancel,
                     onConfirm = onConfirm,
                     interactive = interactive,
@@ -1999,24 +1905,12 @@ private fun EgPopupCardSurface(
                 size = EgTokens.PopupCloseButtonSize,
                 fill = Color(0x66FF5A52),
             ) {
-                Canvas(modifier = Modifier.size(13.dp)) {
-                    val stroke = 1.9.dp.toPx()
-                    val glyph = Color.White.copy(alpha = 0.95f)
-                    drawLine(
-                        color = glyph,
-                        start = Offset(size.width * 0.22f, size.height * 0.22f),
-                        end = Offset(size.width * 0.78f, size.height * 0.78f),
-                        strokeWidth = stroke,
-                        cap = StrokeCap.Round,
-                    )
-                    drawLine(
-                        color = glyph,
-                        start = Offset(size.width * 0.78f, size.height * 0.22f),
-                        end = Offset(size.width * 0.22f, size.height * 0.78f),
-                        strokeWidth = stroke,
-                        cap = StrokeCap.Round,
-                    )
-                }
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                    contentDescription = closeDesc,
+                    tint = Color.White.copy(alpha = 0.95f),
+                    modifier = Modifier.size(14.dp),
+                )
             }
         }
     }
@@ -2121,12 +2015,13 @@ private fun EgPopupCardContent(
                 .height(1.dp)
                 .background(colors.dividerLine),
         )
-        // 可滚动正文行：普通卡片关闭滚动以把上滑留给关闭手势；展开窗口正常滚动。
+        // 可滚动正文行：牌堆态与展开态均可上下滑动滚动卡片内容（上滑不再关闭 / 移动整张卡片）；
+        // 仅交互受限（展开过渡 / 拉回预览）时禁用滚动。
         Column(
             modifier = Modifier
-                .then(if (expanded) Modifier.weight(1f) else Modifier.weight(1f, fill = false))
+                .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState(), enabled = expanded && interactive)
+                .verticalScroll(rememberScrollState(), enabled = interactive)
                 .padding(horizontal = 6.dp, vertical = 6.dp),
         ) {
             card.rows.forEachIndexed { i, row ->

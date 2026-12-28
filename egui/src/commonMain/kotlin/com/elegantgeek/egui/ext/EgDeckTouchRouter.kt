@@ -9,7 +9,7 @@ package com.elegantgeek.egui.ext
 
 /** 牌堆当前所处交互模式，决定调度器是否仲裁触摸。 */
 enum class EgDeckMode {
-    /** 牌堆态：卡身上滑排队 / 左右横滑切卡 / 空白 toggle 由调度器仲裁；横条与关闭按钮区域放行给按钮。 */
+    /** 牌堆态：卡身纵向滑动放行给卡内正文滚动，横向拖动由调度器认领切卡，空白 toggle 收起 / 恢复。 */
     STACK,
 
     /** 已被空白点击收起：整屏视为空白，抬手 toggle 恢复，不销毁卡片与顺序。 */
@@ -24,13 +24,13 @@ enum class EgDeckMode {
 
 /** 触点命中区域。 */
 enum class EgDeckTouchZone {
-    /** 顶部横条区域（含右上角玻璃关闭按钮）：静态被动，不响应上滑 / 轻触手势，放行给关闭按钮点击。 */
+    /** 顶部横条区域（含右上角玻璃关闭按钮）：静态被动，不响应手势，放行给关闭按钮点击。 */
     HANDLE,
 
     /** 工具条 / 展开层等可交互区域：PASSIVE，按钮可点，不触发空白 toggle。 */
     TOOLBAR,
 
-    /** 卡片身体：上滑滑动排队（较长比例），左右滑切卡；down 不消费以保证卡内按钮可点。 */
+    /** 卡片身体：纵向滑动不认领，放行给卡内正文滚动；横向主轴认领为左右切卡；down 不消费以保证按钮可点。 */
     BODY,
 
     /** 卡片之外的遮罩空白：抬手 toggle 收起 / 恢复。 */
@@ -69,8 +69,6 @@ data class EgDeckGeometry(
 /** 调度器阈值配置（px）。 */
 data class EgDeckTouchConfig(
     val touchSlopPx: Float,
-    /** 卡身向上滑动排队切换阈值（px）；按顶卡高度 0.38 的较长比例计算，只看松手时当前行程。 */
-    val queueThresholdPx: Float,
     /** 横滑切卡的提交行程阈值（px）。 */
     val edgeThresholdPx: Float = 0f,
     /** 横滑切卡方向正确的甩动速度阈值（px/s）；行程未达标时速度足够快也提交。 */
@@ -105,8 +103,6 @@ data class EgEdgeRelease(
 /** 一次抬手会话的结果摘要，供测试 / 调试断言。 */
 data class EgDeckRelease(
     val zone: EgDeckTouchZone,
-    /** 卡身向上滑动松手是否承诺「滑动排队」切到下一张。 */
-    val queueCommitted: Boolean,
     /** 本次抬手是否触发了空白 toggle。 */
     val blankToggle: Boolean,
     /** 边缘横滑抬手结果；非边缘会话为 null。 */
@@ -124,25 +120,14 @@ private enum class EgDeckSession {
 
 /**
  * 牌堆触摸纯状态机：接收合成 / 真实的 down → move* → up 序列，输出命中分类与仲裁决策，
- * 并通过回调把展开 / 关闭 / toggle 动作交给宿主执行。
+ * 并通过回调把横滑 / 空白 toggle 动作交给宿主执行。
  *
+ * 卡身纵向滑动永不认领、永不消费：交给卡片内部 `verticalScroll` 滚动正文。
  * 坐标约定：x / y 为宿主局部坐标（px）；增量 dy 向上为负；速度向上为负。
  */
 class EgDeckTouchRouter {
 
     // ---- 宿主接线回调（Compose 侧注入；测试可直接挂到状态对象上）----
-
-    /** 卡身上滑越过 slop 认领（滑动排队）。 */
-    var onQueueClaim: () -> Unit = {}
-
-    /** 卡身向上拖动跟随（相对按下点的当前向上行程，px，非负）。 */
-    var onQueueDrag: (dragUpPx: Float) -> Unit = {}
-
-    /**
-     * 卡身向上滑动抬手。[committed] 为 true 时当前向上行程达到较长排队阈值，提交排队切到下一张；
-     * 否则 Q 弹回位。松手只按当前位置判定，不看速度。
-     */
-    var onQueueRelease: (dragUpPx: Float, committed: Boolean) -> Unit = { _, _ -> }
 
     /** 空白抬手（位移 ≤ slop）触发 toggle。 */
     var onBlankTap: () -> Unit = {}
@@ -168,7 +153,6 @@ class EgDeckTouchRouter {
     private var startX = 0f
     private var startY = 0f
     private var claimed = false
-    private var queueDragUpPx = 0f
     private var edgeDir = 0
     private var edgeInCard = false
     private var edgeTraveled = 0f
@@ -245,7 +229,7 @@ class EgDeckTouchRouter {
                 )
             }
             EgDeckTouchZone.HANDLE -> {
-                // 横条区域不再有任何上滑 / 轻触交互；被动放行给右上角玻璃关闭按钮点击。
+                // 横条区域没有任何手势；被动放行给右上角玻璃关闭按钮点击。
                 session = EgDeckSession.PASSIVE
                 EgPopupDeckDebug.emit("down", "handle-passive")
                 return EgDeckTouchDecision(
@@ -292,7 +276,7 @@ class EgDeckTouchRouter {
         }
     }
 
-    /** move：跟进会话，越过 slop 后认领并驱动对应拖动。 */
+    /** move：跟进会话；卡身纵向滑动不认领（交给内部滚动），横向主轴越 slop 才认领切卡。 */
     fun move(
         id: Long,
         x: Float,
@@ -312,25 +296,9 @@ class EgDeckTouchRouter {
                 if (!claimed) {
                     val horizontal = abs(totalDx) >= abs(totalDy)
                     if (horizontal && abs(totalDx) > slop) {
-                        // 横向主轴：认领为卡身横滑切卡（方向由 dx 符号决定）。
+                        // 横向主轴：认领为卡身横滑切卡（方向由 dx 符号决定）；纵向事件全程不消费，留给正文滚动。
                         startSwipe(totalDx)
-                        return
                     }
-                    if (totalDy > slop) {
-                        // 向下滑动：不认领（仅向上滑动排队）。
-                        session = EgDeckSession.PASSIVE
-                        return
-                    }
-                    if (-totalDy > slop) {
-                        claimed = true
-                        queueDragUpPx = (-totalDy).coerceAtLeast(0f)
-                        onQueueClaim()
-                        onQueueDrag(queueDragUpPx)
-                        EgPopupDeckDebug.emit("claim-queue")
-                    }
-                } else {
-                    queueDragUpPx = (-totalDy).coerceAtLeast(0f)
-                    onQueueDrag(queueDragUpPx)
                 }
             }
             EgDeckSession.BLANK -> {
@@ -369,19 +337,12 @@ class EgDeckTouchRouter {
         config: EgDeckTouchConfig,
         velocityXPx: Float = 0f,
     ): EgDeckRelease {
-        if (id != pointerId) return EgDeckRelease(zone, queueCommitted = false, blankToggle = false)
+        if (id != pointerId) return EgDeckRelease(zone, blankToggle = false)
         val release = when (session) {
-            EgDeckSession.BODY -> {
-                val queueCommitted = claimed && EgQueueSwipe.shouldCommit(
-                    dragUpPx = queueDragUpPx,
-                    thresholdPx = config.queueThresholdPx,
-                )
-                if (claimed) onQueueRelease(queueDragUpPx, queueCommitted)
-                EgDeckRelease(zone, queueCommitted = queueCommitted, blankToggle = false)
-            }
+            EgDeckSession.BODY -> EgDeckRelease(zone, blankToggle = false)
             EgDeckSession.BLANK -> {
                 onBlankTap()
-                EgDeckRelease(zone, queueCommitted = false, blankToggle = true)
+                EgDeckRelease(zone, blankToggle = true)
             }
             EgDeckSession.EDGE -> {
                 val canNavigate = edgeCanNavigate(edgeDir)
@@ -398,27 +359,25 @@ class EgDeckTouchRouter {
                 }
                 // 横滑会话不触发空白 toggle。
                 val edgeRelease = EgEdgeRelease(edgeDir, edgeTraveled, canNavigate, committed, velocityXPx)
-                EgDeckRelease(zone, queueCommitted = false, blankToggle = false, edge = edgeRelease)
+                EgDeckRelease(zone, blankToggle = false, edge = edgeRelease)
             }
-            else -> EgDeckRelease(zone, queueCommitted = false, blankToggle = false)
+            else -> EgDeckRelease(zone, blankToggle = false)
         }
         val edgeDetail = release.edge?.let {
             " t=${it.traveledPx} n=${it.canNavigate} c=${it.committed}"
         } ?: ""
         EgPopupDeckDebug.emit(
             "release",
-            "${release.zone} q=${release.queueCommitted} b=${release.blankToggle} up=$queueDragUpPx$edgeDetail",
+            "${release.zone} b=${release.blankToggle}$edgeDetail",
         )
         resetSession()
         return release
     }
 
-    /** 会话被取消（多指 / 中断）：回弹未完成的拖动，不认领任何动作。 */
+    /** 会话被取消（多指 / 中断）：回弹未完成的横滑拖动，不认领任何动作。 */
     fun cancel() {
-        when (session) {
-            EgDeckSession.BODY -> if (claimed) onQueueRelease(queueDragUpPx, false)
-            EgDeckSession.EDGE -> if (claimed) onEdgeRelease(edgeTraveled, edgeDir, false, 0f)
-            else -> Unit
+        if (session == EgDeckSession.EDGE && claimed) {
+            onEdgeRelease(edgeTraveled, edgeDir, false, 0f)
         }
         EgPopupDeckDebug.emit("cancel", "session")
         resetSession()
@@ -428,7 +387,6 @@ class EgDeckTouchRouter {
         session = EgDeckSession.IDLE
         pointerId = -1
         claimed = false
-        queueDragUpPx = 0f
         startX = 0f
         startY = 0f
         edgeDir = 0
@@ -441,7 +399,7 @@ class EgDeckTouchRouter {
         if (edgeDir > 0) totalDx.coerceAtLeast(0f) else (-totalDx).coerceAtLeast(0f)
 
     /**
-     * 从卡身 / 横条会话转入横滑切卡会话：方向由 dx 符号决定
+     * 从卡身会话转入横滑切卡会话：方向由 dx 符号决定
      *（右滑 dx>0 = 上一张 +1，左滑 dx<0 = 下一张 -1）。
      */
     private fun startSwipe(totalDx: Float) {

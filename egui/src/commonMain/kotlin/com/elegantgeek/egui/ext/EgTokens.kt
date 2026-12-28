@@ -27,6 +27,9 @@ object EgTokens {
     val PopupHandleVisualWidth: Dp = 36.dp
     val PopupHandleVisualHeight: Dp = 4.dp
 
+    /** 牌堆卡片宽高比（宽 / 高，扑克牌竖版比例 ≈ 0.70）；卡片按此比例做长，正文在卡内纵向滚动。 */
+    const val PopupCardAspectRatio: Float = 0.70f
+
     /** 卡片右上角玻璃关闭按钮直径（dp）。 */
     val PopupCloseButtonSize: Dp = 30.dp
 
