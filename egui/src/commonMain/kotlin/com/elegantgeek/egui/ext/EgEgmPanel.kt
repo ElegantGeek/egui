@@ -53,7 +53,7 @@ data class EgEgmPanelState(
     val lastRefreshed: String? = null,
 )
 
-/** EGM 面板全部可见文案；字段无默认英文文案，调用方必须按目标语言提供。 */
+/** EGM 面板可见文案；不传时默认使用 [EgStrings.egmPanelTexts] 内置中英文文案，可传自定义覆盖。 */
 @Immutable
 data class EgEgmPanelTexts(
     val statusLabel: String,
@@ -81,7 +81,7 @@ data class EgEgmPanelTexts(
  * 真实连接、端口监听与工具发现均由调用方实现。
  *
  * @param state 面板展示状态。
- * @param texts 面板全部可见文案。
+ * @param texts 面板文案；传 null（默认）时按 [LocalEgLanguage] 使用 SDK 内置中英文文案。
  * @param onStart 启动服务回调。
  * @param onStop 停止服务回调。
  * @param onRefresh 刷新回调。
@@ -90,12 +90,13 @@ data class EgEgmPanelTexts(
 @Composable
 fun EgEgmPanel(
     state: EgEgmPanelState,
-    texts: EgEgmPanelTexts,
+    texts: EgEgmPanelTexts? = null,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val resolvedTexts = texts ?: EgStrings.egmPanelTexts(LocalEgLanguage.current)
     BoxWithConstraints(modifier = modifier) {
         val isWide = maxWidth >= EgPanelWideThreshold
         Column(
@@ -109,7 +110,7 @@ fun EgEgmPanel(
                 ) {
                     StatusCard(
                         state = state,
-                        texts = texts,
+                        texts = resolvedTexts,
                         onStart = onStart,
                         onStop = onStop,
                         onRefresh = onRefresh,
@@ -117,27 +118,27 @@ fun EgEgmPanel(
                     )
                     AddressCard(
                         state = state,
-                        texts = texts,
+                        texts = resolvedTexts,
                         modifier = Modifier.weight(1f),
                     )
                 }
             } else {
                 StatusCard(
                     state = state,
-                    texts = texts,
+                    texts = resolvedTexts,
                     onStart = onStart,
                     onStop = onStop,
                     onRefresh = onRefresh,
                 )
-                AddressCard(state = state, texts = texts)
+                AddressCard(state = state, texts = resolvedTexts)
             }
             if (!state.statusMessage.isNullOrBlank()) {
-                StatusBar(prefix = texts.statusLabel, message = state.statusMessage, isError = false)
+                StatusBar(prefix = resolvedTexts.statusLabel, message = state.statusMessage, isError = false)
             }
             if (!state.error.isNullOrBlank()) {
-                StatusBar(prefix = texts.errorLabel, message = state.error, isError = true)
+                StatusBar(prefix = resolvedTexts.errorLabel, message = state.error, isError = true)
             }
-            ToolsCard(state = state, texts = texts)
+            ToolsCard(state = state, texts = resolvedTexts)
         }
     }
 }

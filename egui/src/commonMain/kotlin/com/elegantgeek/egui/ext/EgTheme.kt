@@ -5,6 +5,7 @@
 package com.elegantgeek.egui.ext
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -81,7 +82,7 @@ fun rememberEgThemeController(
 /**
  * EGUI 固定主题色主题壳：等价于 `MiuixTheme(controller = rememberEgThemeController(...))`。
  *
- * 宿主只需调用 [EgTheme] 即可锁定固定主题色（默认绿色 `#36D167`，7 套预设），
+ * 宿主只需调用 [EgTheme] 即可锁定固定主题色（默认绿色 `#36D167`，7 套预设）与可选内置语言（[language]，默认跟随 [LocalEgLanguage]），
  * 不会走上游 Miuix 的系统壁纸动态取色。
  */
 @Composable
@@ -90,11 +91,15 @@ fun EgTheme(
     themeColor: EgThemeColor = EgThemeColor.Default,
     isDark: Boolean? = null,
     textStyles: TextStyles = MiuixTheme.textStyles,
+    language: EgLanguage? = null,
     content: @Composable () -> Unit,
 ) {
-    MiuixTheme(
-        controller = rememberEgThemeController(colorMode, themeColor, isDark),
-        textStyles = textStyles,
-        content = content,
-    )
+    val resolvedLanguage = language ?: LocalEgLanguage.current
+    CompositionLocalProvider(LocalEgLanguage provides resolvedLanguage) {
+        MiuixTheme(
+            controller = rememberEgThemeController(colorMode, themeColor, isDark),
+            textStyles = textStyles,
+            content = content,
+        )
+    }
 }

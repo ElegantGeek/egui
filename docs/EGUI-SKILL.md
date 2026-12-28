@@ -1,8 +1,8 @@
 ---
 name: egui
-description: "V1.12.1 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI 插件层 SDK 0.13.1（com.elegantgeek.egui:egui:0.13.1）的 Eg* 组件：完整上游 Miuix 0.9.5 基线 + EGUI 插件层（只做加法、不改 Miuix 源码）；Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定绿色主题（#36D167，7 套预设）、默认液态玻璃底部悬浮导航栏 EgNavigationBar、Tab 页面转场 EgTabContent、EgPopupDeck 牌堆、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障、宿主页面装配与版式基线（只放一个「新加卡片」按钮，关闭 API 收口为 internal）。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgTabContent、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于改 SDK / Miuix 源码或发版打包（走 egr）、EGLC 日志（eglc）、EGM MCP（egm）。"
+description: "V1.13.0 · 在 Android / Compose Multiplatform 工程接入并使用 EGUI 插件层 SDK 0.14.0（com.elegantgeek.egui:egui:0.14.0）的 Eg* 组件：完整上游 Miuix 0.9.5 基线 + EGUI 插件层（只做加法、不改 Miuix 源码）；Gradle 依赖（自包含 Maven 仓库单坐标）、EgTheme 固定绿色主题（#36D167，7 套预设）、默认液态玻璃底部悬浮导航栏 EgNavigationBar、Tab 页面转场 EgTabContent、EgPopupDeck 牌堆、EgEglcPanel / EgEgmPanel 纯 UI 面板接入与排障、宿主页面装配与版式基线（只放一个「新加卡片」按钮，关闭 API 收口为 internal；内置 EgLanguage 中英文切换与默认中英文文案；所有弹窗只走 EgPopupDeck）。触发词：EGUI、EGUI SDK、接入 EGUI、EgPopupDeck、EgNavigationBar、EgTabContent、EgNavItem、EgEglcPanel、EgEgmPanel、EgTheme、EgThemeColor、弹出卡片牌堆、EGLC 面板、EGM 面板。仅当涉及 EGUI SDK 的接入、使用、排障或版本同步时使用；不用于改 SDK / Miuix 源码或发版打包（走 egr）、EGLC 日志（eglc）、EGM MCP（egm）。"
 metadata:
-  version: "1.12.1"
+  version: "1.13.0"
   category: "workflow"
   tags: "egui, sdk, android, compose, miuix, popupdeck, navigation, panel, theme"
   owner: "ElegantGeek"
@@ -10,39 +10,42 @@ metadata:
 
 # EGUI — 接入与使用 EGUI 插件层 SDK
 
-职责边界：这是 EGUI 插件层 SDK 的接入与使用手册。EGUI 固定以**完整上游 Miuix 0.9.5** 为基线（同仓库原封不动保存，只做加法，不改 Miuix 源码/组件/测试），在同一仓库里以独立的 `:egui` 模块提供插件式上层组件：`EgPopupDeck` 牌堆、固定主题色 `EgTheme`（默认绿色 `#36D167`，7 套预设，不走系统壁纸动态取色）、默认液态玻璃底部悬浮导航栏 `EgNavigationBar`、Tab 页面转场 `EgTabContent`、纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`，以及原有 `Eg*` 手势与展开原语（`com.elegantgeek.egui.ext`，`com.elegantgeek.egui:egui:0.13.1`）。按 SDK 实际公共 API 在宿主工程完成依赖、主题色、接线、弹卡、导航栏、面板、文案与排障；仅 Android 目标。SDK 里有什么就对接什么，API 或行为异常以 SDK 源码与实物为准。
+职责边界：这是 EGUI 插件层 SDK 的接入与使用手册。EGUI 固定以**完整上游 Miuix 0.9.5** 为基线（同仓库原封不动保存，只做加法，不改 Miuix 源码/组件/测试），在同一仓库里以独立的 `:egui` 模块提供插件式上层组件：`EgPopupDeck` 牌堆、固定主题色 `EgTheme`（默认绿色 `#36D167`，7 套预设，不走系统壁纸动态取色）、默认液态玻璃底部悬浮导航栏 `EgNavigationBar`、Tab 页面转场 `EgTabContent`、纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`，以及原有 `Eg*` 手势与展开原语（`com.elegantgeek.egui.ext`，`com.elegantgeek.egui:egui:0.14.0`）。按 SDK 实际公共 API 在宿主工程完成依赖、主题色、接线、弹卡、导航栏、面板、文案与排障；仅 Android 目标。SDK 里有什么就对接什么，API 或行为异常以 SDK 源码与实物为准。
 
 ## 键
 
 - `H` = 宿主工程根；未给先问或读上下文，缺省用占位，不猜。
 - `R` = EGUI 源码仓库根（`https://github.com/ElegantGeek/egui`，本地 clone 则用本地路径）；查 EGUI SDK 读 `R/README.md`、`R/docs/EGUI-SKILL.md` 与 `R/egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/`；查上游 Miuix 源码读同仓库 `R/miuix-*/`（与上游 0.9.5 逐文件一致）。
-- `V` = SDK 版本，基线 `0.13.1`；宿主 / prompt / `R` 出现其他版本号或冲突 → 以 `R` 的 `README.md` 与 Release 实物为准，先同步本 skill 再执行，不按 prompt 直接改坐标。
+- `V` = SDK 版本，基线 `0.14.0`；宿主 / prompt / `R` 出现其他版本号或冲突 → 以 `R` 的 `README.md` 与 Release 实物为准，先同步本 skill 再执行，不按 prompt 直接改坐标。
 - `A` = 「宿主页面装配」契约：捕获层边界 / 内容全高 + `innerPadding` 用法 / `Card insideMargin` / 系统栏图标 / minSdk `overrideLibrary` + `backdrop` 门控。
 
-## 事实快照（EGUI 插件层 SDK 0.13.1）
+## 事实快照（EGUI 插件层 SDK 0.14.0）
 
 - 架构：同一仓库 = **完整上游 Miuix 0.9.5 基线**（10 个 `miuix-*` 模块，`top.yukonga.miuix.*` / `Miuix*` / `miuix-*` 原命名、原功能，含上游 `NavigationBar` / `NavigationRail` / `GlassNavigationBar` / `GlassNavigationRail` 等全部组件与测试；上游完整性校验见 `R/tools/miuix-upstream-0.9.5.sha256`） + 独立 **EGUI 插件层** `:egui`（`com.elegantgeek.egui.*` / `Eg*`，只做加法，不改不删 Miuix）。仓库只含这 10 个 `miuix-*` 与 `:egui`，无其它模块 / Demo / APK；公开顶层类型与函数统一 Eg 前缀（含 `EgEdgeTargetKind`）。
-- 坐标：`com.elegantgeek.egui:egui:0.13.1`（KMP 根；Gradle 经 `.module` 的 `available-at` 解析到 `egui-android:0.13.1`，含 `-sources.jar`）。
-- 获取与仓库形态：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.13.1> 或 `EGUI-0.13.1-maven.zip`。**该 zip 是自包含本地 Maven 仓库**：同时包含 `com/elegantgeek/egui/**`（`egui` + `egui-android`）与**完整上游 Miuix 0.9.5** 的 7 个必要模块（`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass` 的根元数据 + `-android` AAR，未经任何删改）。解压一个目录、宿主只配该本地仓库 + 声明单坐标即可解析全部依赖，**不需要 mavenLocal，不需要手工发布 Miuix**。源码仓重新打包 / 发布走 egr（见 `R/README.md`）。
-- 传递依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.5`（api）、`miuix-blur:0.9.5`（api，暴露 `Backdrop` 等公开类型）、`miuix-glass:0.9.5`（api，完整上游玻璃组件可直接使用）、`org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`；经 `miuix-ui-android` / `miuix-blur-android` / `miuix-glass-android` 传递出 `miuix-core-android` / `miuix-squircle-android` / `miuix-material-android` / `miuix-icons-symbol-android`。这些 `0.9.5` 坐标全部在 0.13.1 的 maven zip 内；宿主 `dependencies` 只声明 EGUI 坐标、不改 Miuix 版本；例外：用 `MiuixIcons.Symbol.*` 时显式加 `implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")`（原因见坑表）。
+- 坐标：`com.elegantgeek.egui:egui:0.14.0`（KMP 根；Gradle 经 `.module` 的 `available-at` 解析到 `egui-android:0.14.0`，含 `-sources.jar`）。
+- 获取与仓库形态：GitHub Release <https://github.com/ElegantGeek/egui/releases/tag/v0.14.0> 或 `EGUI-0.14.0-maven.zip`。**该 zip 是自包含本地 Maven 仓库**：同时包含 `com/elegantgeek/egui/**`（`egui` + `egui-android`）与**完整上游 Miuix 0.9.5** 的 7 个必要模块（`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass` 的根元数据 + `-android` AAR，未经任何删改）。解压一个目录、宿主只配该本地仓库 + 声明单坐标即可解析全部依赖，**不需要 mavenLocal，不需要手工发布 Miuix**。源码仓重新打包 / 发布走 egr（见 `R/README.md`）。
+- 传递依赖：`top.yukonga.miuix.kmp:miuix-ui:0.9.5`（api）、`miuix-blur:0.9.5`（api，暴露 `Backdrop` 等公开类型）、`miuix-glass:0.9.5`（api，完整上游玻璃组件可直接使用）、`org.jetbrains.compose.foundation:foundation:1.13.0`、`kotlin-stdlib:2.5.0`；经 `miuix-ui-android` / `miuix-blur-android` / `miuix-glass-android` 传递出 `miuix-core-android` / `miuix-squircle-android` / `miuix-material-android` / `miuix-icons-symbol-android`。这些 `0.9.5` 坐标全部在 0.14.0 的 maven zip 内；宿主 `dependencies` 只声明 EGUI 坐标、不改 Miuix 版本；例外：用 `MiuixIcons.Symbol.*` 时显式加 `implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")`（原因见坑表）。
 - 仓库形态：只交付 SDK；EGUI 插件层只在 `:egui` 做加法，不向 `miuix-*` 写入任何代码或改上游公开 API。
 - 环境：Kotlin 2.5.0 · Compose Multiplatform 1.13 · Miuix 0.9.5 · AGP 9.5.3 · JDK 21 · compileSdk·targetSdk 37；SDK `minSdk 24`，`miuix-blur` AAR 声明 minSdk 33 → 宿主 minSdk < 33 按 `A`；与 EGK 4.0.0（要求 ≥ 26）组合时有效基线 = minSdk 26 + overrideLibrary；仅 Android。
 - 主题色：EGUI 固定预设色，默认绿 `#36D167`；7 套预设：Green `#36D167` / Blue `#3482FF` / Purple `#7C4DFF` / Yellow `#FFB21D` / Orange `#FF5722` / Pink `#E91E63` / Teal `#00BCD4`。始终显式 `keyColor = themeColor.color`，不读系统壁纸动态取色（`platformDynamicColors` 不可达）；插件式覆盖内部调用 `MiuixTheme(controller = ...)`，不改 Miuix 源码；API 见速查表。
 - 默认导航栏：`EgNavigationBar(items, selectedIndex, onSelect, modifier, backdrop)` + `EgNavItem`，基于 Miuix 液态玻璃材质（`glassPanel` / `GlassMaterials` / `GlassMotion` / `GlassEdgeStrokes` / `GlassShadows`）的底部悬浮胶囊（内容全高从胶囊下穿过，不是占位底栏），选中项与指示器取 `MiuixTheme.colorScheme.primary`；`backdrop` 传 `rememberLayerBackdrop` 采样页面层呈玻璃、`null` 回退 `surfaceContainer` 实底，捕获层与门控按 `A`；最大宽度 480dp 居中 + 16dp 边距 + 系统栏 insets；上游 Miuix 原生导航组件完整保留、互不冲突，宿主默认用 `EgNavigationBar`。导航栏 `selectedIndex` 变化时，页面主体必须用 `EgTabContent(selectedIndex = selectedTab) { when (it) { … } }` 包裹（EGUI 默认 Tab 转场：整页平移 + 旧页 1/4 屏宽反向视差 + 缩放退后，300ms `CubicBezierEasing(0.2,0,0,1)`，`slideInHorizontally + scaleIn` / `slideOutHorizontally + scaleOut`，双层 `MiuixTheme.colorScheme.background` 不透明底 + `zIndex`，无淡变、无黑闪、无重影），禁止裸 `when (selectedTab)` 直接瞬切页面；`EgNavigationBar` 固定在 `Scaffold(bottomBar = …)`，不参与转场。
+- 内置中英文：`EgLanguage.Chinese / English` + `LocalEgLanguage` + `EgLanguageProvider(language)`；`EgTheme(language = ...)` 可直接提供语言（默认跟随外层/中文）；`EgStrings` 提供 `cancel/confirm` 与 `eglcPanelTexts/egmPanelTexts` 中英文内置文案；面板 `texts` 可省略（默认按 LocalEgLanguage 取内置文案），可传自定义覆盖。
+- 固定主题色（SDK 内置）：`EgTheme` 默认绿色 `#36D167`、7 套预设，不走系统壁纸取色；Skill 只要求宿主接入 `EgTheme`，不重复展开内部配色细节。
+- 弹窗唯一规范：所有弹窗 / 对话框 UI 默认且必须走 `EgPopupDeck` 排队；SDK 自身只提供这一种弹窗组件，`GlassDialog / AlertDialog / BasicAlertDialog / 系统 Dialog` 均禁止；`EgEglcPanel` 清空确认不再内置弹窗，改为 `onClearRequest` 回调由宿主 `push` 排队卡。
 - 命名边界：Miuix 原组件保持 `top.yukonga.miuix.*` / `Miuix*` / `miuix-*` 原名；EGUI 新增 / 包装后的对外组件统一在 `:egui` 的 `com.elegantgeek.egui.ext`，公开 API 前缀 `Eg*`。
 
 ## 流程（接入线）
 
 1. **确认目标**：用 `V` 的 EGUI 插件层 SDK 接入 / 使用 / 排障 → 第 2 步；改 SDK 源码或发版打包 → 转 egr。出口：场景确认。
-2. **取现状**：读 `H` 的 `settings.gradle.kts` / 根 `build.gradle.kts` / 目标模块 `build.gradle.kts`、主题入口（`MiuixTheme` 所在处）、Activity / 根 Composable、已有返回键接线；确认 SDK 来源（0.13.1 maven zip 解压路径、本地仓库或源码模块），缺的只问一次。出口：仓库路径、模块、主题入口、根 Composable、返回键方案齐。
-3. **加依赖**：解压 `EGUI-0.13.1-maven.zip` 到本地目录；宿主 `repositories` 加 `maven { url = uri("<EGUI-0.13.1-maven 解压目录>") }`（`google()` / `mavenCentral()` 照旧；**无需 mavenLocal**）；目标模块加 `implementation("com.elegantgeek.egui:egui:0.13.1")`，不单独声明 Miuix（`MiuixIcons.Symbol.*` 按模板补 `miuix-icons-symbol:0.9.5`）；核对能解析 `top.yukonga.miuix.kmp:*:0.9.5`、foundation 1.13.0、kotlin-stdlib 2.5.0；minSdk / Manifest 按 `A`；出口：宿主 Gradle 构建通过（含 `processDebugMainManifest`）。
+2. **取现状**：读 `H` 的 `settings.gradle.kts` / 根 `build.gradle.kts` / 目标模块 `build.gradle.kts`、主题入口（`MiuixTheme` 所在处）、Activity / 根 Composable、已有返回键接线；确认 SDK 来源（0.14.0 maven zip 解压路径、本地仓库或源码模块），缺的只问一次。出口：仓库路径、模块、主题入口、根 Composable、返回键方案齐。
+3. **加依赖**：解压 `EGUI-0.14.0-maven.zip` 到本地目录；宿主 `repositories` 加 `maven { url = uri("<EGUI-0.14.0-maven 解压目录>") }`（`google()` / `mavenCentral()` 照旧；**无需 mavenLocal**）；目标模块加 `implementation("com.elegantgeek.egui:egui:0.14.0")`，不单独声明 Miuix（`MiuixIcons.Symbol.*` 按模板补 `miuix-icons-symbol:0.9.5`）；核对能解析 `top.yukonga.miuix.kmp:*:0.9.5`、foundation 1.13.0、kotlin-stdlib 2.5.0；minSdk / Manifest 按 `A`；出口：宿主 Gradle 构建通过（含 `processDebugMainManifest`）。
 4. **固定主题色与前置主题**：宿主根主题优先直接用 `EgTheme(colorMode = EgColorMode.System, themeColor = EgThemeColor.Default, content = …)`（默认绿 `#36D167`；7 套预设用 `EgThemeColor.All` / `egThemeColorAt(index)`，亮暗用 `EgColorMode.System / Light / Dark`）；已有 `MiuixTheme` 或需要自定义 `textStyles` 时用 `MiuixTheme(controller = rememberEgThemeController(colorMode, themeColor, isDark), textStyles = …, content = …)`。不要用 `ThemeController(keyColor = null)` 或平台动态取色。含 `EgPopupDeckHost` / `EgNavigationBar` / 面板组件的子树必须在 `MiuixTheme` 之下（组件颜色 / 文字层级读 `MiuixTheme.colorScheme` / `textStyles`，无独立兜底）；edge-to-edge 与系统栏由宿主 Activity 自行处理，SDK 不调（见 `A`）。出口：固定主题色与主题层级就位。
 5. **接线牌堆**：根级 `rememberEgPopupDeckState()` 建一次 → `CompositionLocalProvider(LocalEgPopupDeck provides deck)` → 原有内容之后的覆盖 `Box` 挂 `EgPopupDeckHost(state = deck, modifier = …, backdrop = null|LayerBackdrop)`（铺满父容器，无文案参数）→ 宿主自接返回键：`enabled / isBackEnabled = deck.canHandleBack`、`onBack / onBackCompleted = deck.handleBack()`（`BackHandler` / `NavigationBackHandler` 按宿主体系）。出口：空牌堆可编译启动。
 6. **弹卡与操作**：页面 `LocalEgPopupDeck.current`（可空）→ 只通过 `push(title, subtitle, rows = listOf(EgCardRow(title, subtitle, status, dotColor, statusColor)), badge, cancelText, confirmText, onCancel, onConfirm)` 创建卡片并打开排队窗口；宿主侧只用 `push` 创建入口 + 卡片手势（上滑关闭、左右循环、横条轻触回弹 / 按住上拉 ≥72dp 松手缩放展开）+ 返回键 `handleBack()`（及点空白自动 `hide()`）；`dismissTop()` / `dismissCard(id)` / `clear()` / `clearImmediately()` 已收为 `internal`（SDK 内 Host / 卡片 Cancel·Confirm / 返回键 / 展开桥使用），宿主代码不得调用、不要依赖；`hide()` / `expandTop()` / `collapseExpanded()` / `handleBack()` / `goNext()` / `goPrevious()` 为公开方法（循环牌堆：活跃卡 >1 时右滑顶卡沉底露出上一张、左滑底卡升顶；仅 1 张时均 boundary；关闭永久移出，`_closed` 不参与循环/恢复；全部关闭销毁后整副牌堆重置，`nextId=1`，再次 `push` 从 1 重新编号）；审计接 `deck.onEvent = { action, phase, message, fields -> … }`。`onCancel` / `onConfirm` 只写业务，宿主随后自动关闭卡片，回调里不要再调关闭 API。出口：弹卡、按钮、上滑关闭、横滑切卡、横条轻触回弹 / 上拉展开、点空白收起都走通。
 7. **新加与收起**：宿主正常页**只放一个「新加卡片」按钮**，点击 `push(...)` 新增一张卡并弹出排队窗口；**禁止再放「关闭最上 / 全部关闭」等任何关闭按钮**（SDK 不渲染，宿主也不要补；关闭交给卡片内 Cancel·Confirm / 上滑手势 / 返回键）；点击空白由 Host 自动 `hide()` 直接收起回正常界面（不保留独立隐藏界面，不渲染顶部控制按钮）；收起后再次点「新加卡片」继续 `push(...)`，原牌堆连同新卡重新召唤出来，数据与顺序保留；全部卡销毁后整副重置，新牌堆编号从 1 开始（`nextId=1`）。出口：新增、点空白收起、再次新加唤出都走通。
 8. **接线默认导航栏**：`Scaffold(bottomBar = { EgNavigationBar(items, selectedIndex, onSelect, backdrop = backdrop) })`，`EgNavigationBar` 固定在转场外；`backdrop` / `layerBackdrop` / `innerPadding` / `Card` 版式按 `A`；宽屏不另加侧栏 / 导轨，保持同一条底部悬浮栏（上游 Miuix 原生导航组件完整保留、互不冲突）；牌堆同层导航副本按「默认底部悬浮导航栏」表规则：牌堆浮层态（`egPopupDeck.isShowing && !egPopupDeck.isExpansionActive`）在 `EgPopupDeckHost` 之后渲染同一条 `EgNavigationBar(backdrop = null)`，展开全屏期间隐藏。出口：导航栏固定、跟随选中态切换并可点击切页。
 9. **Tab 内容转场**：底部 `EgNavigationBar` 的 `selectedIndex` 变化时，页面主体必须用 `EgTabContent(selectedIndex = selectedTab) { tab -> when (tab) { 0 -> PageA(); 1 -> PageB(); else -> PageC() } }` 包裹，**且只包 `Scaffold` content 内的页面主体**（底栏固定在 `bottomBar`，不参与转场；禁止把 `Scaffold` / `EgNavigationBar` 包进 `EgTabContent`，也不得让每个 Tab 页各自带 `Scaffold(bottomBar = …)`）；内部 `AnimatedContent(targetState = selectedIndex, contentKey = { it })` 跑整页级转场：最外层与每页内容双层 `MiuixTheme.colorScheme.background` 不透明底，新页 `zIndex 1` 盖在旧页之上；新页 `slideInHorizontally`（整页宽度从方向侧滑入：前进 `dir=+1` 从右 `+fullWidth → 0`，后退 `dir=-1` 从左 `-fullWidth → 0`）+ `scaleIn`（0.98 → 1），旧页 `slideOutHorizontally`（向反方向做 1/4 屏宽视差平移：`-dir × round(width × 0.25)`）+ `scaleOut`（1 → 0.96）；300ms `tween` + `CubicBezierEasing(0.2f, 0f, 0f, 1f)`；全程不透明、无透明度淡变 / 无交叉淡变、无延迟、无尺寸形变，任何时刻整屏满不透明 → 无黑闪、无亮度凹陷、无文字重影，连续快速点击 / 任意 Tab 数都不闪不叠；**禁止**裸 `when (selectedTab)` 直接切换页面内容（无过渡、生硬瞬切）。出口：切 Tab 走 EgTabContent 整页平移转场、底栏固定且无裸 when 瞬切。
-10. **接入纯 UI 面板**：按宿主自有数据源构造 `EgEglcPanelState` / `EgEgmPanelState` 与 `EgEglcPanelTexts` / `EgEgmPanelTexts`（全量字段、按当前语言注入），把刷新 / 导出 / 清空 / 启停等动作经回调上抛给宿主实现；组件本身不读文件、不联网、不起服务。出口：面板渲染状态、文案与回调接通。
+10. **接入纯 UI 面板**：按宿主自有数据源构造 `EgEglcPanelState` / `EgEgmPanelState`；`texts` 可省略（默认按 `LocalEgLanguage` 取 `EgStrings` 内置中英文文案），需要定制时再传 `EgEglcPanelTexts` / `EgEgmPanelTexts`；面板不内置任何弹窗，清空确认等一律由宿主 `onClearRequest` 调 `push(...)` 走排队。组件本身不读文件、不联网、不起服务。出口：面板渲染状态、文案与回调接通。
 11. **调试与自定义原语**：`EgPopupDeckDebug` 默认完全静默，查问题才设 `listener = { … }` 或 `enabled = true`（挂了 listener 走 listener；未挂 listener 且 `enabled = true` 才 `println`）；backdrop 自采样跳过只有 Miuix 的 `println`（关键字见验收，release 未必可见）；只有不用 Host、自绘牌堆 / 手势时才直接消费 `EgDeckTouchRouter` / `EgEdgeGesture` / `EgEdgeDrawPose` / `EgExpandGesture` / `EgPopupExpandScale` / `EgTokens`（阈值见下表）。出口：调试路径或自绘接线明确。
 12. **验收**：构建通过（含 Manifest 合并）；`adb logcat -d | grep -c "Skipping backdrop self-sampling"` 必须为 0（非 0 = 导航栏在 `layerBackdrop` 捕获层内）；截图按 `A` 验收行核对；按「手势硬参数」核对展开 / 关闭 / 切卡 / 隐藏行为，返回键逐层收起（展开 → 顶卡 → 无卡交还系统）；`EgTheme` 亮 / 暗 / 跟随系统不取系统壁纸色、默认绿 `#36D167`，切换 7 色即时生效；Miuix 上游组件仍可正常使用、未被 EGUI 改动；真机未测写「未实测」。出口：验收清单过或列明未测项。
 13. **交付**：报改动文件、SDK 与 Maven 仓库配置、接线位置、已跑命令与结果、未实测项。出口：用户可复跑。
@@ -54,17 +57,17 @@ metadata:
 
 ## 模板
 
-Gradle 接入（0.13.1 maven zip 自包含 EGUI + 完整上游 Miuix 0.9.5 必要模块）：
+Gradle 接入（0.14.0 maven zip 自包含 EGUI + 完整上游 Miuix 0.9.5 必要模块）：
 ```kotlin
-// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.13.1-maven.zip 后的目录）
+// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.14.0-maven.zip 后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.13.1-maven") }
+    maven { url = uri("/path/to/EGUI-0.14.0-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.13.1")
+    implementation("com.elegantgeek.egui:egui:0.14.0")
     // 用 MiuixIcons.Symbol.* 时必加：miuix-ui-android 的 androidApiElements-published 不含它（只在 runtime elements）
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -235,6 +238,8 @@ EgEglcPanel(
 ### 固定主题色
 
 | 符号 | 签名 / 要点 |
+| `EgLanguage` / `LocalEgLanguage` | `enum class EgLanguage(val code: String) { Chinese("zh"), English("en") }`；`val LocalEgLanguage = staticCompositionLocalOf { EgLanguage.Chinese }`；`@Composable fun EgLanguageProvider(language: EgLanguage, content: @Composable () -> Unit)` 切换内置语言；`EgTheme(language = ...)` 也可直接提供 |
+| `EgStrings` | 内置中英文文案对象：`cancel(language)` / `confirm(language)`（弹窗空按钮默认值自动取用）、`eglcPanelTexts(language)`（22 字段，含 6 级 `levelLabels`）、`egmPanelTexts(language)`（16 字段）；业务标题/正文仍由宿主提供 |
 | --- | --- |
 | `EgThemeColor` | `enum class EgThemeColor(val color: Color)`：`Green(0xFF36D167)` / `Blue(0xFF3482FF)` / `Purple(0xFF7C4DFF)` / `Yellow(0xFFFFB21D)` / `Orange(0xFFFF5722)` / `Pink(0xFFE91E63)` / `Teal(0xFF00BCD4)`；`companion object { val Default: EgThemeColor = Green; val All: List<EgThemeColor> = entries }` |
 | `EgColorMode` | `enum class EgColorMode { System, Light, Dark }`；`System` 跟随系统（或显式 `isDark`），映射到 `MonetSystem`，`Light` / `Dark` 映射到 `MonetLight` / `MonetDark` |
@@ -283,15 +288,15 @@ EgEglcPanel(
 
 | 符号 | 签名 / 要点 |
 | --- | --- |
-| `EgEglcPanel` | `@Composable fun EgEglcPanel(state: EgEglcPanelState, texts: EgEglcPanelTexts, onQueryChange: (String) -> Unit, onLevelFilterChange: (EgEglcLogLevel?) -> Unit, onRefresh: () -> Unit, onExport: () -> Unit, onClearRequest: () -> Unit, onClearDismiss: () -> Unit, onClearConfirm: () -> Unit, modifier: Modifier = Modifier)`；UI：统计卡、搜索 + 级别筛选、刷新 / 导出 / 清空（`isBusy` 禁用）、状态 / 错误条、日志列表、加载 / 空态 / 无匹配态、清空确认弹窗，宽屏 ≥600dp 两列 |
-| `EgEglcPanelState` | `stats: EgEglcPanelStats?`、`entries: List<EgEglcLogEntry>`、`query: String = ""`、`levelFilter: EgEglcLogLevel? = null`、`isLoading = false`、`isBusy = false`、`error: String? = null`、`statusMessage: String? = null`、`showClearConfirm = false`；纯派生 `visibleEntries`（query trim + 忽略大小写匹配 message / source / details、级别筛选） |
+| `EgEglcPanel` | `@Composable fun EgEglcPanel(state: EgEglcPanelState, texts: EgEglcPanelTexts? = null, onQueryChange: (String) -> Unit, onLevelFilterChange: (EgEglcLogLevel?) -> Unit, onRefresh: () -> Unit, onExport: () -> Unit, onClearRequest: () -> Unit, modifier: Modifier = Modifier)`；`texts == null` 默认按 `LocalEgLanguage` 取 `EgStrings.eglcPanelTexts`；UI：统计卡、搜索 + 级别筛选、刷新 / 导出 / 清空（`isBusy` 禁用）、状态 / 错误条、日志列表、加载 / 空态 / 无匹配态，宽屏 ≥600dp 两列；**组件内不渲染任何弹窗**，清空确认由 `onClearRequest` 上抛宿主 `push` 排队卡 |
+| `EgEglcPanelState` | `stats: EgEglcPanelStats?`、`entries: List<EgEglcLogEntry>`、`query: String = ""`、`levelFilter: EgEglcLogLevel? = null`、`isLoading = false`、`isBusy = false`、`error: String? = null`、`statusMessage: String? = null`；纯派生 `visibleEntries`（query trim + 忽略大小写匹配 message / source / details、级别筛选）；已移除 `showClearConfirm` |
 | `EgEglcLogEntry` / `EgEglcLogLevel` | `EgEglcLogEntry(id: String, time: String, level: EgEglcLogLevel, source: String? = null, message: String, details: String? = null)`；级别枚举 `Trace / Debug / Info / Warn / Error / Fatal` |
 | `EgEglcPanelStats` | `records / bytes / segments / dropped / queued / failedWrites / oldest / newest: String`，均为调用方已格式化好的展示文本，组件不做单位 / 时间换算 |
-| `EgEglcPanelTexts` | 26 个字段，含 `levelLabels: Map<EgEglcLogLevel, String>`；无默认英文文案，宿主必须按目标语言全量提供 |
-| `EgEgmPanel` | `@Composable fun EgEgmPanel(state: EgEgmPanelState, texts: EgEgmPanelTexts, onStart: () -> Unit, onStop: () -> Unit, onRefresh: () -> Unit, modifier: Modifier = Modifier)`；UI：运行状态卡 + 启停 / 刷新、监听地址 / 端口、ADB 转发命令与连接提示、工具列表（只读徽标 / 空态 / 加载态 / 错误条），宽屏并排 |
+| `EgEglcPanelTexts` | 22 个字段，含 `levelLabels: Map<EgEglcLogLevel, String>`；无默认必填限制，不传用 `EgStrings` 内置中英文，可传自定义覆盖 |
+| `EgEgmPanel` | `@Composable fun EgEgmPanel(state: EgEgmPanelState, texts: EgEgmPanelTexts? = null, onStart: () -> Unit, onStop: () -> Unit, onRefresh: () -> Unit, modifier: Modifier = Modifier)`；`texts == null` 默认按 `LocalEgLanguage` 取 `EgStrings.egmPanelTexts`；UI：运行状态卡 + 启停 / 刷新、监听地址 / 端口、ADB 转发命令与连接提示、工具列表（只读徽标 / 空态 / 加载态 / 错误条），宽屏并排 |
 | `EgEgmPanelState` | `running = false`、`host: String = ""`、`port: Int? = null`、`adbCommand: String = ""`、`connectionHint: String? = null`、`tools: List<EgEgmTool> = emptyList()`、`isLoading = false`、`isBusy = false`、`error: String? = null`、`statusMessage: String? = null`、`lastRefreshed: String? = null` |
-| `EgEgmTool` / `EgEgmPanelTexts` | `EgEgmTool(name: String, description: String, readOnly: Boolean = true)`；`EgEgmPanelTexts` 16 字段，无默认文案，宿主全量注入 |
-| 面板边界 | 两组件不含真实日志 SDK、文件读写、采集 / 查询 / 导出 / 清空实现，也不含服务端 / 客户端、端口监听、工具调用、网络或启停实现；数据 / 状态经参数传入、动作经回调上抛、文案经 `texts` 注入 |
+| `EgEgmTool` / `EgEgmPanelTexts` | `EgEgmTool(name: String, description: String, readOnly: Boolean = true)`；`EgEgmPanelTexts` 16 字段，不传用 `EgStrings` 内置中英文，可自定义覆盖 |
+| 面板边界 | 两组件不含真实日志 SDK、文件读写、采集 / 查询 / 导出 / 清空实现，也不含服务端 / 客户端、端口监听、工具调用、网络或启停实现，也不内置任何弹窗；数据 / 状态经参数传入、动作经回调上抛、文案默认走内置中英文或经 `texts` 覆盖 |
 
 ## 手势硬参数
 
@@ -312,7 +317,7 @@ EgEglcPanel(
 
 | 现象 | 根因 | 修法 |
 | --- | --- | --- |
-| 依赖解析失败：找不到 `top.yukonga.miuix.kmp:*:0.9.5` | 用了 0.7.x 及更早的 maven zip（只含 `com/elegantgeek/egui/**`）；或只配了 Maven Central（只有 `0.9.5-rc06`） | 改用 0.13.1 的自包含 `EGUI-0.13.1-maven.zip`（内含完整上游 Miuix 0.9.5 的 7 个必要模块 Android 产物），只配该本地仓库并声明 `com.elegantgeek.egui:egui:0.13.1`；不再需要 mavenLocal |
+| 依赖解析失败：找不到 `top.yukonga.miuix.kmp:*:0.9.5` | 用了 0.7.x 及更早的 maven zip（只含 `com/elegantgeek/egui/**`）；或只配了 Maven Central（只有 `0.9.5-rc06`） | 改用 0.14.0 的自包含 `EGUI-0.14.0-maven.zip`（内含完整上游 Miuix 0.9.5 的 7 个必要模块 Android 产物），只配该本地仓库并声明 `com.elegantgeek.egui:egui:0.14.0`；不再需要 mavenLocal |
 | 编译过但颜色 / 字体异常或 Host 崩 | 不在 `MiuixTheme` / `EgTheme` 下 | 把 Host / 导航栏 / 面板子树包进 `EgTheme { }` 或 `MiuixTheme { }` |
 | 主题色跟随壁纸变化 / 出现默认动态取色 | 绕过 `EgTheme` 用了 `ThemeController(keyColor = null)` 或平台动态色 | 用 `EgTheme(colorMode, themeColor)` 或 `rememberEgThemeController(...)`；`themeColor` 取 `EgThemeColor` 7 套预设（默认 `Green #36D167`），不传 null |
 | 升级后找不到原来的固定主题色辅助类 | 旧辅助类来自 0.7.x Demo；0.8.0 起已迁入 `:egui` 并按 `Eg*` 命名 | 改用 `EgTheme` / `EgThemeColor` / `EgColorMode` / `egThemeColorAt` / `rememberEgThemeController`，不要自行复制旧 Demo 文件 |
@@ -339,6 +344,9 @@ EgEglcPanel(
 | 升级 0.13.0 后自绘接线找不到旧横条常量或字段 | 0.13.0 改为轻触回弹 + 当前行程阈值模型：`FullDrag / CommitFraction / FlingVelocity / progress(...)` 与 `EgDeckTouchConfig.handleFullDragPx / handleCommitFraction / handleFlingVelocityPx` 已移除 | 改用 `CommitDrag = 72.dp` / `FollowDrag = 128.dp` / `TapBounceLift = 10.dp`、`followProgress(dragUpPx, followDragPx)`、`shouldExpand(dragUpPx, commitDragPx)` 与 `EgDeckTouchConfig(handleCommitDragPx, handleFollowDragPx, …)`；常规宿主只用 Host 无需改接线 |
 | 上滑展开宽高比例不协调 / 边角偏硬 | 0.11.0–0.11.1 曾做宽高不同步的形变；圆角收缩起点偏早、缺圆润度 | 0.11.2 恢复等比：`scale = 1 + (coverScale − 1)·p`，`scaleX` 与 `scaleY` 恒相等；圆角 `cornerRoundness` 1→1.30 更圆润，`cornerShrink` 在 `p>0.82` 后单调收到 0，p=1 全屏方形铺满不留缝；展开 / 收起同一函数反演 |
 | 左滑拉回弹那一下抖动过快 / 频率太高 | 左滑提交复用右滑较硬的 `CommitSpringStiffness = 700`、初速度上限 3×屏宽，加上 back-out c1=1.35 叠加快节奏 | 0.13.1 起 `HISTORY_RESTORE` 单独用 `HistoryCommitDampingRatio = 0.92f` / `HistoryCommitStiffness = 300f` / `HistoryCommitMaxVelocityFactor = 1.2f`，`historySpringEase` c1 收到 1.22（峰值≈1.046）；取消回位刚度 220；右滑仍用 700 / 0.88 |
+| 宿主自己弹了 GlassDialog / AlertDialog / 系统 Dialog，和排队视觉不统一 | 绕开 SDK 直接调用其它弹窗组件 | 所有弹窗 / 对话框 UI 必须走 `EgPopupDeck`：`LocalEgPopupDeck.current?.push(...)`；**禁止** `GlassDialog` / `AlertDialog` / `BasicAlertDialog` / 系统 `Dialog`；SDK 自身已无其它弹窗组件 |
+| 中英文切换要宿主手写全部面板文案 | 0.13.x 面板 `texts` 必填且无默认语言 | 0.14.0 起 `EgTheme(language = EgLanguage.Chinese/English)` 或 `EgLanguageProvider` 切换 `LocalEgLanguage`；面板 `texts` 省略即自动用 `EgStrings` 内置中英文；弹窗 `cancelText/confirmText` 留空自动取内置「取消/确认」 |
+| 升级 0.14.0 后找不到旧 Demo 的中文/英文切换开关 | SDK 只提供语言状态与文案 API，不提供完整 Demo 页面开关 | 宿主用 `var language by remember { mutableStateOf(EgLanguage.Chinese) }`，包 `EgTheme(language = language)`；页面按钮切换即可，业务标题/正文由宿主按语言传入 |
 | 查不到调试日志 | `EgPopupDeckDebug` 默认静默 | 临时设 `listener = { log(it) }` 或 `enabled = true`，查完还原 |
 | `EgNavigationBar` 没有模糊、底下列表文字清晰透出叠在导航栏上 | `Modifier.layerBackdrop(backdrop)` 挂在包住 `Scaffold` / 导航栏的外层 Box，导航栏自己在捕获层内，Miuix `LayerBackdrop.shouldSkipSampling` 跳过采样并只 `println("Miuix: Skipping backdrop self-sampling...")`；EGUI 的 `fallback` 只认 `backdrop == null \|\| !isRuntimeShaderSupported()`，不感知自采样跳过 | 把 `Modifier.layerBackdrop(backdrop)` 移到 `Scaffold` content lambda 内的内容 Box；`bottomBar` 与 `EgPopupDeckHost` 留在捕获层外；验收跑 `adb logcat -d \| grep -c "Skipping backdrop self-sampling"` 必须为 0 |
 | 编译报 `Unresolved reference 'symbol'` / `'HomeScreen'`（`MiuixIcons.Symbol.*`） | `miuix-ui-android-0.9.5.module` 的 `androidApiElements-published` 不含 `miuix-icons-symbol`（只在 `androidRuntimeElements-published`），编译 classpath 缺失 | 显式加 `implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")`；其余 Miuix 模块仍不单独引入 |
@@ -348,7 +356,7 @@ EgEglcPanel(
 | 想用 Miuix 原生导航组件 / 从旧版迁移找不到 | 0.8.0 曾误做减法；0.9.0 起恢复完整上游 Miuix，导航组件与测试原样保留 | 想用原生组件直接 `import top.yukonga.miuix.kmp.basic.NavigationBar` 等；想用 EGUI 默认导航用 `EgNavigationBar`；两者互不冲突 |
 | 升级 0.10.0 后找不到旧的边缘目标枚举 | 0.10.0 公开顶层类型统一 Eg 前缀，该枚举已改名 | 改用 `EgEdgeTargetKind`（`NONE` / `STACK_PREVIOUS` / `HISTORY_RESTORE` 不变） |
 | 从 0.7.x 升级后找不到 Demo 里的面板演示入口 | 0.8.0 起已移除 Demo / 示例 App，仓库只交付 SDK | 宿主自行用 SDK 公共组件搭建页面；面板直接用 `EgEglcPanel` / `EgEgmPanel` + 自有数据源与 `texts` |
-| 面板编译报错 / 字段缺失 | `EgEglcPanelTexts` 26 字段、`EgEgmPanelTexts` 16 字段无默认文案 | 按当前语言全量注入 texts，`levelLabels` 按级别枚举配齐；不要在组件内硬编码文案 |
+| 面板编译报错 / 字段缺失或升级 0.14.0 后 `showClearConfirm` / `onClearDismiss` / `onClearConfirm` / `clearDialog*` 找不到 | 0.14.0 起面板 `texts` 可省略默认走 `EgStrings` 内置中英文；清空确认弹窗移出 SDK，统一走排队 | 不传 `texts` 即用内置中英文，需定制再传 `EgEglcPanelTexts`（22 字段）/ `EgEgmPanelTexts`（16 字段）；清空按钮只接 `onClearRequest`，由宿主 `push` 一张排队卡，确认/取消回调里执行清空 |
 | 面板里接了文件读写 / 网络 / 起服务 | 越出纯 UI 边界：组件只渲染与上抛回调 | 数据源、查询 / 导出 / 清空、启停与连接全部在宿主实现，面板只吃 state、吐回调 |
 | 宽屏想切换侧栏 / 导轨 | `EgNavigationBar` 固定为底部悬浮形态 | 保持 `EgNavigationBar` 底部悬浮；若确实需要侧栏可另用完整保留的 Miuix 原生导航组件，或页面分栏另走宿主布局 |
 | 升级后残留旧日志 / 本地服务相关 import | 0.7.0 已删除 Demo 内真实日志 / 本地服务宿主功能与原生库 | 移除旧 import 与初始化 / 生命周期上报；需要日志查看或状态面板 UI 时改用 `EgEglcPanel` / `EgEgmPanel` |
@@ -363,8 +371,10 @@ EgEglcPanel(
 - EGUI 接入只按 SDK 实际公共 API 与源码行为对接；SDK 里有什么就对接什么，SDK 有问题就修 SDK 并同步本 skill，不在接入层自造能力。
 - 主题色固定走 `EgTheme` / `rememberEgThemeController` 的 7 套预设、默认绿 `#36D167`，不提供 Default / 系统壁纸取色；所有组件颜色仍从 `MiuixTheme.colorScheme` 读取，不绕过主题硬编码颜色；只通过 `MiuixTheme(controller = ...)` 插件式覆盖，不改 Miuix 源码。
 - 默认导航栏用 `EgNavigationBar`，只传 `items / selectedIndex / onSelect / modifier / backdrop`；不加样式 / 颜色 / 高度 / 对齐 / 显隐参数；Miuix 原生导航组件完整保留，不用即可、不要删改；`layerBackdrop`、`innerPadding`、`backdrop` 门控按 `A`。Tab 页面主体必须用 `EgTabContent(selectedIndex) { when (it) { … } }` 包裹（EGUI 默认 Tab 整页平移 + 旧页视差 + 缩放退后转场，全程不透明、无淡变），禁止裸 `when (selectedTab)` 直接瞬切页面；`EgNavigationBar` 固定在 `Scaffold(bottomBar)`、不参与转场，禁止把 `Scaffold` / 底栏或每页独立底栏包进 `EgTabContent`。
-- 面板是纯 UI：不在组件内读文件、联网、起服务或调原生；文案必须由宿主经 `texts` 注入。
-- 0.13.1 的 SDK 依赖从自包含 `EGUI-0.13.1-maven.zip` 单仓库解析；不单独引入 Miuix、不改 Miuix 坐标版本（唯一例外：`miuix-icons-symbol:0.9.5` 为编译期显式依赖）；仓库不含 Demo / APK；宿主 minSdk < 33 按 `A`。
+- **弹窗唯一红线**：所有弹窗 / 对话框 UI 默认且必须走 `EgPopupDeck` 排队（`push(...)`），禁止 `GlassDialog` / `AlertDialog` / `BasicAlertDialog` / 系统 `Dialog` 或任何其它弹窗组件；`EgEglcPanel` 清空确认也走宿主 `push`。
+- 内置中英文走 SDK：语言用 `EgLanguage` / `EgLanguageProvider` / `EgTheme(language)`，默认按钮与面板文案用 `EgStrings`；业务内容文案仍由宿主按语言提供。
+- 面板是纯 UI：不在组件内读文件、联网、起服务、渲染弹窗或调原生；文案默认内置中英文，可经 `texts` 覆盖。
+- 0.14.0 的 SDK 依赖从自包含 `EGUI-0.14.0-maven.zip` 单仓库解析；不单独引入 Miuix、不改 Miuix 坐标版本（唯一例外：`miuix-icons-symbol:0.9.5` 为编译期显式依赖）；仓库不含 Demo / APK；宿主 minSdk < 33 按 `A`。
 - 版本、坐标、依赖、发布资产以 `R` 的 `README.md` / `BuildConfig` 与 Release 实物为准；未实测写「未实测」，不编造。
 - 不写死机器路径（用 `<…>` 占位）；改宿主已有主题、导航、依赖版本前先说清影响，破坏性操作先问。
 - 测试本 skill 自身（试构建、试跑）开子代理，只带结论回主上下文。

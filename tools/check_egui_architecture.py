@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGUI 0.13.1 架构一致性检查（A–H）。
+"""EGUI 0.14.0 架构一致性检查（A–H）。
 
 架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
 EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
@@ -21,9 +21,9 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   E 牌堆、Tab 转场与纯 UI 面板：EgPopupDeck 公共 API 存在；左滑覆盖式拉回（顶卡冻结 + LayerEdgePreview 预览层）；
     公开 EgTabContent Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变 / 无 fade / 无 SizeTransform）；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
-  G 版本与 Maven 打包：BuildConfig 0.13.1 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  G 版本与 Maven 打包：BuildConfig 0.14.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.12.1），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.13.0），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -160,8 +160,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.13.1"
-SKILL_VERSION = "1.12.1"
+EGUI_VERSION = "0.14.0"
+SKILL_VERSION = "1.13.0"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -640,6 +640,34 @@ def group_e() -> None:
     check("HistoryCommitStiffness: Float = 300f" in edge_txt2 and "HistoryCommitDampingRatio: Float = 0.92f" in edge_txt2 and "val c1 = 1.22f" in edge_txt2,
           "左滑拉回弹簧已放慢变柔（HistoryCommitStiffness 300 / HistoryCommitDampingRatio 0.92 / c1 1.22）",
           "左滑拉回弹簧参数未更新")
+    strings_path = EGUI_EXT / "EgStrings.kt"
+    if strings_path.is_file():
+        st = read(strings_path)
+        st_must = ["enum class EgLanguage", "val LocalEgLanguage", "fun EgLanguageProvider(", "object EgStrings", "fun eglcPanelTexts(", "fun egmPanelTexts(", "fun cancel(", "fun confirm("]
+        miss_st = [t for t in st_must if t not in st]
+        check(not miss_st, "SDK 内置中英文系统（EgLanguage / LocalEgLanguage / EgLanguageProvider / EgStrings 中英双语面板与默认按钮文案）",
+              f"EgStrings 缺失: {miss_st}")
+        check("EgLanguage.Chinese" in st and "EgLanguage.English" in st, "EgStrings 同时提供中文与英文文案", "缺少中文或英文文案")
+    else:
+        fail("缺少 EgStrings.kt")
+    theme_txt = read(EGUI_EXT / "EgTheme.kt") if (EGUI_EXT / "EgTheme.kt").is_file() else ""
+    check("language: EgLanguage? = null" in theme_txt and "LocalEgLanguage provides resolvedLanguage" in theme_txt,
+          "EgTheme 支持 language 参数并注入 LocalEgLanguage", "EgTheme 未接入语言参数")
+    popup_src = read(EGUI_EXT / "EgPopupDeck.kt") if (EGUI_EXT / "EgPopupDeck.kt").is_file() else ""
+    check("EgStrings.cancel(language)" in popup_src and "EgStrings.confirm(language)" in popup_src,
+          "排队卡片取消 / 确认空文案走 SDK 内置中英文默认值", "弹窗默认按钮未接入 EgStrings")
+    banned_dialog_src = ["GlassDialog", "AlertDialog", "BasicAlertDialog"]
+    hit_dialog = []
+    for kt in EGUI_EXT.glob("*.kt"):
+        t = read(kt)
+        for b in banned_dialog_src:
+            if b in t:
+                hit_dialog.append(f"{kt.name}:{b}")
+    check(not hit_dialog, "SDK 自身不再包含任何非排队弹窗（无 GlassDialog / AlertDialog / BasicAlertDialog；所有弹窗只走 EgPopupDeck）",
+          f"SDK 源码仍含其它弹窗: {hit_dialog}")
+    check("resolvedTexts = texts ?: EgStrings.eglcPanelTexts" in read(EGUI_EXT / "EgEglcPanel.kt")
+          and "resolvedTexts = texts ?: EgStrings.egmPanelTexts" in read(EGUI_EXT / "EgEgmPanel.kt"),
+          "EgEglcPanel / EgEgmPanel 默认自动使用内置中英文文案（texts 可省略）", "面板未默认走 EgStrings 文案")
     panel_ok = True
     for p in PANEL_FILES:
         if not p.is_file():
@@ -788,7 +816,7 @@ def group_h() -> None:
         "fadeIn", "fadeOut", "0.965f", "0.985f", "delayMillis", "SizeTransform(clip",
     ] if t in doc_txt]
     check(not bad_expand, "docs/EGUI-SKILL.md 展开 / 左滑描述已更新（等比展开 + 左滑=顶卡冻结覆盖式拉回，无旧 restore* / 非等比）", f"文档残留旧动画表述: {bad_expand}")
-    tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase", "LayerEdgePreview", "slideInHorizontally", "slideOutHorizontally", "scaleOut", "scaleIn", "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms", "底栏固定", "不参与转场", "只包页面主体", "CommitDrag = 72dp", "FollowDrag = 128dp", "TapBounceLift = 10dp", "BounceDampingRatio = 0.42f", "BounceStiffness = 420f", "BounceScaleBoost = 0.028f", "HistoryCommitStiffness = 300f", "followProgress", "shouldExpand", "elasticTopLiftAt", "Q 弹", "拉出阈值再拉回", "不看甩速", "流体", "整卡"]
+    tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase", "LayerEdgePreview", "slideInHorizontally", "slideOutHorizontally", "scaleOut", "scaleIn", "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms", "底栏固定", "不参与转场", "只包页面主体", "CommitDrag = 72dp", "FollowDrag = 128dp", "TapBounceLift = 10dp", "BounceDampingRatio = 0.42f", "BounceStiffness = 420f", "BounceScaleBoost = 0.028f", "HistoryCommitStiffness = 300f", "followProgress", "shouldExpand", "elasticTopLiftAt", "Q 弹", "拉出阈值再拉回", "不看甩速", "流体", "整卡", "EgLanguage", "EgLanguageProvider", "EgStrings", "所有弹窗", "禁止", "GlassDialog", "AlertDialog"]
     miss_tab_doc = [t for t in tab_req if t not in doc_txt]
     check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法、左滑覆盖拉回与 0.13.x 横条流体拉伸 / 轻触回弹 / 阈值展开说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
     tab_template_ok = ("Scaffold(" in doc_txt and "bottomBar = {" in doc_txt and "EgTabContent(selectedIndex = page)" in doc_txt

@@ -54,9 +54,11 @@ Android 消费方所需的 7 个必要模块，每个都包含根模块元数据
 
 其余第三方依赖（AndroidX、Jetpack Compose、Material Color Utilities、NavigationEvent 等）由宿主的 `google()` / `mavenCentral()` 解析。
 
-## 3. 0.13.1 SDK 要点
+## 3. 0.14.0 SDK 要点
 
 - **完整上游 Miuix + EGUI 插件层**：同一仓库内 Miuix 10 个模块与上游 0.9.5 逐文件一致；`:egui` 只依赖 / 封装 Miuix，做加法，不改 Miuix 源码。
+- **内置中英文**：`EgLanguage` / `LocalEgLanguage` / `EgLanguageProvider` / `EgStrings`；`EgTheme(language = ...)` 切换，面板 `texts` 可省略默认取内置中英文，弹窗默认取消/确认自动本地化。
+- **所有弹窗只走排队**：SDK 自身仅 `EgPopupDeck` 提供弹窗 UI（无 GlassDialog / AlertDialog）；所有弹窗 / 对话框统一走 `push(...)`。
 - **固定主题色（默认绿色）**：`EgTheme` / `rememberEgThemeController` / `EgThemeColor` / `EgColorMode` / `egThemeColorAt(index)`。默认绿色 `#36D167`，共 7 套预设（Green / Blue / Purple / Yellow / Orange / Pink / Teal）；始终以显式 `keyColor` 种子派生配色，不走系统壁纸动态取色（`platformDynamicColors` 路径不可达）。宿主引入 EGUI 后优先调用 `EgTheme`（或使用 `rememberEgThemeController`）。
 - **默认底部悬浮玻璃导航栏**：`EgNavigationBar(items, selectedIndex, onSelect, modifier, backdrop)` + `EgNavItem`，基于 Miuix 液态玻璃材质（`glassPanel` / `GlassMaterials` / `GlassMotion`）绘制底部悬浮胶囊导航；`backdrop = null` 时回退主题实底。只需要默认导航时用 `EgNavigationBar`，不需要再用 Miuix 原生导航组件。
 - **牌堆**：`EgPopupDeck` / `EgPopupDeckHost` / `EgPopupDeckState` 等，按 Miuix 组件与风格拼造的 EGUI 自有组件；宿主页面只放一个「新加卡片」按钮调 `push(...)`，不要放「关闭最上 / 全部关闭」等关闭按钮（`dismissTop` / `dismissCard` / `clear` / `clearImmediately` 为 internal）；关闭（卡片内 Cancel·Confirm / 上滑 / 返回键）即永久移出，横滑只在当前活跃牌堆内循环，不恢复已关闭卡；全部销毁后整副重置，`nextId=1` 重新编号。

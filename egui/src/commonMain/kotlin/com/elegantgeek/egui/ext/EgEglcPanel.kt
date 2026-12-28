@@ -34,9 +34,6 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.glass.GlassDialogButton
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** EGLC 日志级别。显示名与配色由调用方 / 主题派生，枚举本身不承载可见文案。 */
@@ -85,7 +82,6 @@ data class EgEglcPanelState(
     val isBusy: Boolean = false,
     val error: String? = null,
     val statusMessage: String? = null,
-    val showClearConfirm: Boolean = false,
 ) {
     /** 按关键字（不区分大小写，匹配 message / source / details）与级别过滤后的可见记录。 */
     val visibleEntries: List<EgEglcLogEntry>
@@ -104,7 +100,7 @@ private fun EgEglcLogEntry.matchesKeyword(keyword: String): Boolean =
         source?.lowercase()?.contains(keyword) == true ||
         details?.lowercase()?.contains(keyword) == true
 
-/** EGLC 面板全部可见文案；字段无默认英文文案，调用方必须按目标语言提供。 */
+/** EGLC 面板可见文案；不传时默认使用 [EgStrings.eglcPanelTexts] 内置中英文文案，可传自定义覆盖。 */
 @Immutable
 data class EgEglcPanelTexts(
     val statsTitle: String,
@@ -129,10 +125,6 @@ data class EgEglcPanelTexts(
     val loadingText: String,
     val errorLabel: String,
     val statusLabel: String,
-    val clearDialogTitle: String,
-    val clearDialogSummary: String,
-    val clearDialogCancel: String,
-    val clearDialogConfirm: String,
 )
 
 /**
@@ -142,29 +134,26 @@ data class EgEglcPanelTexts(
  * 刷新 / 导出 / 清空等真实动作由调用方实现。
  *
  * @param state 面板展示状态。
- * @param texts 面板全部可见文案。
+ * @param texts 面板文案；传 null（默认）时按 [LocalEgLanguage] 使用 SDK 内置中英文文案。
  * @param onQueryChange 搜索关键字变化回调。
  * @param onLevelFilterChange 级别筛选变化回调；传入 null 表示清除级别筛选。
  * @param onRefresh 刷新按钮回调。
  * @param onExport 导出按钮回调。
- * @param onClearRequest 清空按钮回调（由调用方弹出确认弹窗）。
- * @param onClearDismiss 清空确认弹窗取消 / 外部关闭回调。
- * @param onClearConfirm 清空确认回调。
+ * @param onClearRequest 清空按钮回调；清空确认弹窗统一由宿主用 EgPopupDeck 排队卡片实现。
  * @param modifier 外部布局修饰符。
  */
 @Composable
 fun EgEglcPanel(
     state: EgEglcPanelState,
-    texts: EgEglcPanelTexts,
+    texts: EgEglcPanelTexts? = null,
     onQueryChange: (String) -> Unit,
     onLevelFilterChange: (EgEglcLogLevel?) -> Unit,
     onRefresh: () -> Unit,
     onExport: () -> Unit,
     onClearRequest: () -> Unit,
-    onClearDismiss: () -> Unit,
-    onClearConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val resolvedTexts = texts ?: EgStrings.eglcPanelTexts(LocalEgLanguage.current)
     BoxWithConstraints(modifier = modifier) {
         val isWide = maxWidth >= EgPanelWideThreshold
         Column(
@@ -172,58 +161,31 @@ fun EgEglcPanel(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             state.stats?.let { stats ->
-                StatsCard(stats = stats, texts = texts, isWide = isWide)
+                StatsCard(stats = stats, texts = resolvedTexts, isWide = isWide)
             }
             FilterCard(
                 state = state,
-                texts = texts,
+                texts = resolvedTexts,
                 onQueryChange = onQueryChange,
                 onLevelFilterChange = onLevelFilterChange,
             )
             ActionsCard(
-                texts = texts,
+                texts = resolvedTexts,
                 isBusy = state.isBusy,
                 onRefresh = onRefresh,
                 onExport = onExport,
                 onClearRequest = onClearRequest,
             )
             if (!state.statusMessage.isNullOrBlank()) {
-                InfoBar(prefix = texts.statusLabel, message = state.statusMessage, isError = false)
+                InfoBar(prefix = resolvedTexts.statusLabel, message = state.statusMessage, isError = false)
             }
             if (!state.error.isNullOrBlank()) {
-                InfoBar(prefix = texts.errorLabel, message = state.error, isError = true)
+                InfoBar(prefix = resolvedTexts.errorLabel, message = state.error, isError = true)
             }
             LogListCard(
                 state = state,
-                texts = texts,
+                texts = resolvedTexts,
             )
-        }
-    }
-
-    GlassDialog(
-        onDismissRequest = onClearDismiss,
-        show = state.showClearConfirm,
-        backdrop = null,
-        title = texts.clearDialogTitle,
-        summary = texts.clearDialogSummary,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GlassDialogButton(
-                onClick = onClearDismiss,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(text = texts.clearDialogCancel, style = MiuixTheme.textStyles.button)
-            }
-            GlassDialogButton(
-                onClick = onClearConfirm,
-                modifier = Modifier.weight(1f),
-                role = GlassDialogButtonRole.Destructive,
-            ) {
-                Text(text = texts.clearDialogConfirm, style = MiuixTheme.textStyles.button)
-            }
         }
     }
 }

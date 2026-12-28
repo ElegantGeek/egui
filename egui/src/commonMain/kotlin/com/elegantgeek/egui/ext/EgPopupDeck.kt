@@ -2185,6 +2185,9 @@ private fun EgPopupCardContent(
     interactive: Boolean = true,
 ) {
     val colors = MiuixTheme.colorScheme
+    val language = LocalEgLanguage.current
+    val cancelLabel = card.cancelText.ifBlank { EgStrings.cancel(language) }
+    val confirmLabel = card.confirmText.ifBlank { EgStrings.confirm(language) }
     Column(modifier = modifier) {
         // 抬头：标题 / 徽标 / 副标题（无关闭按钮）。
         Row(
@@ -2285,7 +2288,7 @@ private fun EgPopupCardContent(
                 )
             }
             TextButton(
-                text = card.cancelText,
+                text = cancelLabel,
                 onClick = onCancel,
                 enabled = interactive,
                 modifier = Modifier.weight(1f).height(EgTokens.PopupButtonHeight),
@@ -2293,7 +2296,7 @@ private fun EgPopupCardContent(
                 colors = cancelColors,
             )
             TextButton(
-                text = card.confirmText,
+                text = confirmLabel,
                 onClick = onConfirm,
                 enabled = interactive,
                 modifier = Modifier.weight(1f).height(EgTokens.PopupButtonHeight),
