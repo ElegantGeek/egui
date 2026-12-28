@@ -20,6 +20,16 @@ object EgTokens {
     /** 底部 Cancel / Confirm 按钮高度（dp）。 */
     val PopupButtonHeight: Dp = 50.dp
 
+    /** 顶部小横条触控 / 留白高度（dp）；横条本身不再响应上滑手势，仅保留视觉与右上角关闭按钮区域。 */
+    val PopupHandleTouchHeight: Dp = 44.dp
+
+    /** 顶部小横条视觉尺寸（dp）。 */
+    val PopupHandleVisualWidth: Dp = 36.dp
+    val PopupHandleVisualHeight: Dp = 4.dp
+
+    /** 卡片右上角玻璃关闭按钮直径（dp）。 */
+    val PopupCloseButtonSize: Dp = 30.dp
+
     /** 进入动画时长（毫秒）。 */
     const val POPUP_ENTER_MS: Int = 320
 

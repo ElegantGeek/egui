@@ -54,7 +54,8 @@ Android 消费方所需的 7 个必要模块，每个都包含根模块元数据
 
 其余第三方依赖（AndroidX、Jetpack Compose、Material Color Utilities、NavigationEvent 等）由宿主的 `google()` / `mavenCentral()` 解析。
 
-## 3. 0.16.0 SDK 要点
+## 3. 0.17.0 SDK 要点
+- **新交互（0.17.0）**：顶部小横条纯静态不响应上滑/轻触，右上角新增 macOS 风液态玻璃关闭按钮（`GlassIconButton`，`fill 0x66FF5A52`，30dp，白色 X）执行 `onCancel + dismissCard`；卡身上滑不再关闭卡片，改为「滑动排队」（`EgQueueSwipe.thresholdPx = max(112dp, 顶卡高 × 0.38)`，顶卡跟手轻微缩小、下一张抬升接替，达标 `goPrevious()` 循环，不达标 `0.60/280` 弹簧 Q 弹回位；`HANDLE` passive、`queueThresholdPx`）。
 
 - **完整上游 Miuix + EGUI 插件层**：同一仓库内 Miuix 10 个模块与上游 0.9.5 逐文件一致；`:egui` 只依赖 / 封装 Miuix，做加法，不改 Miuix 源码。
 - **内置中英文**：`EgLanguage` / `LocalEgLanguage` / `EgLanguageProvider` / `EgStrings`；`EgTheme(language = ...)` 切换，面板 `texts` 可省略默认取内置中英文，弹窗默认取消/确认自动本地化。

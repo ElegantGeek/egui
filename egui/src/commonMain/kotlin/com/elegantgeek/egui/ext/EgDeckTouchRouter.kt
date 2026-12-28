@@ -9,7 +9,7 @@ package com.elegantgeek.egui.ext
 
 /** 牌堆当前所处交互模式，决定调度器是否仲裁触摸。 */
 enum class EgDeckMode {
-    /** 牌堆态：横条展开 / 卡身关闭 / 空白 toggle 都由调度器仲裁。 */
+    /** 牌堆态：卡身上滑排队 / 左右横滑切卡 / 空白 toggle 由调度器仲裁；横条与关闭按钮区域放行给按钮。 */
     STACK,
 
     /** 已被空白点击收起：整屏视为空白，抬手 toggle 恢复，不销毁卡片与顺序。 */
@@ -24,13 +24,13 @@ enum class EgDeckMode {
 
 /** 触点命中区域。 */
 enum class EgDeckTouchZone {
-    /** 顶部横条：轻触 / 短拉回弹，按住上拉；松手时仍越过阈值才展开，点击不触发空白 toggle。 */
+    /** 顶部横条区域（含右上角玻璃关闭按钮）：静态被动，不响应上滑 / 轻触手势，放行给关闭按钮点击。 */
     HANDLE,
 
     /** 工具条 / 展开层等可交互区域：PASSIVE，按钮可点，不触发空白 toggle。 */
     TOOLBAR,
 
-    /** 卡片身体：上滑关闭，down 不消费以保证卡内按钮可点。 */
+    /** 卡片身体：上滑滑动排队（较长比例），左右滑切卡；down 不消费以保证卡内按钮可点。 */
     BODY,
 
     /** 卡片之外的遮罩空白：抬手 toggle 收起 / 恢复。 */
@@ -69,11 +69,8 @@ data class EgDeckGeometry(
 /** 调度器阈值配置（px）。 */
 data class EgDeckTouchConfig(
     val touchSlopPx: Float,
-    /** 横条松手提交展开的当前向上行程阈值（px）；只看松手时位置，不看速度。 */
-    val handleCommitDragPx: Float,
-    /** 横条跟手参考行程（px），用于把向上位移归一化为 0..1 拖动进度。 */
-    val handleFollowDragPx: Float,
-    val bodyThresholdPx: Float,
+    /** 卡身向上滑动排队切换阈值（px）；按顶卡高度 0.38 的较长比例计算，只看松手时当前行程。 */
+    val queueThresholdPx: Float,
     /** 横滑切卡的提交行程阈值（px）。 */
     val edgeThresholdPx: Float = 0f,
     /** 横滑切卡方向正确的甩动速度阈值（px/s）；行程未达标时速度足够快也提交。 */
@@ -108,10 +105,8 @@ data class EgEdgeRelease(
 /** 一次抬手会话的结果摘要，供测试 / 调试断言。 */
 data class EgDeckRelease(
     val zone: EgDeckTouchZone,
-    /** 横条松手是否承诺展开。 */
-    val committed: Boolean,
-    /** 卡身松手是否承诺关闭。 */
-    val dismissed: Boolean,
+    /** 卡身向上滑动松手是否承诺「滑动排队」切到下一张。 */
+    val queueCommitted: Boolean,
     /** 本次抬手是否触发了空白 toggle。 */
     val blankToggle: Boolean,
     /** 边缘横滑抬手结果；非边缘会话为 null。 */
@@ -121,7 +116,6 @@ data class EgDeckRelease(
 /** 一次指针会话的跟踪阶段。 */
 private enum class EgDeckSession {
     IDLE,
-    HANDLE,
     BODY,
     BLANK,
     EDGE,
@@ -138,26 +132,17 @@ class EgDeckTouchRouter {
 
     // ---- 宿主接线回调（Compose 侧注入；测试可直接挂到状态对象上）----
 
-    /** 横条 down 认领（Initial pass 已消费 down）。 */
-    var onHandleClaim: () -> Unit = {}
+    /** 卡身上滑越过 slop 认领（滑动排队）。 */
+    var onQueueClaim: () -> Unit = {}
 
-    /** 横条拖动进度跟随（0..1，向上行程 / 跟手参考行程；向下拖动为 0）。 */
-    var onHandleProgress: (progress: Float) -> Unit = {}
+    /** 卡身向上拖动跟随（相对按下点的当前向上行程，px，非负）。 */
+    var onQueueDrag: (dragUpPx: Float) -> Unit = {}
 
     /**
-     * 横条抬手。[committed] 为 true 时当前向上行程达到阈值、提交展开；否则回弹（含轻触 / 短拉 / 拉出后回拉）。
-     * [velocityYPx] 为抬手瞬时 y 轴速度（px/s，向上为负），仅供回弹 / 展开弹簧做初速度。
+     * 卡身向上滑动抬手。[committed] 为 true 时当前向上行程达到较长排队阈值，提交排队切到下一张；
+     * 否则 Q 弹回位。松手只按当前位置判定，不看速度。
      */
-    var onHandleRelease: (progress: Float, velocityYPx: Float, committed: Boolean) -> Unit = { _, _, _ -> }
-
-    /** 卡身上滑越过 slop 认领。 */
-    var onBodyClaim: () -> Unit = {}
-
-    /** 卡身上滑跟随（已上移距离，px）。 */
-    var onBodyDrag: (dragUpPx: Float) -> Unit = {}
-
-    /** 卡身抬手；[dismissed] 为 true 时关闭顶卡，否则回弹。 */
-    var onBodyRelease: (dragUpPx: Float, dismissed: Boolean) -> Unit = { _, _ -> }
+    var onQueueRelease: (dragUpPx: Float, committed: Boolean) -> Unit = { _, _ -> }
 
     /** 空白抬手（位移 ≤ slop）触发 toggle。 */
     var onBlankTap: () -> Unit = {}
@@ -182,11 +167,8 @@ class EgDeckTouchRouter {
     private var zone = EgDeckTouchZone.BLANK
     private var startX = 0f
     private var startY = 0f
-    private var lastY = 0f
     private var claimed = false
-    private var handleProgress = 0f
-    private var handleDragUpPx = 0f
-    private var bodyDragUpPx = 0f
+    private var queueDragUpPx = 0f
     private var edgeDir = 0
     private var edgeInCard = false
     private var edgeTraveled = 0f
@@ -224,7 +206,6 @@ class EgDeckTouchRouter {
         pointerId = id
         startX = x
         startY = y
-        lastY = y
 
         if (mode == EgDeckMode.EXPANDED || mode == EgDeckMode.EMPTY) {
             session = EgDeckSession.PASSIVE
@@ -264,16 +245,13 @@ class EgDeckTouchRouter {
                 )
             }
             EgDeckTouchZone.HANDLE -> {
-                session = EgDeckSession.HANDLE
-                claimed = true
-                handleProgress = 0f
-                handleDragUpPx = 0f
-                onHandleClaim()
-                EgPopupDeckDebug.emit("claim-handle")
+                // 横条区域不再有任何上滑 / 轻触交互；被动放行给右上角玻璃关闭按钮点击。
+                session = EgDeckSession.PASSIVE
+                EgPopupDeckDebug.emit("down", "handle-passive")
                 return EgDeckTouchDecision(
                     zone = zone,
-                    passive = false,
-                    consumeDown = true,
+                    passive = true,
+                    consumeDown = false,
                     allowBlankToggle = false,
                 )
             }
@@ -330,19 +308,6 @@ class EgDeckTouchRouter {
         val slop = config.touchSlopPx
 
         when (session) {
-            EgDeckSession.HANDLE -> {
-                lastY = y
-                // 横条 down 后首次明显为横向、且尚未拉起：结束横条复位，转卡身横滑，不让横条吃掉横向。
-                if (handleDragUpPx <= slop && abs(totalDx) > slop && abs(totalDx) > abs(totalDy)) {
-                    onHandleRelease(handleProgress, 0f, false)
-                    startSwipe(totalDx)
-                    return
-                }
-                // 只跟随「相对按下点的当前向上位移」：向上拉跟随，向下拉回到 0，拉出再拉回自然回落。
-                handleDragUpPx = (startY - y).coerceAtLeast(0f)
-                handleProgress = EgExpandGesture.followProgress(handleDragUpPx, config.handleFollowDragPx)
-                onHandleProgress(handleProgress)
-            }
             EgDeckSession.BODY -> {
                 if (!claimed) {
                     val horizontal = abs(totalDx) >= abs(totalDy)
@@ -352,20 +317,20 @@ class EgDeckTouchRouter {
                         return
                     }
                     if (totalDy > slop) {
-                        // 向下滑动：不认领。
+                        // 向下滑动：不认领（仅向上滑动排队）。
                         session = EgDeckSession.PASSIVE
                         return
                     }
                     if (-totalDy > slop) {
                         claimed = true
-                        bodyDragUpPx = (-totalDy).coerceAtLeast(0f)
-                        onBodyClaim()
-                        onBodyDrag(bodyDragUpPx)
-                        EgPopupDeckDebug.emit("claim-body")
+                        queueDragUpPx = (-totalDy).coerceAtLeast(0f)
+                        onQueueClaim()
+                        onQueueDrag(queueDragUpPx)
+                        EgPopupDeckDebug.emit("claim-queue")
                     }
                 } else {
-                    bodyDragUpPx = (-totalDy).coerceAtLeast(0f)
-                    onBodyDrag(bodyDragUpPx)
+                    queueDragUpPx = (-totalDy).coerceAtLeast(0f)
+                    onQueueDrag(queueDragUpPx)
                 }
             }
             EgDeckSession.BLANK -> {
@@ -404,24 +369,19 @@ class EgDeckTouchRouter {
         config: EgDeckTouchConfig,
         velocityXPx: Float = 0f,
     ): EgDeckRelease {
-        if (id != pointerId) return EgDeckRelease(zone, committed = false, dismissed = false, blankToggle = false)
+        if (id != pointerId) return EgDeckRelease(zone, queueCommitted = false, blankToggle = false)
         val release = when (session) {
-            EgDeckSession.HANDLE -> {
-                val committed = claimed && EgExpandGesture.shouldExpand(
-                    dragUpPx = handleDragUpPx,
-                    commitDragPx = config.handleCommitDragPx,
-                )
-                onHandleRelease(handleProgress, velocityYPx, committed)
-                EgDeckRelease(zone, committed = committed, dismissed = false, blankToggle = false)
-            }
             EgDeckSession.BODY -> {
-                val dismissed = claimed && bodyDragUpPx >= config.bodyThresholdPx
-                onBodyRelease(bodyDragUpPx, dismissed)
-                EgDeckRelease(zone, committed = false, dismissed = dismissed, blankToggle = false)
+                val queueCommitted = claimed && EgQueueSwipe.shouldCommit(
+                    dragUpPx = queueDragUpPx,
+                    thresholdPx = config.queueThresholdPx,
+                )
+                if (claimed) onQueueRelease(queueDragUpPx, queueCommitted)
+                EgDeckRelease(zone, queueCommitted = queueCommitted, blankToggle = false)
             }
             EgDeckSession.BLANK -> {
                 onBlankTap()
-                EgDeckRelease(zone, committed = false, dismissed = false, blankToggle = true)
+                EgDeckRelease(zone, queueCommitted = false, blankToggle = true)
             }
             EgDeckSession.EDGE -> {
                 val canNavigate = edgeCanNavigate(edgeDir)
@@ -438,16 +398,16 @@ class EgDeckTouchRouter {
                 }
                 // 横滑会话不触发空白 toggle。
                 val edgeRelease = EgEdgeRelease(edgeDir, edgeTraveled, canNavigate, committed, velocityXPx)
-                EgDeckRelease(zone, committed = false, dismissed = false, blankToggle = false, edge = edgeRelease)
+                EgDeckRelease(zone, queueCommitted = false, blankToggle = false, edge = edgeRelease)
             }
-            else -> EgDeckRelease(zone, committed = false, dismissed = false, blankToggle = false)
+            else -> EgDeckRelease(zone, queueCommitted = false, blankToggle = false)
         }
         val edgeDetail = release.edge?.let {
             " t=${it.traveledPx} n=${it.canNavigate} c=${it.committed}"
         } ?: ""
         EgPopupDeckDebug.emit(
             "release",
-            "${release.zone} c=${release.committed} d=${release.dismissed} b=${release.blankToggle} up=${handleDragUpPx}$edgeDetail",
+            "${release.zone} q=${release.queueCommitted} b=${release.blankToggle} up=$queueDragUpPx$edgeDetail",
         )
         resetSession()
         return release
@@ -456,8 +416,7 @@ class EgDeckTouchRouter {
     /** 会话被取消（多指 / 中断）：回弹未完成的拖动，不认领任何动作。 */
     fun cancel() {
         when (session) {
-            EgDeckSession.HANDLE -> onHandleRelease(handleProgress, 0f, false)
-            EgDeckSession.BODY -> onBodyRelease(bodyDragUpPx, false)
+            EgDeckSession.BODY -> if (claimed) onQueueRelease(queueDragUpPx, false)
             EgDeckSession.EDGE -> if (claimed) onEdgeRelease(edgeTraveled, edgeDir, false, 0f)
             else -> Unit
         }
@@ -469,12 +428,9 @@ class EgDeckTouchRouter {
         session = EgDeckSession.IDLE
         pointerId = -1
         claimed = false
-        handleProgress = 0f
-        handleDragUpPx = 0f
-        bodyDragUpPx = 0f
+        queueDragUpPx = 0f
         startX = 0f
         startY = 0f
-        lastY = 0f
         edgeDir = 0
         edgeInCard = false
         edgeTraveled = 0f
