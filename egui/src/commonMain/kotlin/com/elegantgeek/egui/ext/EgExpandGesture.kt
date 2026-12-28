@@ -43,8 +43,8 @@ object EgExpandGesture {
     /** 轻触 Q 弹回位的弹簧刚度。 */
     const val BounceStiffness: Float = 330f
 
-    /** 提交后整卡等比放大铺满宿主的平滑时长（ms，CubicBezier(0.2, 0, 0, 1)）。 */
-    const val ExpandDurationMs: Int = 340
+    /** 提交后整卡等比放大铺满宿主的平滑时长（ms，CubicBezier(0.4, 0, 0.2, 1) 缓和加速/减速）。 */
+    const val ExpandDurationMs: Int = 420
 
     /** 横条触控区高度（视觉横条居中于此区域内，满足最小触控目标）。 */
     val HandleTouchHeight: Dp = 44.dp

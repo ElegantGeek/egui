@@ -98,7 +98,7 @@ class EgExpandGestureTest {
         assertTrue(EgExpandGesture.CancelDampingRatio == 0.60f)
         assertTrue(EgExpandGesture.CancelStiffness == 280f)
         assertTrue(EgExpandGesture.BounceDampingRatio < EgExpandGesture.CancelDampingRatio)
-        assertTrue(EgExpandGesture.ExpandDurationMs in 300..400)
+        assertTrue(EgExpandGesture.ExpandDurationMs in 380..480)
     }
 
     // ---- routeHit() ----

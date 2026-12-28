@@ -64,7 +64,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -258,6 +262,9 @@ internal class ExpandHolder {
     /** 提交瞬间整卡已有的向上抬升 / 轻微放大：展开层 p=0 精确继承，随进度平滑收敛，避免松手跳回原位。 */
     var expandStartLift: Float = 0f
     var expandStartScale: Float = 1f
+
+    /** 是否由拖动提交展开：为 true 时全屏内容在扩大中的卡片窗口内提前渐显，与旧内容交叉过渡不空屏。 */
+    var expandFromDrag: Boolean = false
 
     /** 放大铺满后页面内容的独立渐显进度（0..1），不与缩放进度混用。 */
     val reveal = Animatable(0f)
@@ -982,7 +989,18 @@ fun EgPopupDeckHost(
     // 页面正文只在「已提交展开 + 卡片铺满 + 独立渐显进度」后才可交互，避免透明内容被误触。
     val revealProgress = {
         when {
-            state.expanded && expandHolder.revealActive -> revealAnim.value
+            // 拖动提交展开：全屏内容在卡片窗口内按展开进度提前渐显（0.02→0.42），与旧内容淡出交叉；
+            // 铺满后若独立 reveal 动画尚未结束，取两者最大值，避免回退造成内容闪一下。
+            state.expanded && expandHolder.revealActive -> {
+                val r = revealAnim.value
+                if (expandHolder.expandFromDrag) {
+                    maxOf(r, EgPopupExpandScale.expandPageAlpha(expandProgress()))
+                } else {
+                    r
+                }
+            }
+            state.expanded && expandHolder.expandFromDrag && !expandSession.collapsing ->
+                EgPopupExpandScale.expandPageAlpha(expandProgress())
             // 收起阶段：全屏页面内容随展开进度平滑淡出（不再瞬间归零成空白卡），缩放态旧内容随 p 回落淡回。
             expandSession.collapsing -> EgPopupExpandScale.collapseReveal(expandProgress())
             else -> 0f
@@ -1026,6 +1044,7 @@ fun EgPopupDeckHost(
     fun resetExpandStart() {
         expandHolder.expandStartLift = 0f
         expandHolder.expandStartScale = 1f
+        expandHolder.expandFromDrag = false
     }
 
     /** 收起 / 回弹弹簧回到 0 后的收尾：卸载展开层、清展开卡标记；若是展开卡关闭引发的收起，再让该卡走正常退场。 */
@@ -1282,6 +1301,7 @@ fun EgPopupDeckHost(
                 // 不再有顶部缩回 / 整卡跳回原位，起跳首帧与拖动最后一帧严格连续。
                 expandHolder.expandStartLift = startLift
                 expandHolder.expandStartScale = EgExpandGesture.dragScale(startLift, expandFollowDragPx)
+                expandHolder.expandFromDrag = true
                 expandHolder.liftStarted = true
                 expandHolder.releaseLift = 0f
                 expandHolder.liftPx = 0f
@@ -1291,7 +1311,7 @@ fun EgPopupDeckHost(
                     1f,
                     tween(
                         durationMillis = EgExpandGesture.ExpandDurationMs,
-                        easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
+                        easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f),
                     ),
                 )
                 if (gen == expandGeneration) {
@@ -2390,9 +2410,26 @@ private fun EgPopupExpandLayer(
         }
 
         // 全屏自适应内容：正常字号、安全留白、正文 weight(1f) 滚动、底部按钮固定；不参与框架缩放。
+        // 展开 / 收起期间按当前扩展卡片的圆角矩形裁剪：内容在扩大中的卡片窗口内提前渐显，
+        // 不会缩放旧文字成巨大裁切字，也不会出现中间空白卡面停留。
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .drawWithContent {
+                    val pose = poseAt()
+                    val clipRect = Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                left = pose.left,
+                                top = pose.top,
+                                right = pose.left + pose.scaledWidth,
+                                bottom = pose.top + pose.scaledHeight,
+                                cornerRadius = CornerRadius(pose.cornerPx, pose.cornerPx),
+                            ),
+                        )
+                    }
+                    clipPath(clipRect) { this@drawWithContent.drawContent() }
+                }
                 .graphicsLayer {
                     val r = reveal().coerceIn(0f, 1f)
                     alpha = EgPopupExpandScale.pageContentAlpha(r)

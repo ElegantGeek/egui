@@ -50,13 +50,21 @@ object EgPopupExpandScale {
     const val AdaptiveInteractiveThreshold: Float = 0.97f
 
     /**
-     * 缩放态旧内容开始淡出的进度：卡片一开始放大，原文字先淡出只留圆角空卡表面，
-     * 不在放大过程中把旧字号文字拖到裁切 / 与新页面重叠。
+     * 缩放态旧内容开始淡出的进度：卡片刚起步就快速淡出，避免旧字号文字被横向放大裁切后露出半截。
      */
-    const val FadeStart: Float = 0.04f
+    const val FadeStart: Float = 0.02f
 
-    /** 缩放态旧内容淡出终点：此后放大中的卡片只保留圆角表面，不再显示旧内容。 */
-    const val ScaledFadeEnd: Float = 0.42f
+    /** 缩放态旧内容淡出终点：旧卡文字迅速退场，与新全屏内容的渐显区间重叠，避免中间空屏。 */
+    const val ScaledFadeEnd: Float = 0.16f
+
+    /**
+     * 展开过程中全屏内容开始渐显的进度：与旧内容淡出几乎同时起步，新内容在扩大中的圆角卡片窗口里淡入，
+     * 与旧内容交叉过渡（旧 0.02→0.16 退场、新 0.02→0.42 进场），不出现空白卡面停留。
+     */
+    const val ExpandPageFadeStart: Float = 0.02f
+
+    /** 展开过程中全屏内容渐显完成的进度（此后全屏页内容已完全可见，不再等铺满后的独立 reveal）。 */
+    const val ExpandPageFadeEnd: Float = 0.42f
 
     /** 页面内容渐显时长（放大铺满完成后单独触发，不在放大进度中提前出现）。 */
     const val PageRevealDurationMs: Int = 260
@@ -103,6 +111,19 @@ object EgPopupExpandScale {
     }
 
     /**
+     * 展开过程中全屏自适应内容的渐显透明度（0..1）：
+     * - `progress <= ExpandPageFadeStart`：0，首帧仍保持整卡原样（与拖动最后一帧连续）；
+     * - `ExpandPageFadeStart .. ExpandPageFadeEnd`：smoothstep 0 → 1，在扩大中的卡片圆角窗口内淡入，
+     *   与旧内容淡出区间重叠，消除放大中段的空白卡面停留；
+     * - `progress >= ExpandPageFadeEnd`：1，全屏内容已完整显示。
+     */
+    fun expandPageAlpha(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        val t = ((p - ExpandPageFadeStart) / (ExpandPageFadeEnd - ExpandPageFadeStart)).coerceIn(0f, 1f)
+        return smoothstep(t)
+    }
+
+    /**
      * 全屏自适应层（正常字号、重排布局）内容透明度，输入为独立的页面渐显进度 `reveal`（0..1）。
      * 放大铺满完成后才从 0 开始渐显，避免缩放到一半就把正常字号页面文字叠出来。
      */
@@ -120,7 +141,7 @@ object EgPopupExpandScale {
     /**
      * 收起阶段全屏页面内容的淡出起点进度：`progress >= CollapseRevealStart` 时页面内容仍按
      * [collapseReveal] 从 1 开始随进度回落，`progress <= CollapseRevealStart` 已完全淡出。
-     * 与展开方向的 [ScaledFadeEnd]（0.42）留出间隔：中间区间只有空白圆角卡面在缩放，不出现两套内容重叠。
+     * 与展开方向的 [ScaledFadeEnd]（0.16）和 [ExpandPageFadeEnd]（0.42）区分：收起时旧卡内容可在低进度淡回。
      */
     const val CollapseRevealStart: Float = 0.55f
 
@@ -129,7 +150,7 @@ object EgPopupExpandScale {
      *
      * - `progress >= 1`：1，与展开态完全渐显（reveal = 1）对齐，收起第一帧不跳变；
      * - `1 → CollapseRevealStart`：smoothstep 1 → 0，页面文字随卡片开始缩小而平滑淡出，不再瞬间消失一片空白；
-     * - `progress <= CollapseRevealStart`：0，随后缩放态旧卡内容按 [scaledContentAlpha] 在 0.42 → 0.04 淡回。
+     * - `progress <= CollapseRevealStart`：0，随后缩放态旧卡内容按 [scaledContentAlpha] 在 0.16 → 0.02 淡回。
      */
     fun collapseReveal(progress: Float): Float {
         val p = progress.coerceIn(0f, 1f)

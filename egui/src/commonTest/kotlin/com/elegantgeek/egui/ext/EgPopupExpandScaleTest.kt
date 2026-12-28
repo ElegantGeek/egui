@@ -136,6 +136,21 @@ class EgPopupExpandScaleTest {
         // 缩放态旧内容：起点不透明，终点淡出为 0。
         assertEquals(1f, EgPopupExpandScale.scaledContentAlpha(0f), 1e-6f)
         assertEquals(0f, EgPopupExpandScale.scaledContentAlpha(1f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.scaledContentAlpha(EgPopupExpandScale.ScaledFadeEnd), 1e-6f)
+
+        // 展开中全屏内容提前渐显：与旧内容淡出交叉，旧内容归零时新内容已可见，不出现空白卡面。
+        assertEquals(0f, EgPopupExpandScale.expandPageAlpha(0f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.expandPageAlpha(EgPopupExpandScale.ExpandPageFadeStart), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.expandPageAlpha(EgPopupExpandScale.ExpandPageFadeEnd), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.expandPageAlpha(1f), 1e-6f)
+        assertTrue(EgPopupExpandScale.ExpandPageFadeStart < EgPopupExpandScale.ScaledFadeEnd)
+        assertTrue(EgPopupExpandScale.expandPageAlpha(EgPopupExpandScale.ScaledFadeEnd) > 0.2f)
+        var prevExpandAlpha = 0f
+        for (i in 1..40) {
+            val a = EgPopupExpandScale.expandPageAlpha(i / 40f)
+            assertTrue(a >= prevExpandAlpha - 1e-6f)
+            prevExpandAlpha = a
+        }
 
         // 全屏自适应内容：reveal 0→0、1→1。
         assertEquals(0f, EgPopupExpandScale.pageContentAlpha(0f), 1e-6f)
