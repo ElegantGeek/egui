@@ -34,6 +34,16 @@ class EgPopupEdgeGestureTest {
     }
 
     @Test
+    fun historyCommitSpringIsSlowerAndSofterThanGenericEdgeCommit() {
+        // 左滑拉回提交弹簧比右滑通用提交慢、阻尼更高，且初速度上限更低（减轻回弹抖动过快）
+        assertTrue(EgEdgeDrawPose.HistoryCommitStiffness < EgEdgeGesture.CommitSpringStiffness)
+        assertTrue(EgEdgeDrawPose.HistoryCommitDampingRatio >= EgEdgeGesture.CommitSpringDampingRatio)
+        assertTrue(EgEdgeDrawPose.HistoryCommitMaxVelocityFactor < EgEdgeGesture.CommitMaxVelocityFactor)
+        val peak = maxOfRange(200) { EgEdgeDrawPose.historySpringEase(it) }
+        assertTrue(peak > 1.02f && peak < 1.07f, "peak=$peak")
+    }
+
+    @Test
     fun historyXEndpointsOffscreenCenterAndOvershoot() {
         val w = 1080f
         val c = 900f

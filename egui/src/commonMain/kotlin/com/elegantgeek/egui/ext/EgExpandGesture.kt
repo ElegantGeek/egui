@@ -23,8 +23,11 @@ object EgExpandGesture {
     /** 顶卡跟随手指上移的参考行程（达到该距离后视觉跟手到顶，仅用于归一化拖动进度）。 */
     val FollowDrag: Dp = 128.dp
 
-    /** 轻触 / 未拉出阈值松手时的回弹抬升幅度。 */
+    /** 轻触 / 未拉出阈值松手时的回弹抬升幅度（顶边流体拉伸峰值）。 */
     val TapBounceLift: Dp = 10.dp
+
+    /** 横条缩回后整卡 Q 弹的放大增量（缩放 1 + 0.028 → 1）。 */
+    const val BounceScaleBoost: Float = 0.028f
 
     /** 回弹弹簧阻尼比（低阻尼，过冲回摆形成 Q 弹感）。 */
     const val BounceDampingRatio: Float = 0.42f
@@ -78,6 +81,33 @@ object EgExpandGesture {
      */
     fun shouldExpand(dragUpPx: Float, commitDragPx: Float): Boolean =
         dragUpPx >= commitDragPx.coerceAtLeast(1f)
+
+    /**
+     * 顶部流体拉伸曲线：卡片顶边中心（横条处）随 [liftPx] 向上鼓起，两侧按 cos² 钟形平滑回落并重新接回顶边。
+     *
+     * 返回值是相对卡片顶边的向上位移（px，正值向上）：中心精确等于 `liftPx`，
+     * 离开中心超过钟形半宽（随拉高略变宽，把两侧线条一起带起）后回到 0；`liftPx <= 0` 时恒为 0。
+     *
+     * @param x 距卡片左边的横向位置 px。
+     * @param cardWidthPx 卡片宽 px。
+     * @param cornerPx 卡片圆角半径 px（限制钟形不侵入圆角外侧）。
+     * @param liftPx 横条抬升行程 px（非负）。
+     */
+    fun elasticTopLiftAt(x: Float, cardWidthPx: Float, cornerPx: Float, liftPx: Float): Float {
+        val lift = liftPx.coerceAtLeast(0f)
+        if (lift <= 0f) return 0f
+        val w = cardWidthPx.coerceAtLeast(1f)
+        val r = cornerPx.coerceIn(0f, w / 2f)
+        val cx = w / 2f
+        val maxHalf = (w / 2f - r).coerceAtLeast(1f)
+        // 起点约覆盖顶边中部 ±16% 卡宽（横条 36dp 居中）；拉得越高越把附近线条一起带起，形成流体连带感。
+        val half = (w * 0.16f + lift * 0.35f).coerceAtMost(maxHalf)
+        val dist = kotlin.math.abs(x - cx)
+        if (dist >= half) return 0f
+        val t = dist / half
+        val bell = kotlin.math.cos(t * (kotlin.math.PI.toFloat() / 2f))
+        return lift * bell * bell
+    }
 
     /**
      * 命中路由：横条区域内归 [HitTarget.HANDLE]，卡片身体归 [HitTarget.BODY]，

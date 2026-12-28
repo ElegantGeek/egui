@@ -64,6 +64,37 @@ class EgExpandGestureTest {
         assertTrue(EgExpandGesture.shouldExpand(1f, -10f))
     }
 
+    // ---- elasticTopLiftAt()：顶部流体拉伸 ----
+
+    @Test
+    fun elasticTopLiftPeaksAtHandleCenterAndFallsToZeroAtEdges() {
+        val w = 1080f
+        val r = 84f
+        val lift = 200f
+        // 中心精确等于拉伸量，lift<=0 恒为 0
+        assertEquals(lift, EgExpandGesture.elasticTopLiftAt(w / 2f, w, r, lift), 1e-4f)
+        assertEquals(0f, EgExpandGesture.elasticTopLiftAt(w / 2f, w, r, 0f), 1e-6f)
+        assertEquals(0f, EgExpandGesture.elasticTopLiftAt(w / 2f, w, r, -10f), 1e-6f)
+        // 左右对称，离开中心单调衰减并在钟形半宽外回到 0（贴回顶边）
+        val near = EgExpandGesture.elasticTopLiftAt(w / 2f - 60f, w, r, lift)
+        val mid = EgExpandGesture.elasticTopLiftAt(w / 2f - 140f, w, r, lift)
+        val far = EgExpandGesture.elasticTopLiftAt(w / 2f - 400f, w, r, lift)
+        assertEquals(near, EgExpandGesture.elasticTopLiftAt(w / 2f + 60f, w, r, lift), 1e-4f)
+        assertTrue(near > mid && mid > far, "near=$near mid=$mid far=$far")
+        assertEquals(0f, far, 1e-6f)
+        // 拉得越高，钟形连带范围越宽（附近线条被一起带起）
+        val spreadLow = EgExpandGesture.elasticTopLiftAt(w / 2f - 160f, w, r, 40f)
+        val spreadHigh = EgExpandGesture.elasticTopLiftAt(w / 2f - 160f, w, r, 240f)
+        assertTrue(spreadHigh > spreadLow, "spreadLow=$spreadLow spreadHigh=$spreadHigh")
+    }
+
+    @Test
+    fun elasticTopLiftGuardsDegenerateCardWidthAndCorner() {
+        assertEquals(50f, EgExpandGesture.elasticTopLiftAt(0.5f, 1f, 999f, 50f), 1e-4f)
+        assertEquals(0f, EgExpandGesture.elasticTopLiftAt(0f, 100f, 50f, 30f), 1e-6f)
+        assertEquals(0f, EgExpandGesture.elasticTopLiftAt(100f, 100f, 50f, 30f), 1e-6f)
+    }
+
     // ---- 常量 ----
 
     @Test
@@ -74,6 +105,7 @@ class EgExpandGestureTest {
         assertTrue(EgExpandGesture.FollowDrag > EgExpandGesture.CommitDrag)
         assertTrue(EgExpandGesture.TapBounceLift.value > 0f)
         assertTrue(EgExpandGesture.BounceDampingRatio < EgExpandGesture.CommitDampingRatio)
+        assertTrue(EgExpandGesture.BounceScaleBoost in 0.01f..0.05f)
     }
 
     // ---- routeHit() ----

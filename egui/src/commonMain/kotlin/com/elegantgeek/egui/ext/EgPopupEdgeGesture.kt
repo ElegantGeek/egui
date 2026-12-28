@@ -364,15 +364,25 @@ object EgEdgeDrawPose {
 
     /**
      * 覆盖拉回的弹簧缓动（back-out，轻微过冲后回落）：与 [liftEase]（smoothstep 无过冲）区分，
-     * 用于位移 / 缩放 / 旋转 / 抬升，带轻微过冲 Q 弹：0→0、1→1，约 p≈0.65 处峰值 ≈1.06。
+     * 用于位移 / 缩放 / 旋转 / 抬升，带轻微过冲 Q 弹：0→0、1→1，约 p≈0.65 处峰值 ≈1.046。
+     * 过冲幅度较 0.13.0 略收、配合更慢的提交弹簧，避免拉回弹那一下抖动过快。
      */
     fun historySpringEase(p: Float): Float {
         val t = p.coerceIn(0f, 1f)
-        val c1 = 1.35f
+        val c1 = 1.22f
         val c3 = c1 + 1f
         val u = t - 1f
         return 1f + c3 * u * u * u + c1 * u * u
     }
+
+    /** 左滑覆盖拉回提交弹簧阻尼比：比右滑更柔、更慢，减轻回弹抖动过快的观感。 */
+    const val HistoryCommitDampingRatio: Float = 0.92f
+
+    /** 左滑覆盖拉回提交弹簧刚度：低于通用 CommitSpringStiffness(700)，把拉回弹的节奏放慢。 */
+    const val HistoryCommitStiffness: Float = 300f
+
+    /** 左滑覆盖拉回提交初速度上限系数（相对完整屏宽行程），避免快速甩动让拉回过快。 */
+    const val HistoryCommitMaxVelocityFactor: Float = 1.2f
 
     /** 拉回预览卡起始缩放：从略小 / 背后状态抬升到 1（带轻微过冲回弹）。 */
     const val HistoryRestoreStartScale: Float = 0.92f

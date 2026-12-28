@@ -57,10 +57,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -244,10 +246,13 @@ internal class ExpandHolder {
     var liftPx by mutableFloatStateOf(0f)
         internal set
 
-    /** 轻触 / 回弹阶段的向上位移动画（px，正值向上，过冲可为负）。 */
+    /** 轻触 / 回弹阶段的顶边流体拉伸量（px，正值向上；形状按 0 夹取）。 */
     val liftAnim = Animatable(0f)
 
-    /** 松手后动画协程是否尚未接管 lift：先读 releaseLift，避免松手首帧闪回 0。 */
+    /** 横条缩回后整卡 Q 弹的缩放增量（0 = 原尺寸，BounceScaleBoost → 0 弹簧回落）。 */
+    val bounce = Animatable(0f)
+
+    /** 松手后动画协程是否尚未接管 lift：先读 releaseLift，避免松手首帧闪回 0（现在驱动顶边流体拉伸，不移动整卡）。 */
     var liftStarted: Boolean = false
     var releaseLift: Float = 0f
 
@@ -967,6 +972,7 @@ fun EgPopupDeckHost(
             else -> expandHolder.liftAnim.value
         }
     }
+    val handleBounceScale = { 1f + expandHolder.bounce.value }
     // 展开层挂载由 [EgExpandLayerController] 维护（0.6.8）：状态机在 expanded 翻转前经 [EgExpandBridge]
     // 同步回调宿主先保持挂载 / 进入收起动画，不再用「state.expanded || releasing」派生 —— 那会在
     // expanded 已 false、releasing 尚未置位的那一帧把展开层卸载，露出牌堆闪一下。
@@ -1039,6 +1045,7 @@ fun EgPopupDeckHost(
         expandJob = scope.launch {
             expandAnim.snapTo(startProgress)
             expandHolder.liftAnim.snapTo(0f)
+            expandHolder.bounce.snapTo(0f)
             expandHolder.releaseStarted = true
             expandAnim.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = 240f))
             if (gen == expandGeneration) {
@@ -1066,6 +1073,7 @@ fun EgPopupDeckHost(
             if (gen == expandGeneration) {
                 expandAnim.snapTo(0f)
                 expandHolder.liftAnim.snapTo(0f)
+                expandHolder.bounce.snapTo(0f)
             }
         }
     }
@@ -1110,6 +1118,7 @@ fun EgPopupDeckHost(
                     expandJob = scope.launch {
                         expandAnim.snapTo(1f)
                         expandHolder.liftAnim.snapTo(0f)
+                        expandHolder.bounce.snapTo(0f)
                         if (gen == expandGeneration && state.expanded) startRevealAnimation()
                     }
                 }
@@ -1225,7 +1234,7 @@ fun EgPopupDeckHost(
     // 调度器回调 → 状态 / 动画接线。
     router.onHandleClaim = {
         cancelEdgeGesture()
-        // 新拖动手势认领：取消未完成的展开 / 回弹动画，归零位移；此时不挂载放大层，顶卡自己跟手上移。
+        // 新拖动手势认领：取消未完成的展开 / 回弹动画，归零拉伸；卡片本体不动，只拉长顶部那一面。
         resetExpandAnimation()
         cancelRevealAnimation()
         if (!state.expanded) {
@@ -1235,13 +1244,13 @@ fun EgPopupDeckHost(
         }
     }
     router.onHandleProgress = { progress ->
-        // 跟手位移 = 归一化拖动进度 × 跟手参考行程（1:1 跟随手指向上；向下 / 越界由进度夹取）。
+        // 跟手拉伸 = 归一化拖动进度 × 跟手参考行程（顶部流体鼓起 1:1 跟随手指；向下 / 越界由进度夹取）。
         expandHolder.liftPx = progress * expandFollowDragPx
     }
     router.onHandleRelease = { _, velocityY, committed ->
         val startLift = expandHolder.liftPx.coerceAtLeast(0f)
-        // lift 以向上为正：手指速度向上为负，转成 lift 初速度（px/s）并夹取防止极端甩动。
-        val liftVelocity = (-velocityY).coerceIn(-expandFollowDragPx * 20f, expandFollowDragPx * 20f)
+        // lift 以向上为正：手指速度向上为负，转成拉伸初速度（px/s）并夹取防止极端甩动。
+        val liftVelocity = (-velocityY).coerceIn(-expandFollowDragPx * 8f, expandFollowDragPx * 8f)
         expandJob?.cancel()
         cancelRevealAnimation()
         expandGeneration++
@@ -1255,21 +1264,16 @@ fun EgPopupDeckHost(
         expandHolder.expandTarget = committed
         expandJob = scope.launch {
             expandAnim.snapTo(0f)
+            expandHolder.bounce.snapTo(0f)
             expandHolder.releaseStarted = true
             if (committed) {
                 expandHolder.liftAnim.snapTo(startLift)
                 expandHolder.liftStarted = true
                 val progressVelocity = (-velocityY / (expandCommitDragPx * 2f).coerceAtLeast(1f)).coerceIn(-8f, 8f)
-                // 提交瞬间展开层刚挂载：从 p=0 + 当前抬升位移无缝接力，随后等比弹簧放大到铺满宿主。
+                // 提交瞬间：顶部流体拉伸快速缩回，卡片本体从原位无位移接力等比放大铺满宿主（展开层不再整体上移）。
                 state.expandTop()
                 launch {
-                    expandHolder.liftAnim.animateTo(
-                        0f,
-                        spring(
-                            dampingRatio = EgExpandGesture.CommitDampingRatio,
-                            stiffness = EgExpandGesture.CommitStiffness,
-                        ),
-                    )
+                    expandHolder.liftAnim.animateTo(0f, tween(90, easing = LinearOutSlowInEasing))
                 }
                 expandAnim.animateTo(
                     1f,
@@ -1288,7 +1292,7 @@ fun EgPopupDeckHost(
                     if (state.expanded) startRevealAnimation()
                 }
             } else {
-                // 轻触（无位移）时先顶起一个回弹幅度；有短拉位移则从当前抬手位置直接 Q 弹回落。
+                // 轻触：先把顶部流体轻轻拉起一个幅度；短拉：从当前拉伸位置回收。随后顶边缩回、整卡 Q 弹一下。
                 if (startLift < tapBounceLiftPx * 0.2f) {
                     expandHolder.liftAnim.snapTo(0f)
                     expandHolder.liftStarted = true
@@ -1300,18 +1304,33 @@ fun EgPopupDeckHost(
                 expandHolder.liftAnim.animateTo(
                     0f,
                     spring(
-                        dampingRatio = EgExpandGesture.BounceDampingRatio,
-                        stiffness = EgExpandGesture.BounceStiffness,
+                        dampingRatio = 0.72f,
+                        stiffness = 520f,
                         visibilityThreshold = 0.5f,
                     ),
                     initialVelocity = liftVelocity,
                 )
                 if (gen == expandGeneration) {
+                    // 小横条缩回后整卡 Q 弹：轻微放大后低阻尼弹簧回落（可轻微压缩过冲再回稳）。
+                    expandHolder.bounce.snapTo(0f)
+                    expandHolder.bounce.animateTo(
+                        EgExpandGesture.BounceScaleBoost,
+                        tween(70, easing = LinearOutSlowInEasing),
+                    )
+                    expandHolder.bounce.animateTo(
+                        0f,
+                        spring(
+                            dampingRatio = EgExpandGesture.BounceDampingRatio,
+                            stiffness = EgExpandGesture.BounceStiffness,
+                            visibilityThreshold = 0.0005f,
+                        ),
+                    )
                     expandHolder.releasing = false
                     expandHolder.releaseStarted = false
                     expandHolder.expandTarget = false
                     expandHolder.liftStarted = false
                     expandHolder.liftPx = 0f
+                    expandHolder.bounce.snapTo(0f)
                 }
             }
         }
@@ -1405,30 +1424,41 @@ fun EgPopupDeckHost(
         // 松手提交立即（同步）登记待提交切卡事务：此后任何新操作（新指针按下 / 横条 / 卡身 / 空白点击 /
         // 横滑认领）都会先 finalize 本事务并立即切卡，不会被取消掉；回弹 / 取消路径 token 为 0。
         val commitToken = if (committed && canNav) edgeCommit.begin(dir) else 0
+        val isHistoryRestore = edgeHolder.targetKind == EgEdgeTargetKind.HISTORY_RESTORE
         edgeJob = scope.launch {
             edgeHolder.settle.snapTo(traveled)
             edgeHolder.settleStarted = true
             if (commitToken != 0) {
-                // 提交：速度感知弹簧平滑滑到完整屏宽；到位阈值 0.5px（视觉亚像素到位即结算）+ 初速度 clamp，
-                // 状态切换紧跟视觉到位（约 0.25~0.35s），不再拖出 0.57~0.77s 的视觉静止长尾。
+                // 提交：速度感知弹簧平滑滑到完整屏宽；左滑覆盖拉回（HISTORY_RESTORE）用更柔、更慢的弹簧
+                // （300/0.82 + 初速度上限 1.2×屏宽/s），把拉回弹那一下的节奏放慢，避免抖动过快；
+                // 右滑保持较硬的 700/0.88 快些推出。
+                val commitTravel = EgEdgeGesture.commitTravel(hostWidthPx)
+                val rawVelocity = EgEdgeGesture.commitInitialVelocity(projectedVelocity, hostWidthPx)
                 edgeHolder.settle.animateTo(
-                    EgEdgeGesture.commitTravel(hostWidthPx),
+                    commitTravel,
                     spring(
-                        dampingRatio = EgEdgeGesture.CommitSpringDampingRatio,
-                        stiffness = EgEdgeGesture.CommitSpringStiffness,
+                        dampingRatio = if (isHistoryRestore) EgEdgeDrawPose.HistoryCommitDampingRatio else EgEdgeGesture.CommitSpringDampingRatio,
+                        stiffness = if (isHistoryRestore) EgEdgeDrawPose.HistoryCommitStiffness else EgEdgeGesture.CommitSpringStiffness,
                         visibilityThreshold = EgEdgeGesture.CommitVisibilityThresholdPx,
                     ),
-                    initialVelocity = EgEdgeGesture.commitInitialVelocity(projectedVelocity, hostWidthPx),
+                    initialVelocity = if (isHistoryRestore) {
+                        rawVelocity.coerceAtMost(commitTravel * EgEdgeDrawPose.HistoryCommitMaxVelocityFactor)
+                    } else {
+                        rawVelocity
+                    },
                 )
                 // 到位落账：凭 token 原子执行「清空旧手势姿态 + 切卡」，同一事务只落账一次；
                 // 若已被 finalizePendingEdgeCommit 提前落账 / 取消，settle 返回 0，这里不再二次切换。
                 val applied = edgeCommit.settle(commitToken, dir)
                 if (applied != 0) applyEdgeCommit(applied)
             } else {
-                // 取消：速度感知弹性回位；边界无目标时阻尼更低，回弹更软。
+                // 取消：速度感知弹性回位；左滑覆盖拉回用稍软的弹簧，边界无目标时阻尼更低回弹更软。
                 edgeHolder.settle.animateTo(
                     0f,
-                    spring(dampingRatio = if (canNav) 0.6f else 0.38f, stiffness = 280f),
+                    spring(
+                        dampingRatio = if (canNav) 0.6f else 0.38f,
+                        stiffness = if (isHistoryRestore) 220f else 280f,
+                    ),
                     initialVelocity = projectedVelocity,
                 )
                 if (generation == edgeGeneration) clearEdgeDragState()
@@ -1629,6 +1659,7 @@ fun EgPopupDeckHost(
                                     edgeIsTarget = edgeIsTarget,
                                     edgeTargetKind = edgeKind,
                                     handleLiftPx = handleLiftPx,
+                                    cardBounceScale = handleBounceScale,
                                 )
                             }
                         }
@@ -1695,7 +1726,6 @@ fun EgPopupDeckHost(
                     hostHeightPx = hostHeightPx,
                     progress = expandProgress,
                     reveal = revealProgress,
-                    liftPx = handleLiftPx,
                     interactive = interactive,
                     onCancel = {
                         expandedCard.onCancel()
@@ -1729,8 +1759,10 @@ private fun EgPopupCardItem(
     edgeCardWidthPx: Float,
     edgeIsTarget: Boolean = false,
     edgeTargetKind: EgEdgeTargetKind = EgEdgeTargetKind.NONE,
-    /** 横条跟手 / 回弹时的向上位移（px，正值向上）；仅顶卡绘制期读取。 */
+    /** 横条跟手流体拉伸量（px，正值向上）；仅顶卡绘制期读取，用来拉长顶部那一面。 */
     handleLiftPx: () -> Float = { 0f },
+    /** 横条缩回后整卡 Q 弹缩放系数（1 = 原尺寸）；仅顶卡绘制期读取。 */
+    cardBounceScale: () -> Float = { 1f },
 ) {
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
@@ -1894,6 +1926,7 @@ private fun EgPopupCardItem(
         onHandleGeometry = onHandleGeometry,
         tintAlpha = targetTintAlpha,
         shadowElevationPx = targetShadowPx,
+        handleLiftPx = if (isTop && !isLeaving) handleLiftPx else { { 0f } },
         modifier = Modifier
             .onGloballyPositioned { coords ->
                 cardWidthPx = coords.size.width.toFloat()
@@ -1956,12 +1989,12 @@ private fun EgPopupCardItem(
                     isEdgeTarget -> EgEdgeDrawPose.targetRotation(p, depth)
                     else -> if (isTop) 0f else depthRotation
                 }
-                val handleLift = if (isTop && !isLeaving) handleLiftPx() else 0f
+                val bounceScale = if (isTop && !isLeaving) cardBounceScale() else 1f
                 translationX = edgeX + enterTranslationX + sideExitX
-                translationY = edgeY + enterTranslationY + upOffsetPx - handleLift
+                translationY = edgeY + enterTranslationY + upOffsetPx
                 rotationZ = edgeRotation
-                scaleX = edgeScale * enterScale
-                scaleY = edgeScale * enterScale
+                scaleX = edgeScale * enterScale * bounceScale
+                scaleY = edgeScale * enterScale * bounceScale
                 // 整卡 layer alpha 只服务于真正的退场 / 进场动画；后台压暗走卡面颜色混合，不再让整卡透出背景。
                 // 多卡横滑期间背景卡保持整卡可见（alpha 不变），姿态连续由 depth 弹簧 + 衰减视差保证。
                 val baseAlpha = if (direct) 1f else alpha
@@ -1989,9 +2022,16 @@ private fun EgPopupCardSurface(
     tintAlpha: (() -> Float)? = null,
     /** draw-phase 阴影高度回调（px）；非 null 时静态 `.shadow` 传 0dp，阴影由本图层连续驱动。 */
     shadowElevationPx: (() -> Float)? = null,
+    /** 横条跟手流体拉伸量（px，正值向上）：只拉长顶部这一面，卡片本体不整体上移。 */
+    handleLiftPx: () -> Float = { 0f },
 ) {
     val colors = MiuixTheme.colorScheme
+    val density = LocalDensity.current
     val shape = RoundedCornerShape(EgTokens.PopupCorner)
+    val cornerPx = with(density) { EgTokens.PopupCorner.toPx() }
+    val pillBaseTopPx = with(density) {
+        ((EgExpandGesture.HandleTouchHeight - EgExpandGesture.HandleVisualHeight) / 2f).toPx()
+    }
     val shadowModifier = if (shadowElevationPx != null) {
         // 目标卡连续阴影：静态 shadow 置 0 避免重影，高度在 graphicsLayer draw phase 读取。
         Modifier.graphicsLayer {
@@ -2009,59 +2049,88 @@ private fun EgPopupCardSurface(
             spotColor = colors.windowDimming.copy(alpha = 0.30f),
         )
     }
-    Card(
+    Box(
         modifier = modifier
             .fillMaxWidth(0.94f)
             .widthIn(max = 420.dp)
             .heightIn(max = 590.dp)
-            .then(shadowModifier),
-        cornerRadius = EgTokens.PopupCorner,
-        insideMargin = PaddingValues(0.dp),
-        colors = CardDefaults.defaultColors(color = cardColor),
+            .drawBehind {
+                val lift = handleLiftPx()
+                if (lift > 0.5f) {
+                    // 顶部流体拉伸：以横条为中心把卡片顶边向上拉成平滑钟形，两侧线条一起被带起再贴回顶边；
+                    // 填充与卡面同色并向下重叠 R 像素，卡片本体仍原地不动，只延展上面这一面。
+                    val w = size.width
+                    val r = cornerPx.coerceIn(0f, w / 2f)
+                    val path = Path()
+                    val steps = 32
+                    val x0 = r
+                    val x1 = w - r
+                    path.moveTo(x0, 0f)
+                    for (i in 1..steps) {
+                        val x = x0 + (x1 - x0) * i / steps
+                        path.lineTo(x, -EgExpandGesture.elasticTopLiftAt(x, w, r, lift))
+                    }
+                    path.lineTo(x1, 0f)
+                    path.lineTo(x1, r)
+                    path.lineTo(x0, r)
+                    path.close()
+                    drawPath(path, cardColor)
+                }
+            },
     ) {
-        Column(
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (tintAlpha != null) {
-                        Modifier.clip(shape).drawWithContent {
-                            drawContent()
-                            // 叠在内容之后：深度压暗要同时压暗文字 / 按钮，否则只是背景变暗、整卡仍显亮。
-                            drawRect(Color.Black.copy(alpha = tintAlpha().coerceIn(0f, 1f)))
-                        }
-                    } else {
-                        Modifier
-                    },
-                ),
+                .then(shadowModifier),
+            cornerRadius = EgTokens.PopupCorner,
+            insideMargin = PaddingValues(0.dp),
+            colors = CardDefaults.defaultColors(color = cardColor),
         ) {
-            // 顶部小横条：轻触回弹 / 按住上拉提交展开。触控区按最小触控目标放大，视觉横条居中。
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(EgExpandGesture.HandleTouchHeight)
-                    .onGloballyPositioned { coords ->
-                        val rect = toHostRect?.invoke(coords) ?: return@onGloballyPositioned
-                        onHandleGeometry?.invoke(rect)
-                    },
-                contentAlignment = Alignment.Center,
+                    .then(
+                        if (tintAlpha != null) {
+                            Modifier.clip(shape).drawWithContent {
+                                drawContent()
+                                // 叠在内容之后：深度压暗要同时压暗文字 / 按钮，否则只是背景变暗、整卡仍显亮。
+                                drawRect(Color.Black.copy(alpha = tintAlpha().coerceIn(0f, 1f)))
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
+                // 顶部小横条触控区：只保留 44dp 占位与几何测量，视觉横条独立画在卡片裁剪层之外（可随拉伸移出卡片顶边）。
                 Box(
                     modifier = Modifier
-                        .size(width = EgExpandGesture.HandleVisualWidth, height = EgExpandGesture.HandleVisualHeight)
-                        .background(colors.onBackgroundVariant.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+                        .fillMaxWidth()
+                        .height(EgExpandGesture.HandleTouchHeight)
+                        .onGloballyPositioned { coords ->
+                            val rect = toHostRect?.invoke(coords) ?: return@onGloballyPositioned
+                            onHandleGeometry?.invoke(rect)
+                        },
+                )
+                EgPopupCardContent(
+                    card = card,
+                    expanded = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+                    onCancel = onCancel,
+                    onConfirm = onConfirm,
+                    interactive = interactive,
                 )
             }
-            EgPopupCardContent(
-                card = card,
-                expanded = false,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false),
-                onCancel = onCancel,
-                onConfirm = onConfirm,
-                interactive = interactive,
-            )
         }
+        // 视觉小横条：随顶部流体拉伸一起被拉出、缩回；允许画到卡片顶边之外（外层 Box 不裁剪）。
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .size(width = EgExpandGesture.HandleVisualWidth, height = EgExpandGesture.HandleVisualHeight)
+                .graphicsLayer { translationY = pillBaseTopPx - handleLiftPx() }
+                .background(colors.onBackgroundVariant.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+        )
     }
 }
 
@@ -2251,7 +2320,6 @@ private fun EgPopupExpandLayer(
     hostHeightPx: Float,
     progress: () -> Float,
     reveal: () -> Float,
-    liftPx: () -> Float,
     interactive: Boolean,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
@@ -2293,8 +2361,7 @@ private fun EgPopupExpandLayer(
                     val baseCenterX = cardRect.x + localW / 2f
                     val baseCenterY = cardRect.y + localH / 2f
                     translationX = pose.scaledCenterX - baseCenterX
-                    // 跟手抬升只在缩放前段生效，随进度收敛到 0：铺满时精确落在宿主中心，不留残余位移。
-                    translationY = pose.scaledCenterY - baseCenterY - liftPx() * (1f - pose.progress).coerceIn(0f, 1f)
+                    translationY = pose.scaledCenterY - baseCenterY
                     scaleX = pose.scaleX
                     scaleY = pose.scaleY
                     val localCorner = with(density) {

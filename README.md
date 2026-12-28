@@ -1,8 +1,8 @@
 # EGUI — Elegant Geek UI
 
-> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.13.0`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
+> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.13.1`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.13.0**（在 0.12.2 之上：牌堆顶部横条交互重做——轻触 / 短拉（松手时当前向上行程 < 72dp，含拉出阈值后再拉回）只做 Q 弹回位、不展开；按住上拉时顶卡 1:1 跟手向上位移（参考 128dp），松手瞬间当前向上行程 ≥ 72dp 才以缩放弹簧打开当前顶卡完整活动页；无甩速提交；提交前不挂载展开层，提交后才从 p=0 等比放大铺满 + 独立 reveal；其他 Tab 转场 / 左滑覆盖拉回 / 永久关闭 / 编号重置 / 等比展开圆角不变；接入 Skill 文档 **V1.12.0**）。
+当前版本：**0.13.1**（在 0.13.0 之上：横条跟手改为**只拉长卡片顶部那一面**的流体拉伸——卡片本体原地不动，`EgPopupCardSurface` 外层 `drawBehind + Path` 按 `elasticTopLiftAt` 钟形曲线围绕横条把顶边鼓起、两侧线条一起带起再贴回顶边，横条随峰上移（画在 Card 裁剪层之外）；松手先让顶边缩回，再整卡做 `BounceScaleBoost = 0.028f` 的 Q 弹缩放；提交展开时顶边快速缩回、卡片从原位等比放大铺满；左滑拉回弹那一下放慢变柔——`HistoryCommitDampingRatio = 0.92f` / `HistoryCommitStiffness = 300f` / `HistoryCommitMaxVelocityFactor = 1.2f`，`historySpringEase` c1 收到 1.22（峰值≈1.046）；其余不变；接入 Skill 文档 **V1.12.1**）。
 
 ## 架构口径
 
@@ -16,11 +16,11 @@
 | 路径 | 说明 |
 | --- | --- |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`）。除 `miuix-ui/build.gradle.kts` 为仓库构建做最小适配（移除 baselineprofile 模块依赖）外，全部文件与上游逐字节一致 |
-| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.13.0`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.12.0**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
-| `tools/check_egui_architecture.py` | **0.13.0 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
+| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.13.1`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.12.1**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
+| `tools/check_egui_architecture.py` | **0.13.1 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
 | `tools/miuix-upstream-0.9.5.sha256` | 上游 Miuix 0.9.5 的 10 个模块全部 1052 个文件的 SHA-256 清单，用于验证 Miuix 未被 EGUI 改动 |
-| `tools/package_egui_maven.py` | 把 `EGUI-0.13.0-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
+| `tools/package_egui_maven.py` | 把 `EGUI-0.13.1-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
 | `tools/SDK-MAVEN-README.md` | Maven zip 内的接入说明模板 |
 | `AGENTS.md` | 本仓库开发规则（完整上游 Miuix 不改、EGUI 只做 `:egui` 加法、无 Demo/APK、校验与发布走 egr） |
 
@@ -35,24 +35,24 @@
 
 ## 接入 EGUI（自包含 Maven，单坐标）
 
-`EGUI-0.13.0-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
+`EGUI-0.13.1-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
 
-- `com.elegantgeek.egui:egui:0.13.0` / `egui-android:0.13.0`（pom / module / aar / sources / 校验和）；
+- `com.elegantgeek.egui:egui:0.13.1` / `egui-android:0.13.1`（pom / module / aar / sources / 校验和）；
 - **完整上游 Miuix 0.9.5** 的 7 个必要模块（Maven 坐标 `top.yukonga.miuix.kmp:*:0.9.5`：`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass`，各含 root 元数据 + `-android` AAR，未对 Miuix 做任何删改）；
 - `README-SDK.md` 接入说明。
 
 接入方解压一个目录、在宿主声明这个本地仓库 + 单坐标即可解析全部依赖（**无需 mavenLocal，无需手工发布 Miuix**）：
 
 ```kotlin
-// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.13.0-maven.zip 后的目录）
+// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.13.1-maven.zip 后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.13.0-maven") }
+    maven { url = uri("/path/to/EGUI-0.13.1-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.13.0")
+    implementation("com.elegantgeek.egui:egui:0.13.1")
     // 用 MiuixIcons.Symbol.* 时必加：miuix-ui-android 的 androidApiElements-published 不含 miuix-icons-symbol
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -118,7 +118,7 @@ Scaffold(
 
 - **`EgPopupDeck` 牌堆**：`rememberEgPopupDeckState()` / `LocalEgPopupDeck` / `EgPopupDeckHost` / `EgPopupCard` / `EgCardRow` / 手势与展开层控制器等，按 Miuix 组件与风格拼造的 EGUI 自有组件；边缘目标枚举统一命名为 `EgEdgeTargetKind`。
 - **`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板**：状态、文案、动作全由宿主注入（`state` / `texts` / 回调），不含文件读写、网络、进程或服务端实现。
-- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.12.0）。
+- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.12.1）。
 
 ## 构建、检查与本地打包
 
@@ -157,7 +157,15 @@ python3 tools/package_egui_maven.py
 ```
 
 - 架构检查脚本为 `tools/check_egui_architecture.py`（已由旧命名重命名），覆盖上游完整性、模块边界、`Eg*` 公开命名、固定主题、默认导航、牌堆与面板、仓库纯度、版本与 Maven 打包、文档一致。
-- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.13.0-maven.zip`。
+- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.13.1-maven.zip`。
+
+## 0.13.1（Skill V1.12.1：横条改顶部流体拉伸 + 缩回后整卡 Q 弹；左滑拉回弹簧放慢）
+
+- **顶部流体拉伸（不再整卡上提）**：`EgExpandGesture.elasticTopLiftAt(x, cardWidthPx, cornerPx, liftPx)` 按中心 `cos²` 钟形计算顶边鼓起：中心精确等于拉伸量，两侧平滑回落并贴回顶边，钟形半宽 `w*0.16 + lift*0.35` 随拉高变宽（把附近线条一起带起）、限制在圆角内。`EgPopupCardSurface` 改为外层 `Box`（`drawBehind + Path` 用卡面同色填充并向下重叠圆角半径遮缝），卡片 `Card` 本体仍在原位；视觉横条独立画在 `Card` 裁剪层之外，随峰 `translationY` 上移；`EgPopupCardItem` 移除整卡 `- handleLift` 位移，`EgPopupExpandLayer` 也不再有跟手位移。
+- **缩回后整卡 Q 弹**：`ExpandHolder.bounce` 驱动顶卡缩放；松手未提交时先把顶边缩回（轻触先顶起 `TapBounceLift = 10dp`），随后 `BounceScaleBoost = 0.028f`（70ms 起跳）→ `BounceDampingRatio = 0.42f` / `BounceStiffness = 420f` 弹簧回落（可轻微压缩过冲）；提交时顶边 90ms 快速缩回、展开层从原位等比放大铺满。
+- **左滑拉回弹放慢变柔**：`EgEdgeDrawPose.historySpringEase` c1 1.35 → **1.22**（峰值≈1.046）；`HISTORY_RESTORE` 提交单独用 `HistoryCommitDampingRatio = 0.92f` / `HistoryCommitStiffness = 300f` / 初速度上限 `HistoryCommitMaxVelocityFactor = 1.2×屏宽/s`（右滑仍 700/0.88/3×）；取消回位刚度 220（右滑 280）。
+- **测试与检查**：`EgExpandGestureTest` 增 2 项顶部流体钟形测试（共 10）；`EgPopupEdgeGestureTest` 增 1 项左滑弹簧减速断言（共 11）；Android-only `:egui:assemble :egui:testAndroidHostTest` 70 项全绿；`tools/check_egui_architecture.py` 升 **0.13.1 / Skill V1.12.1**。
+- **未验证**：真机观感待宿主确认（流体拉伸轮廓、缩回→整卡 Q 弹节奏、左滑拉回速度）。
 
 ## 0.13.0（Skill V1.12.0：横条改为轻触 Q 弹回位、按住上拉跟手、松手越阈值才缩放展开）
 
