@@ -64,48 +64,41 @@ class EgExpandGestureTest {
         assertTrue(EgExpandGesture.shouldExpand(1f, -10f))
     }
 
-    // ---- elasticTopLiftAt()：顶部流体拉伸 ----
+    // ---- dragScale()：整卡跟手轻微放大，与 lift 同源 ----
 
     @Test
-    fun elasticTopLiftPeaksAtHandleCenterAndFallsToZeroAtEdges() {
-        val w = 1080f
-        val r = 84f
-        val lift = 200f
-        // 中心精确等于拉伸量，lift<=0 恒为 0
-        assertEquals(lift, EgExpandGesture.elasticTopLiftAt(w / 2f, w, r, lift), 1e-4f)
-        assertEquals(0f, EgExpandGesture.elasticTopLiftAt(w / 2f, w, r, 0f), 1e-6f)
-        assertEquals(0f, EgExpandGesture.elasticTopLiftAt(w / 2f, w, r, -10f), 1e-6f)
-        // 左右对称，离开中心单调衰减并在钟形半宽外回到 0（贴回顶边）
-        val near = EgExpandGesture.elasticTopLiftAt(w / 2f - 60f, w, r, lift)
-        val mid = EgExpandGesture.elasticTopLiftAt(w / 2f - 140f, w, r, lift)
-        val far = EgExpandGesture.elasticTopLiftAt(w / 2f - 400f, w, r, lift)
-        assertEquals(near, EgExpandGesture.elasticTopLiftAt(w / 2f + 60f, w, r, lift), 1e-4f)
-        assertTrue(near > mid && mid > far, "near=$near mid=$mid far=$far")
-        assertEquals(0f, far, 1e-6f)
-        // 拉得越高，钟形连带范围越宽（附近线条被一起带起）
-        val spreadLow = EgExpandGesture.elasticTopLiftAt(w / 2f - 160f, w, r, 40f)
-        val spreadHigh = EgExpandGesture.elasticTopLiftAt(w / 2f - 160f, w, r, 240f)
-        assertTrue(spreadHigh > spreadLow, "spreadLow=$spreadLow spreadHigh=$spreadHigh")
+    fun dragScaleIncreasesWithLiftAndClampsAtFollowDrag() {
+        assertEquals(1f, EgExpandGesture.dragScale(0f, followDragPx), 1e-6f)
+        assertEquals(1f, EgExpandGesture.dragScale(-30f, followDragPx), 1e-6f)
+        val quarter = EgExpandGesture.dragScale(followDragPx * 0.25f, followDragPx)
+        val half = EgExpandGesture.dragScale(followDragPx * 0.5f, followDragPx)
+        assertEquals(1f + EgExpandGesture.DragScaleBoost * 0.25f, quarter, 1e-6f)
+        assertEquals(1f + EgExpandGesture.DragScaleBoost * 0.5f, half, 1e-6f)
+        assertTrue(half > quarter)
+        assertEquals(1f + EgExpandGesture.DragScaleBoost, EgExpandGesture.dragScale(followDragPx, followDragPx), 1e-6f)
+        assertEquals(1f + EgExpandGesture.DragScaleBoost, EgExpandGesture.dragScale(followDragPx * 3f, followDragPx), 1e-6f)
     }
 
     @Test
-    fun elasticTopLiftGuardsDegenerateCardWidthAndCorner() {
-        assertEquals(50f, EgExpandGesture.elasticTopLiftAt(0.5f, 1f, 999f, 50f), 1e-4f)
-        assertEquals(0f, EgExpandGesture.elasticTopLiftAt(0f, 100f, 50f, 30f), 1e-6f)
-        assertEquals(0f, EgExpandGesture.elasticTopLiftAt(100f, 100f, 50f, 30f), 1e-6f)
+    fun dragScaleGuardsDegenerateFollowDrag() {
+        assertEquals(1f, EgExpandGesture.dragScale(0f, 0f), 1e-6f)
+        assertEquals(1f + EgExpandGesture.DragScaleBoost, EgExpandGesture.dragScale(10f, -5f), 1e-6f)
     }
 
     // ---- 常量 ----
 
     @Test
-    fun gestureConstantsMatchNewInteraction() {
+    fun gestureConstantsMatchWholeCardInteraction() {
         assertEquals(72f, EgExpandGesture.CommitDrag.value, 0.001f)
         assertEquals(128f, EgExpandGesture.FollowDrag.value, 0.001f)
-        assertEquals(10f, EgExpandGesture.TapBounceLift.value, 0.001f)
+        assertEquals(12f, EgExpandGesture.TapBounceLift.value, 0.001f)
         assertTrue(EgExpandGesture.FollowDrag > EgExpandGesture.CommitDrag)
         assertTrue(EgExpandGesture.TapBounceLift.value > 0f)
-        assertTrue(EgExpandGesture.BounceDampingRatio < EgExpandGesture.CommitDampingRatio)
-        assertTrue(EgExpandGesture.BounceScaleBoost in 0.01f..0.05f)
+        assertTrue(EgExpandGesture.DragScaleBoost in 0.01f..0.05f)
+        assertTrue(EgExpandGesture.CancelDampingRatio == 0.60f)
+        assertTrue(EgExpandGesture.CancelStiffness == 280f)
+        assertTrue(EgExpandGesture.BounceDampingRatio < EgExpandGesture.CancelDampingRatio)
+        assertTrue(EgExpandGesture.ExpandDurationMs in 300..400)
     }
 
     // ---- routeHit() ----

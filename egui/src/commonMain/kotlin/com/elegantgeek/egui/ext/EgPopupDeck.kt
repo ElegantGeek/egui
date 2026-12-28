@@ -6,6 +6,7 @@ package com.elegantgeek.egui.ext
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,12 +58,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -231,33 +230,34 @@ internal class PlainHolder<T>(initial: T) {
 }
 
 /**
- * 横条交互的 draw-phase 容器：手指上拉跟手位移 / 轻触回弹 / 提交后等比放大。
+ * 横条交互的 draw-phase 容器：整卡跟手上移 / 轻触与取消 Q 弹回位 / 提交后无缝等比放大。
  *
  * `active` 只在认领 / 抬手两个翻牌点切换（粗粒度重组）；`liftPx` 跟随每个 pointer move，
  * 只在 `graphicsLayer {}` 中读取，避免拖动每帧重组 Host / 卡片列表 / 模糊子树。
- * 展开动画 [anim] 与横向展开进度只在提交后驱动缩放层；[liftAnim] 负责轻触 / 未达阈值时的 Q 弹回位。
+ * 展开动画 [anim] 只在提交后驱动缩放层；[liftAnim] 负责轻触 / 未达阈值时的整卡 Q 弹回位。
  */
 internal class ExpandHolder {
     /** 当前是否处于横条拖动会话（认领后至抬手结束）。 */
     var active by mutableStateOf(false)
         internal set
 
-    /** 拖动期顶卡 / 展开层的向上位移（px，非负）：跟随手指，向下拖动为 0。 */
+    /** 拖动期整卡向上位移（px，非负，正值向上）：跟随手指，向下拖动为 0。 */
     var liftPx by mutableFloatStateOf(0f)
         internal set
 
-    /** 轻触 / 回弹阶段的顶边流体拉伸量（px，正值向上；形状按 0 夹取）。 */
+    /** 轻触 / 取消回弹阶段的整卡向上位移（px，正值向上，弹簧过冲时可短暂为负）。 */
     val liftAnim = Animatable(0f)
 
-    /** 横条缩回后整卡 Q 弹的缩放增量（0 = 原尺寸，BounceScaleBoost → 0 弹簧回落）。 */
-    val bounce = Animatable(0f)
-
-    /** 松手后动画协程是否尚未接管 lift：先读 releaseLift，避免松手首帧闪回 0（现在驱动顶边流体拉伸，不移动整卡）。 */
+    /** 松手后动画协程是否尚未接管 lift：先读 releaseLift，避免松手首帧整卡闪回 0。 */
     var liftStarted: Boolean = false
     var releaseLift: Float = 0f
 
-    /** 松手后的缩放展开动画值（0..1）：拖动期与回弹期恒为 0，仅提交后从 0 放大到 1。 */
+    /** 松手后的缩放展开动画值（0..1）：拖动期与回弹期恒为 0，仅提交后平滑放大到 1。 */
     val anim = Animatable(0f)
+
+    /** 提交瞬间整卡已有的向上抬升 / 轻微放大：展开层 p=0 精确继承，随进度平滑收敛，避免松手跳回原位。 */
+    var expandStartLift: Float = 0f
+    var expandStartScale: Float = 1f
 
     /** 放大铺满后页面内容的独立渐显进度（0..1），不与缩放进度混用。 */
     val reveal = Animatable(0f)
@@ -972,7 +972,8 @@ fun EgPopupDeckHost(
             else -> expandHolder.liftAnim.value
         }
     }
-    val handleBounceScale = { 1f + expandHolder.bounce.value }
+    // 整卡跟手缩放与抬升同一来源：lift → dragScale；拖动 / 轻触回弹 / 取消 / 提交首帧严格连续。
+    val handleDragScale = { EgExpandGesture.dragScale(handleLiftPx(), expandFollowDragPx) }
     // 展开层挂载由 [EgExpandLayerController] 维护（0.6.8）：状态机在 expanded 翻转前经 [EgExpandBridge]
     // 同步回调宿主先保持挂载 / 进入收起动画，不再用「state.expanded || releasing」派生 —— 那会在
     // expanded 已 false、releasing 尚未置位的那一帧把展开层卸载，露出牌堆闪一下。
@@ -1021,6 +1022,12 @@ fun EgPopupDeckHost(
         expandHolder.revealActive = false
     }
 
+    /** 清掉提交瞬间的起始姿态，程序化展开 / 收起 / 中止时不让上次拖动的抬升残留。 */
+    fun resetExpandStart() {
+        expandHolder.expandStartLift = 0f
+        expandHolder.expandStartScale = 1f
+    }
+
     /** 收起 / 回弹弹簧回到 0 后的收尾：卸载展开层、清展开卡标记；若是展开卡关闭引发的收起，再让该卡走正常退场。 */
     fun finishExpandCollapse() {
         val dismissId = expandSession.onCollapseFinished()
@@ -1042,10 +1049,10 @@ fun EgPopupDeckHost(
         expandHolder.releaseLift = 0f
         expandHolder.liftStarted = true
         expandHolder.releasing = true
+        resetExpandStart()
         expandJob = scope.launch {
             expandAnim.snapTo(startProgress)
             expandHolder.liftAnim.snapTo(0f)
-            expandHolder.bounce.snapTo(0f)
             expandHolder.releaseStarted = true
             expandAnim.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = 240f))
             if (gen == expandGeneration) {
@@ -1066,6 +1073,7 @@ fun EgPopupDeckHost(
         expandHolder.releaseLift = 0f
         expandHolder.liftStarted = false
         expandHolder.expandTarget = false
+        resetExpandStart()
         // 从状态机回调（clear / 清空）进来时 expanded 尚未翻转，展开卡标记由状态机自己清；其余路径在此清掉。
         if (!state.expanded) state.endExpansion()
         val gen = expandGeneration
@@ -1073,7 +1081,6 @@ fun EgPopupDeckHost(
             if (gen == expandGeneration) {
                 expandAnim.snapTo(0f)
                 expandHolder.liftAnim.snapTo(0f)
-                expandHolder.bounce.snapTo(0f)
             }
         }
     }
@@ -1114,11 +1121,11 @@ fun EgPopupDeckHost(
                     expandHolder.releaseLift = 0f
                     expandHolder.liftStarted = true
                     expandHolder.expandTarget = true
+                    resetExpandStart()
                     val gen = ++expandGeneration
                     expandJob = scope.launch {
                         expandAnim.snapTo(1f)
                         expandHolder.liftAnim.snapTo(0f)
-                        expandHolder.bounce.snapTo(0f)
                         if (gen == expandGeneration && state.expanded) startRevealAnimation()
                     }
                 }
@@ -1234,23 +1241,28 @@ fun EgPopupDeckHost(
     // 调度器回调 → 状态 / 动画接线。
     router.onHandleClaim = {
         cancelEdgeGesture()
-        // 新拖动手势认领：取消未完成的展开 / 回弹动画，归零拉伸；卡片本体不动，只拉长顶部那一面。
+        // 新拖动手势认领：取消未完成的展开 / 回弹动画，归零整卡抬升；拖动期整卡跟随手指上移。
         resetExpandAnimation()
         cancelRevealAnimation()
         if (!state.expanded) {
             expandHolder.active = true
             expandHolder.liftPx = 0f
             expandHolder.expandTarget = false
+            expandHolder.releaseLift = 0f
+            expandHolder.releasing = false
+            expandHolder.releaseStarted = false
+            expandHolder.liftStarted = true
         }
     }
     router.onHandleProgress = { progress ->
-        // 跟手拉伸 = 归一化拖动进度 × 跟手参考行程（顶部流体鼓起 1:1 跟随手指；向下 / 越界由进度夹取）。
+        // 整卡跟手位移 = 归一化拖动进度 × 跟手参考行程（整卡上移 + 轻微放大，不做局部流体变形）。
         expandHolder.liftPx = progress * expandFollowDragPx
     }
     router.onHandleRelease = { _, velocityY, committed ->
         val startLift = expandHolder.liftPx.coerceAtLeast(0f)
-        // lift 以向上为正：手指速度向上为负，转成拉伸初速度（px/s）并夹取防止极端甩动。
-        val liftVelocity = (-velocityY).coerceIn(-expandFollowDragPx * 8f, expandFollowDragPx * 8f)
+        val isTap = startLift < tapBounceLiftPx * 0.2f
+        // 整卡向上为正：手指速度向上为负，转成抬升初速度并夹取，避免极端甩动。
+        val liftVelocity = (-velocityY).coerceIn(-expandFollowDragPx * 2.5f, expandFollowDragPx * 2.5f)
         expandJob?.cancel()
         cancelRevealAnimation()
         expandGeneration++
@@ -1264,24 +1276,23 @@ fun EgPopupDeckHost(
         expandHolder.expandTarget = committed
         expandJob = scope.launch {
             expandAnim.snapTo(0f)
-            expandHolder.bounce.snapTo(0f)
             expandHolder.releaseStarted = true
             if (committed) {
-                expandHolder.liftAnim.snapTo(startLift)
+                // 提交：展开层从 p=0 精确继承当前整卡姿态（上移 + 轻微放大），随后丝滑等比放大铺满宿主；
+                // 不再有顶部缩回 / 整卡跳回原位，起跳首帧与拖动最后一帧严格连续。
+                expandHolder.expandStartLift = startLift
+                expandHolder.expandStartScale = EgExpandGesture.dragScale(startLift, expandFollowDragPx)
                 expandHolder.liftStarted = true
-                val progressVelocity = (-velocityY / (expandCommitDragPx * 2f).coerceAtLeast(1f)).coerceIn(-8f, 8f)
-                // 提交瞬间：顶部流体拉伸快速缩回，卡片本体从原位无位移接力等比放大铺满宿主（展开层不再整体上移）。
+                expandHolder.releaseLift = 0f
+                expandHolder.liftPx = 0f
+                expandHolder.liftAnim.snapTo(0f)
                 state.expandTop()
-                launch {
-                    expandHolder.liftAnim.animateTo(0f, tween(90, easing = LinearOutSlowInEasing))
-                }
                 expandAnim.animateTo(
                     1f,
-                    spring(
-                        dampingRatio = EgExpandGesture.CommitDampingRatio,
-                        stiffness = EgExpandGesture.CommitStiffness,
+                    tween(
+                        durationMillis = EgExpandGesture.ExpandDurationMs,
+                        easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
                     ),
-                    initialVelocity = progressVelocity,
                 )
                 if (gen == expandGeneration) {
                     expandHolder.releasing = false
@@ -1292,8 +1303,9 @@ fun EgPopupDeckHost(
                     if (state.expanded) startRevealAnimation()
                 }
             } else {
-                // 轻触：先把顶部流体轻轻拉起一个幅度；短拉：从当前拉伸位置回收。随后顶边缩回、整卡 Q 弹一下。
-                if (startLift < tapBounceLiftPx * 0.2f) {
+                // 轻触 / 短拉 / 拉出阈值再拉回：整卡 Q 弹回位（与左右滑未过阈值同一弹簧体系）。
+                // 轻触先被托起 TapBounceLift 再弹簧回落；短拉从当前抬升位置直接弹簧回落，带一次柔和过冲。
+                if (isTap) {
                     expandHolder.liftAnim.snapTo(0f)
                     expandHolder.liftStarted = true
                     expandHolder.liftAnim.animateTo(tapBounceLiftPx, tween(70, easing = LinearOutSlowInEasing))
@@ -1304,33 +1316,20 @@ fun EgPopupDeckHost(
                 expandHolder.liftAnim.animateTo(
                     0f,
                     spring(
-                        dampingRatio = 0.72f,
-                        stiffness = 520f,
+                        dampingRatio = if (isTap) EgExpandGesture.BounceDampingRatio else EgExpandGesture.CancelDampingRatio,
+                        stiffness = if (isTap) EgExpandGesture.BounceStiffness else EgExpandGesture.CancelStiffness,
                         visibilityThreshold = 0.5f,
                     ),
-                    initialVelocity = liftVelocity,
+                    initialVelocity = if (isTap) 0f else liftVelocity,
                 )
                 if (gen == expandGeneration) {
-                    // 小横条缩回后整卡 Q 弹：轻微放大后低阻尼弹簧回落（可轻微压缩过冲再回稳）。
-                    expandHolder.bounce.snapTo(0f)
-                    expandHolder.bounce.animateTo(
-                        EgExpandGesture.BounceScaleBoost,
-                        tween(70, easing = LinearOutSlowInEasing),
-                    )
-                    expandHolder.bounce.animateTo(
-                        0f,
-                        spring(
-                            dampingRatio = EgExpandGesture.BounceDampingRatio,
-                            stiffness = EgExpandGesture.BounceStiffness,
-                            visibilityThreshold = 0.0005f,
-                        ),
-                    )
                     expandHolder.releasing = false
                     expandHolder.releaseStarted = false
                     expandHolder.expandTarget = false
                     expandHolder.liftStarted = false
+                    expandHolder.releaseLift = 0f
                     expandHolder.liftPx = 0f
-                    expandHolder.bounce.snapTo(0f)
+                    expandHolder.liftAnim.snapTo(0f)
                 }
             }
         }
@@ -1659,7 +1658,7 @@ fun EgPopupDeckHost(
                                     edgeIsTarget = edgeIsTarget,
                                     edgeTargetKind = edgeKind,
                                     handleLiftPx = handleLiftPx,
-                                    cardBounceScale = handleBounceScale,
+                                    cardDragScale = handleDragScale,
                                 )
                             }
                         }
@@ -1726,6 +1725,8 @@ fun EgPopupDeckHost(
                     hostHeightPx = hostHeightPx,
                     progress = expandProgress,
                     reveal = revealProgress,
+                    startLiftPx = { expandHolder.expandStartLift },
+                    startScale = { expandHolder.expandStartScale },
                     interactive = interactive,
                     onCancel = {
                         expandedCard.onCancel()
@@ -1759,10 +1760,10 @@ private fun EgPopupCardItem(
     edgeCardWidthPx: Float,
     edgeIsTarget: Boolean = false,
     edgeTargetKind: EgEdgeTargetKind = EgEdgeTargetKind.NONE,
-    /** 横条跟手流体拉伸量（px，正值向上）；仅顶卡绘制期读取，用来拉长顶部那一面。 */
+    /** 横条整卡跟手向上位移（px，正值向上，弹簧过冲可为负）；仅顶卡绘制期读取。 */
     handleLiftPx: () -> Float = { 0f },
-    /** 横条缩回后整卡 Q 弹缩放系数（1 = 原尺寸）；仅顶卡绘制期读取。 */
-    cardBounceScale: () -> Float = { 1f },
+    /** 横条整卡跟手缩放系数（1 = 原尺寸）；仅顶卡绘制期读取，与 lift 同源保证连续。 */
+    cardDragScale: () -> Float = { 1f },
 ) {
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
@@ -1926,7 +1927,6 @@ private fun EgPopupCardItem(
         onHandleGeometry = onHandleGeometry,
         tintAlpha = targetTintAlpha,
         shadowElevationPx = targetShadowPx,
-        handleLiftPx = if (isTop && !isLeaving) handleLiftPx else { { 0f } },
         modifier = Modifier
             .onGloballyPositioned { coords ->
                 cardWidthPx = coords.size.width.toFloat()
@@ -1989,12 +1989,13 @@ private fun EgPopupCardItem(
                     isEdgeTarget -> EgEdgeDrawPose.targetRotation(p, depth)
                     else -> if (isTop) 0f else depthRotation
                 }
-                val bounceScale = if (isTop && !isLeaving) cardBounceScale() else 1f
+                val dragLift = if (isTop && !isLeaving) handleLiftPx() else 0f
+                val dragScale = if (isTop && !isLeaving) cardDragScale() else 1f
                 translationX = edgeX + enterTranslationX + sideExitX
-                translationY = edgeY + enterTranslationY + upOffsetPx
+                translationY = edgeY + enterTranslationY + upOffsetPx - dragLift
                 rotationZ = edgeRotation
-                scaleX = edgeScale * enterScale * bounceScale
-                scaleY = edgeScale * enterScale * bounceScale
+                scaleX = edgeScale * enterScale * dragScale
+                scaleY = edgeScale * enterScale * dragScale
                 // 整卡 layer alpha 只服务于真正的退场 / 进场动画；后台压暗走卡面颜色混合，不再让整卡透出背景。
                 // 多卡横滑期间背景卡保持整卡可见（alpha 不变），姿态连续由 depth 弹簧 + 衰减视差保证。
                 val baseAlpha = if (direct) 1f else alpha
@@ -2022,13 +2023,10 @@ private fun EgPopupCardSurface(
     tintAlpha: (() -> Float)? = null,
     /** draw-phase 阴影高度回调（px）；非 null 时静态 `.shadow` 传 0dp，阴影由本图层连续驱动。 */
     shadowElevationPx: (() -> Float)? = null,
-    /** 横条跟手流体拉伸量（px，正值向上）：只拉长顶部这一面，卡片本体不整体上移。 */
-    handleLiftPx: () -> Float = { 0f },
 ) {
     val colors = MiuixTheme.colorScheme
     val density = LocalDensity.current
     val shape = RoundedCornerShape(EgTokens.PopupCorner)
-    val cornerPx = with(density) { EgTokens.PopupCorner.toPx() }
     val pillBaseTopPx = with(density) {
         ((EgExpandGesture.HandleTouchHeight - EgExpandGesture.HandleVisualHeight) / 2f).toPx()
     }
@@ -2053,30 +2051,7 @@ private fun EgPopupCardSurface(
         modifier = modifier
             .fillMaxWidth(0.94f)
             .widthIn(max = 420.dp)
-            .heightIn(max = 590.dp)
-            .drawBehind {
-                val lift = handleLiftPx()
-                if (lift > 0.5f) {
-                    // 顶部流体拉伸：以横条为中心把卡片顶边向上拉成平滑钟形，两侧线条一起被带起再贴回顶边；
-                    // 填充与卡面同色并向下重叠 R 像素，卡片本体仍原地不动，只延展上面这一面。
-                    val w = size.width
-                    val r = cornerPx.coerceIn(0f, w / 2f)
-                    val path = Path()
-                    val steps = 32
-                    val x0 = r
-                    val x1 = w - r
-                    path.moveTo(x0, 0f)
-                    for (i in 1..steps) {
-                        val x = x0 + (x1 - x0) * i / steps
-                        path.lineTo(x, -EgExpandGesture.elasticTopLiftAt(x, w, r, lift))
-                    }
-                    path.lineTo(x1, 0f)
-                    path.lineTo(x1, r)
-                    path.lineTo(x0, r)
-                    path.close()
-                    drawPath(path, cardColor)
-                }
-            },
+            .heightIn(max = 590.dp),
     ) {
         Card(
             modifier = Modifier
@@ -2123,12 +2098,12 @@ private fun EgPopupCardSurface(
                 )
             }
         }
-        // 视觉小横条：随顶部流体拉伸一起被拉出、缩回；允许画到卡片顶边之外（外层 Box 不裁剪）。
+        // 视觉小横条：固定在卡片顶部触控区中心，随整卡一起移动，不做局部拉伸变形。
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .size(width = EgExpandGesture.HandleVisualWidth, height = EgExpandGesture.HandleVisualHeight)
-                .graphicsLayer { translationY = pillBaseTopPx - handleLiftPx() }
+                .graphicsLayer { translationY = pillBaseTopPx }
                 .background(colors.onBackgroundVariant.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
         )
     }
@@ -2323,6 +2298,8 @@ private fun EgPopupExpandLayer(
     hostHeightPx: Float,
     progress: () -> Float,
     reveal: () -> Float,
+    startLiftPx: () -> Float,
+    startScale: () -> Float,
     interactive: Boolean,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
@@ -2344,6 +2321,8 @@ private fun EgPopupExpandLayer(
             hostW = hostWidthPx,
             hostH = hostHeightPx,
             cornerPx = cornerBasePx,
+            startLiftPx = startLiftPx(),
+            startScale = startScale(),
         )
     }
 

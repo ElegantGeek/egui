@@ -11,7 +11,9 @@ package com.elegantgeek.egui.ext
  * - 等比放大：`scaleX` 与 `scaleY` 恒相等，按线性进度从 1 插值到覆盖宿主的 `coverScale`，
  *   `p=0` 是原卡尺寸，`p=1` 两向都到达覆盖宿主的 `coverScale`；
  * - 卡片中心从原卡中心线性插值到宿主中心；
- * - 圆角在放大前期随缩放放大并更圆润，推迟到 [EgPopupExpandScale.CornerShrinkStart] 之后才平滑收 0。
+ * - 圆角在放大前期随缩放放大并更圆润，推迟到 [EgPopupExpandScale.CornerShrinkStart] 之后才平滑收 0；
+ * - 支持传入提交瞬间的整卡起始抬升 [startLiftPx] 与轻微放大 [startScale]：`p=0` 精确等于拖动中的整卡姿态，
+ *   随进度平滑汇入等比放大与居中轨迹，避免松手挂载展开层时先跳回原位再放大。
  */
 data class EgExpandPose(
     /** 归一化进度，已裁剪到 [0, 1]。 */
@@ -152,6 +154,8 @@ object EgPopupExpandScale {
      * @param hostW 宿主宽度 px（<=0 按 1 兜底）。
      * @param hostH 宿主高度 px（<=0 按 1 兜底）。
      * @param cornerPx 卡片原始圆角半径 px。
+     * @param startLiftPx 提交瞬间卡片已向上抬升的距离 px（正值向上，默认 0）。
+     * @param startScale 提交瞬间卡片已有的整卡缩放（默认 1，夹在 1..coverScale）。
      */
     fun pose(
         progress: Float,
@@ -162,6 +166,8 @@ object EgPopupExpandScale {
         hostW: Float,
         hostH: Float,
         cornerPx: Float,
+        startLiftPx: Float = 0f,
+        startScale: Float = 1f,
     ): EgExpandPose {
         val p = progress.coerceIn(0f, 1f)
         val cw = cardW.coerceAtLeast(1f)
@@ -175,13 +181,17 @@ object EgPopupExpandScale {
         val hostCenterY = hh / 2f
 
         // 目标为覆盖宿主：两向终点都用 coverScale；等比线性插值，宽度与高度同步放大。
+        // 提交瞬间的整卡起始抬升 / 轻微放大随进度线性收敛：p=0 与拖动中的整卡姿态严格同值，p=1 归入满屏姿态。
         val coverScale = maxOf(hw / cw, hh / ch)
-        val scale = 1f + (coverScale - 1f) * p
+        val startS = startScale.coerceIn(1f, coverScale.coerceAtLeast(1f))
+        val scale = 1f + (coverScale - 1f) * p + (startS - 1f) * (1f - p)
         val scaleX = scale
         val scaleY = scale
 
+        val lift = startLiftPx.coerceAtLeast(0f)
+        val startCenterY = cardCenterY - lift
         val centerX = cardCenterX + (hostCenterX - cardCenterX) * p
-        val centerY = cardCenterY + (hostCenterY - cardCenterY) * p
+        val centerY = startCenterY + (hostCenterY - startCenterY) * p
 
         val scaledWidth = cw * scaleX
         val scaledHeight = ch * scaleY

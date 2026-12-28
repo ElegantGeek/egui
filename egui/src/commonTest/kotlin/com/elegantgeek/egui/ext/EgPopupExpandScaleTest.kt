@@ -158,4 +158,53 @@ class EgPopupExpandScaleTest {
         assertTrue(abs(EgPopupExpandScale.pageContentScale(0f) - 0.985f) < 1e-6f)
         assertEquals(1f, EgPopupExpandScale.pageContentScale(1f), 1e-6f)
     }
+    @Test
+    fun startPoseMatchesDraggedWholeCardAndConvergesToHostCover() {
+        val startLift = 72f
+        val startScale = 1.022f
+        val start = EgPopupExpandScale.pose(
+            progress = 0f,
+            cardX = cardX, cardY = cardY, cardW = cardW, cardH = cardH,
+            hostW = hostW, hostH = hostH, cornerPx = corner,
+            startLiftPx = startLift, startScale = startScale,
+        )
+        // p=0 精确等于拖动最后一帧：整卡上移 startLift、缩放 startScale，中心 x 不变
+        assertEquals(startScale, start.scale, 1e-5f)
+        assertEquals(cardX + cardW / 2f, start.scaledCenterX, 1e-3f)
+        assertEquals(cardY + cardH / 2f - startLift, start.scaledCenterY, 1e-3f)
+        assertEquals(cardW * startScale, start.scaledWidth, 1e-3f)
+        assertEquals(cardH * startScale, start.scaledHeight, 1e-3f)
+
+        val end = EgPopupExpandScale.pose(
+            progress = 1f,
+            cardX = cardX, cardY = cardY, cardW = cardW, cardH = cardH,
+            hostW = hostW, hostH = hostH, cornerPx = corner,
+            startLiftPx = startLift, startScale = startScale,
+        )
+        assertEquals(pose(1f).scale, end.scale, 1e-5f)
+        assertEquals(pose(1f).scaledCenterY, end.scaledCenterY, 1e-3f)
+        assertEquals(0f, end.cornerPx, 1e-4f)
+
+        // 中途比例单调且中心从抬升位置平滑走向宿主中心
+        var prevCenterY = start.scaledCenterY
+        var prevScale = start.scale
+        for (i in 1..20) {
+            val p = i / 20f
+            val cur = EgPopupExpandScale.pose(
+                progress = p,
+                cardX = cardX, cardY = cardY, cardW = cardW, cardH = cardH,
+                hostW = hostW, hostH = hostH, cornerPx = corner,
+                startLiftPx = startLift, startScale = startScale,
+            )
+            val dPrev = kotlin.math.abs(prevCenterY - hostH / 2f)
+            val dCur = kotlin.math.abs(cur.scaledCenterY - hostH / 2f)
+            assertTrue(dCur <= dPrev + 1e-3f, "centerY moved away from host center at p=$p")
+            assertTrue(cur.scale >= prevScale - 1e-5f, "scale regressed at p=$p")
+            assertEquals(cur.scale, cur.scaleX, 1e-5f)
+            assertEquals(cur.scale, cur.scaleY, 1e-5f)
+            prevCenterY = cur.scaledCenterY
+            prevScale = cur.scale
+        }
+    }
+
 }

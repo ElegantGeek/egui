@@ -1,8 +1,8 @@
 # EGUI — Elegant Geek UI
 
-> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.14.0`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
+> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.15.0`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.14.0**（在 0.13.1 之上：**SDK 内置中英文系统**——`EgLanguage` / `LocalEgLanguage` / `EgLanguageProvider` / `EgStrings`，`EgTheme(language = ...)` 切换；面板 `texts` 可省略默认走内置中英文文案（`EgEglcPanelTexts` 22 字段 / `EgEgmPanelTexts` 16 字段），弹窗 `cancelText/confirmText` 留空自动取内置「取消/确认」；**所有弹窗只走 EgPopupDeck**——移除 `EgEglcPanel` 内置 `GlassDialog` 清空确认弹窗与 `showClearConfirm/onClearDismiss/onClearConfirm/clearDialog*`，清空确认改由宿主 `onClearRequest` → `push` 排队卡；SDK 源码不再含任何其他弹窗组件；接入 Skill 文档 **V1.13.0**）。
+当前版本：**0.15.0**（在 0.13.1 之上：**SDK 内置中英文系统**——`EgLanguage` / `LocalEgLanguage` / `EgLanguageProvider` / `EgStrings`，`EgTheme(language = ...)` 切换；面板 `texts` 可省略默认走内置中英文文案（`EgEglcPanelTexts` 22 字段 / `EgEgmPanelTexts` 16 字段），弹窗 `cancelText/confirmText` 留空自动取内置「取消/确认」；**所有弹窗只走 EgPopupDeck**——移除 `EgEglcPanel` 内置 `GlassDialog` 清空确认弹窗与 `showClearConfirm/onClearDismiss/onClearConfirm/clearDialog*`，清空确认改由宿主 `onClearRequest` → `push` 排队卡；SDK 源码不再含任何其他弹窗组件；接入 Skill 文档 **V1.14.0**）。
 
 ## 架构口径
 
@@ -16,11 +16,11 @@
 | 路径 | 说明 |
 | --- | --- |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`）。除 `miuix-ui/build.gradle.kts` 为仓库构建做最小适配（移除 baselineprofile 模块依赖）外，全部文件与上游逐字节一致 |
-| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.14.0`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.13.0**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
-| `tools/check_egui_architecture.py` | **0.14.0 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
+| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.15.0`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.14.0**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
+| `tools/check_egui_architecture.py` | **0.15.0 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
 | `tools/miuix-upstream-0.9.5.sha256` | 上游 Miuix 0.9.5 的 10 个模块全部 1052 个文件的 SHA-256 清单，用于验证 Miuix 未被 EGUI 改动 |
-| `tools/package_egui_maven.py` | 把 `EGUI-0.14.0-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
+| `tools/package_egui_maven.py` | 把 `EGUI-0.15.0-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
 | `tools/SDK-MAVEN-README.md` | Maven zip 内的接入说明模板 |
 | `AGENTS.md` | 本仓库开发规则（完整上游 Miuix 不改、EGUI 只做 `:egui` 加法、无 Demo/APK、校验与发布走 egr） |
 
@@ -35,24 +35,24 @@
 
 ## 接入 EGUI（自包含 Maven，单坐标）
 
-`EGUI-0.14.0-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
+`EGUI-0.15.0-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
 
-- `com.elegantgeek.egui:egui:0.14.0` / `egui-android:0.14.0`（pom / module / aar / sources / 校验和）；
+- `com.elegantgeek.egui:egui:0.15.0` / `egui-android:0.15.0`（pom / module / aar / sources / 校验和）；
 - **完整上游 Miuix 0.9.5** 的 7 个必要模块（Maven 坐标 `top.yukonga.miuix.kmp:*:0.9.5`：`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass`，各含 root 元数据 + `-android` AAR，未对 Miuix 做任何删改）；
 - `README-SDK.md` 接入说明。
 
 接入方解压一个目录、在宿主声明这个本地仓库 + 单坐标即可解析全部依赖（**无需 mavenLocal，无需手工发布 Miuix**）：
 
 ```kotlin
-// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.14.0-maven.zip 后的目录）
+// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.15.0-maven.zip 后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.14.0-maven") }
+    maven { url = uri("/path/to/EGUI-0.15.0-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.14.0")
+    implementation("com.elegantgeek.egui:egui:0.15.0")
     // 用 MiuixIcons.Symbol.* 时必加：miuix-ui-android 的 androidApiElements-published 不含 miuix-icons-symbol
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -118,7 +118,7 @@ Scaffold(
 
 - **`EgPopupDeck` 牌堆**：`rememberEgPopupDeckState()` / `LocalEgPopupDeck` / `EgPopupDeckHost` / `EgPopupCard` / `EgCardRow` / 手势与展开层控制器等，按 Miuix 组件与风格拼造的 EGUI 自有组件；边缘目标枚举统一命名为 `EgEdgeTargetKind`。
 - **`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板**：状态、文案、动作全由宿主注入（`state` / `texts` / 回调），不含文件读写、网络、进程或服务端实现。
-- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.13.0）。
+- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.14.0）。
 
 ## 构建、检查与本地打包
 
@@ -157,7 +157,15 @@ python3 tools/package_egui_maven.py
 ```
 
 - 架构检查脚本为 `tools/check_egui_architecture.py`（已由旧命名重命名），覆盖上游完整性、模块边界、`Eg*` 公开命名、固定主题、默认导航、牌堆与面板、仓库纯度、版本与 Maven 打包、文档一致。
-- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.14.0-maven.zip`。
+- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.15.0-maven.zip`。
+
+## 0.15.0（Skill V1.14.0：横条上拉改为整卡 Q 弹；展开动画丝滑接力）
+
+- **移除顶部流体拉伸**：删除 `EgExpandGesture.elasticTopLiftAt` 与 `EgPopupCardSurface` 的 `drawBehind + Path` 顶部钟形绘制；横条固定在卡片顶部触控区中心，随整卡一起移动，不再拉出尖角。
+- **整卡跟手**：按住横条上拉时，顶卡整卡 `translationY` 向上跟手并轻微放大（`FollowDrag = 128dp`、`DragScaleBoost = 0.022f`，`dragScale()` 与 lift 同源）；拖动 / 轻触 / 取消 / 提交姿态连续，不做局部变形。
+- **统一 Q 弹回位**：轻触整卡托起 `TapBounceLift = 12.dp` 后按 `BounceDampingRatio = 0.46f` / `BounceStiffness = 330f` 弹簧回落；短拉 / 拉出阈值再拉回按 `CancelDampingRatio = 0.60f` / `CancelStiffness = 280f`（与左右滑取消一致）整卡 Q 弹归位；保留提交阈值 `CommitDrag = 72dp` 且只看松手时当前行程、不看甩速。
+- **展开丝滑接力**：`EgPopupExpandScale.pose` 新增 `startLiftPx` / `startScale` 参数；提交时展开层 `p=0` 精确继承拖动最后一帧的整卡姿态（上移 + 轻微放大），用 `ExpandDurationMs = 340` + `CubicBezierEasing(0.2, 0, 0, 1)` 平滑等比放大到铺满宿主，无跳回原位、无顶部缩回顿挫；后续旧内容淡出 / 全屏 reveal 保持原两阶段。
+- **测试**：更新 `EgExpandGestureTest`（移除流体曲线测试，新增 `dragScale` 与常量）、`EgPopupExpandScaleTest`（新增提交起始姿态连续 + 单调测试）；Android-only `:egui:assemble :egui:testAndroidHostTest` 全绿；`tools/check_egui_architecture.py` 升 **0.15.0 / Skill V1.14.0**。
 
 ## 0.14.0（Skill V1.13.0：SDK 内置中英文切换；全弹窗统一走排队）
 
