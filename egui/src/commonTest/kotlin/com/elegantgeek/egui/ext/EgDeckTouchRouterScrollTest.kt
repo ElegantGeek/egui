@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** [EgDeckTouchRouter] 0.18.0：卡身纵向滑动全部放行给内部正文滚动，只保留横条被动、关闭按钮与左右横切卡。 */
+/** [EgDeckTouchRouter] 0.19.0：小横条已删除；卡身纵向滑动放行给内部正文滚动；顶部交通灯按钮位于 BODY 且 down 不消费；仅横向切卡。 */
 class EgDeckTouchRouterScrollTest {
     private val config = EgDeckTouchConfig(
         touchSlopPx = 8f,
@@ -18,7 +18,6 @@ class EgDeckTouchRouterScrollTest {
         hostWidth = 720f,
         hostHeight = 1600f,
         topCard = EgDeckRect(40f, 200f, 640f, 900f),
-        handle = EgDeckRect(40f, 200f, 640f, 44f),
     )
 
     private class Recorder(router: EgDeckTouchRouter) {
@@ -38,20 +37,19 @@ class EgDeckTouchRouterScrollTest {
     }
 
     @Test
-    fun handleZoneIsPassiveAndLetsCloseButtonClick() {
+    fun trafficLightTopLeftAreaIsBodyAndAllowsButtonClick() {
         val router = EgDeckTouchRouter()
         val rec = Recorder(router)
-        val d = router.down(1L, 360f, 220f, EgDeckMode.STACK, geom, config)
-        assertEquals(EgDeckTouchZone.HANDLE, d.zone)
-        assertTrue(d.passive)
+        // 交通灯按钮位于卡片顶部左侧（x=40..130, y=200..238），命中 BODY 且 down 不消费，放行子级 clickable。
+        val d = router.down(1L, 80f, 218f, EgDeckMode.STACK, geom, config)
+        assertEquals(EgDeckTouchZone.BODY, d.zone)
+        assertFalse(d.passive)
         assertFalse(d.consumeDown)
         assertFalse(d.allowBlankToggle)
-        router.move(1L, 360f, 120f, geom, config)
         val release = router.up(1L, 0f, geom, config)
-        assertFalse(router.isClaimed)
+        assertFalse(release.blankToggle)
         assertEquals(0, rec.swipeClaims)
         assertEquals(0, rec.blankTaps)
-        assertFalse(release.blankToggle)
     }
 
     @Test
@@ -140,7 +138,10 @@ class EgDeckTouchRouterScrollTest {
     }
 
     @Test
-    fun cardUsesPlayingCardAspectRatioToken() {
+    fun cardUsesPlayingCardAspectRatioAndTrafficLightTokens() {
         assertEquals(0.70f, EgTokens.PopupCardAspectRatio, 1e-6f)
+        assertEquals(38f, EgTokens.PopupWindowBarHeight.value, 1e-6f)
+        assertEquals(12f, EgTokens.PopupTrafficLightSize.value, 1e-6f)
+        assertEquals(24f, EgTokens.PopupTrafficLightHitSize.value, 1e-6f)
     }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGUI 0.18.0 架构一致性检查（A–H）。
+"""EGUI 0.19.0 架构一致性检查（A–H）。
 
 架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
 EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
@@ -21,9 +21,9 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   E 牌堆、Tab 转场与纯 UI 面板：EgPopupDeck 公共 API 存在；左滑覆盖式拉回（顶卡冻结 + LayerEdgePreview 预览层）；
     公开 EgTabContent Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变 / 无 fade / 无 SizeTransform）；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
-  G 版本与 Maven 打包：BuildConfig 0.18.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  G 版本与 Maven 打包：BuildConfig 0.19.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.17.0），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.18.0），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -159,8 +159,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.18.0"
-SKILL_VERSION = "1.17.0"
+EGUI_VERSION = "0.19.0"
+SKILL_VERSION = "1.18.0"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -182,15 +182,17 @@ DOC_REQUIRED = [
     "EgPopupDeck",
     "EgEdgeTargetKind",
     "EgTheme",
-    "PopupCloseButtonSize = 30.dp",
-    "GlassIconButton",
-    "MiuixIcons.Symbol.Close1",
-    "0x66FF5A52",
+    "PopupWindowBarHeight = 38.dp",
+    "PopupTrafficLightSize = 12.dp",
+    "PopupTrafficLightHitSize = 24.dp",
     "PopupCardAspectRatio = 0.70f",
     "aspectRatio",
     "verticalScroll",
     "整卡上滑",
     "关闭卡片",
+    "最小化",
+    "放大",
+    "macOS 交通灯",
     "clipPath",
     "Q 弹",
     "拉回",
@@ -604,46 +606,54 @@ def group_e() -> None:
         check("CornerShrinkStart: Float = 0.82f" in ex, "圆角收拢推迟到 CornerShrinkStart = 0.82", "CornerShrinkStart 不是 0.82")
     else:
         fail("缺少 EgPopupExpandScale.kt")
-    # 0.18.0 新交互：彻底删除整卡上滑排队与上滑关闭；卡身纵向滚动正文；竖版卡牌比例；关闭按钮用 Miuix Close1 图标
+    # 0.19.0 新交互：删除小横条；顶部 macOS 交通灯（红 × 关闭 / 黄 − 最小化 / 绿 + 放大）1:1 复刻
     check(not (EGUI_EXT / "EgQueueSwipe.kt").exists(), "旧 EgQueueSwipe.kt 已删除（整卡上滑排队彻底移除）", "EgQueueSwipe.kt 仍存在")
     check(not (EGUI_EXT / "EgExpandGesture.kt").exists(), "旧 EgExpandGesture.kt 已删除（横条交互彻底移除）", "EgExpandGesture.kt 仍存在")
     router_path = EGUI_EXT / "EgDeckTouchRouter.kt"
     if router_path.is_file():
         rt = read(router_path)
-        rt_must = ["handle-passive", "abs(totalDx) >= abs(totalDy)", "startSwipe(totalDx)", "consumeDown = false",
+        rt_must = ["abs(totalDx) >= abs(totalDy)", "startSwipe(totalDx)", "consumeDown = false",
                    "EgDeckSession.BODY -> EgDeckRelease(zone, blankToggle = false)"]
         miss_rt = [t for t in rt_must if t not in rt]
-        check(not miss_rt, "EgDeckTouchRouter：HANDLE 被动放行关闭按钮；卡身纵向不认领不消费（放行 internal scroll）；仅横向主轴切卡",
+        check(not miss_rt, "EgDeckTouchRouter：卡身纵向不认领不消费（放行 internal scroll）；顶部按钮区属于 BODY 且 down 不消费；仅横向主轴切卡",
               f"EgDeckTouchRouter 新交互逻辑缺失: {miss_rt}")
-        rt_banned = ["onQueueClaim", "onQueueDrag", "onQueueRelease", "queueThresholdPx", "queueCommitted",
-                     "EgQueueSwipe", "(-totalDy)", "onHandleClaim", "onHandleRelease", "onBodyClaim", "onBodyRelease",
-                     "handleCommitDragPx", "handleFollowDragPx", "bodyThresholdPx", "EgExpandGesture"]
+        rt_banned = ["HANDLE", "handle-passive", "val handle:", "onQueueClaim", "onQueueDrag", "onQueueRelease",
+                     "queueThresholdPx", "queueCommitted", "EgQueueSwipe", "(-totalDy)", "onHandleClaim",
+                     "onHandleRelease", "onBodyClaim", "onBodyRelease", "handleCommitDragPx", "handleFollowDragPx",
+                     "bodyThresholdPx", "EgExpandGesture"]
         hit_rt_banned = [t for t in rt_banned if t in rt]
-        check(not hit_rt_banned, "EgDeckTouchRouter 已彻底移除整卡上滑队列 / 上滑关闭 / 横条手势回调与配置",
+        check(not hit_rt_banned, "EgDeckTouchRouter 已彻底移除小横条 HANDLE 区 / 整卡上滑队列 / 上滑关闭",
               f"EgDeckTouchRouter 仍残留旧交互: {hit_rt_banned}")
     else:
         fail("缺少 EgDeckTouchRouter.kt")
-    deck_must = ["GlassIconButton", "onClose", "PopupCloseButtonSize", "0x66FF5A52", "MiuixIcons.Symbol.Close1",
-                 "rememberSymbolPainter", "PopupCardAspectRatio", "aspectRatio(EgTokens.PopupCardAspectRatio)",
-                 "fillMaxHeight()", "verticalScroll(rememberScrollState(), enabled = interactive)", "weight(1f)",
-                 "PopupHandleTouchHeight", "drawWithContent", "clipPath(", "state.goPrevious()",
-                 "translationY = edgeY + enterTranslationY"]
+    deck_must = ["EgPopupTrafficLights", "PopupWindowBarHeight", "PopupTrafficLightSize", "PopupTrafficLightHitSize",
+                 "Color(0xFFFF5F57)", "Color(0xFFFEBC2E)", "Color(0xFF28C840)", "Color(0xFFC8C8CC)",
+                 "onClose", "onMinimize", "onExpand", "state.hide()", "state.expandTop()",
+                 "PopupCardAspectRatio", "aspectRatio(EgTokens.PopupCardAspectRatio)", "fillMaxHeight()",
+                 "verticalScroll(rememberScrollState(), enabled = interactive)", "weight(1f)",
+                 "drawWithContent", "clipPath(", "state.goPrevious()", "translationY = edgeY + enterTranslationY"]
     miss_deck_expand = [t for t in deck_must if t not in txt]
-    check(not miss_deck_expand, "EgPopupDeckHost：卡牌竖版比例 + 正文纵向滚动 + 顶卡右上角 GlassIconButton/Close1 关闭按钮 + 程序化展开裁剪",
+    check(not miss_deck_expand, "EgPopupDeckHost：macOS 交通灯三按钮（关闭/隐藏/放大）+ 卡牌竖版比例 + 正文纵向滚动 + 程序化展开裁剪",
           f"EgPopupDeckHost 新交互接线缺失: {miss_deck_expand}")
     deck_banned = [t for t in ["EgQueueSwipe", "onQueueClaim", "onQueueDrag", "onQueueRelease", "queueThresholdPx",
                                "queueCommitted", "queueSettle", "queueDragUpPx", "queueActive", "queueDragCardId",
                                "queueThreshold", "queueNextProgress", "queueTopScale", "queueJob",
                                "EgExpandGesture", "onHandleClaim", "onHandleRelease", "onBodyClaim", "onBodyRelease",
                                "bodyThresholdPx", "handleLiftPx", "expandStartLift", "elasticTopLiftAt",
-                               "state.dismissCard(top.id)", "dragLift"] if t in txt]
-    check(not deck_banned, "EgPopupDeckHost 已彻底移除整卡上滑排队 / 上滑关闭 / 旧横条流体实现", f"仍残留旧交互实现: {deck_banned}")
+                               "state.dismissCard(top.id)", "dragLift", "PopupHandleTouchHeight", "PopupHandleVisualWidth",
+                               "PopupHandleVisualHeight", "PopupCloseButtonSize", "GlassIconButton",
+                               "MiuixIcons.Symbol.Close1", "rememberSymbolPainter", "onHandleGeometry",
+                               "handleRect", "handle-passive"] if t in txt]
+    check(not deck_banned, "EgPopupDeckHost 已彻底移除小横条 / 旧玻璃关闭按钮 / 整卡上滑排队 / 上滑关闭", f"仍残留旧实现: {deck_banned}")
     tokens_txt = read(EGUI_EXT / "EgTokens.kt") if (EGUI_EXT / "EgTokens.kt").is_file() else ""
-    check("const val PopupCardAspectRatio: Float = 0.70f" in tokens_txt,
-          "EgTokens.PopupCardAspectRatio = 0.70f（宽/高，竖版卡牌比例）", "缺少 PopupCardAspectRatio = 0.70f")
+    tokens_must = ["const val PopupCardAspectRatio: Float = 0.70f", "val PopupWindowBarHeight: Dp = 38.dp",
+                   "val PopupTrafficLightSize: Dp = 12.dp", "val PopupTrafficLightHitSize: Dp = 24.dp"]
+    tokens_miss = [t for t in tokens_must if t not in tokens_txt]
+    check(not tokens_miss, "EgTokens：竖版卡牌比例 0.70 + macOS 交通灯尺寸（窗口栏 38dp / 圆点 12dp / 触控 24dp）", f"EgTokens 缺失: {tokens_miss}")
+    tokens_banned = [t for t in ["PopupHandleTouchHeight", "PopupHandleVisualWidth", "PopupHandleVisualHeight", "PopupCloseButtonSize"] if t in tokens_txt]
+    check(not tokens_banned, "EgTokens 已移除小横条与旧关闭按钮尺寸 token", f"EgTokens 仍残留旧 token: {tokens_banned}")
     build_txt = read(ROOT / "egui/build.gradle.kts")
-    check("implementation(projects.miuixIconsSymbol)" in build_txt,
-          ":egui 显式依赖 miuixIconsSymbol（关闭按钮使用 Miuix Close1 图标）", "egui/build.gradle.kts 未声明 miuixIconsSymbol")
+    check("miuixIconsSymbol" not in build_txt, ":egui 不再需要 miuixIconsSymbol 显式依赖（交通灯为自绘 macOS 1:1 三色圆）", "egui/build.gradle.kts 仍声明 miuixIconsSymbol")
     edge_txt2 = read(EGUI_EXT / "EgPopupEdgeGesture.kt") if (EGUI_EXT / "EgPopupEdgeGesture.kt").is_file() else ""
     check("HistoryCommitStiffness: Float = 300f" in edge_txt2 and "HistoryCommitDampingRatio: Float = 0.92f" in edge_txt2 and "val c1 = 1.22f" in edge_txt2,
           "左滑拉回弹簧已放慢变柔（HistoryCommitStiffness 300 / HistoryCommitDampingRatio 0.92 / c1 1.22）",
@@ -827,11 +837,12 @@ def group_h() -> None:
     tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase",
                "LayerEdgePreview", "slideInHorizontally", "slideOutHorizontally", "scaleOut", "scaleIn",
                "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms", "底栏固定",
-               "不参与转场", "只包页面主体", "PopupCloseButtonSize = 30.dp", "GlassIconButton", "MiuixIcons.Symbol.Close1",
-               "0x66FF5A52", "PopupCardAspectRatio = 0.70f", "verticalScroll", "整卡上滑", "关闭卡片", "clipPath", "Q 弹",
+               "不参与转场", "只包页面主体", "PopupWindowBarHeight = 38.dp", "PopupTrafficLightSize = 12.dp",
+               "PopupTrafficLightHitSize = 24.dp", "#FF5F57", "#FEBC2E", "#28C840", "macOS 交通灯", "最小化", "放大",
+               "PopupCardAspectRatio = 0.70f", "verticalScroll", "整卡上滑", "关闭卡片", "clipPath", "Q 弹",
                "EgLanguage", "EgLanguageProvider", "EgStrings", "所有弹窗", "禁止", "GlassDialog", "AlertDialog"]
     miss_tab_doc = [t for t in tab_req if t not in doc_txt]
-    check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法、左滑覆盖拉回与 0.18.0 卡身纵向滚动正文 / 竖版卡牌比例 / Miuix Close1 关闭按钮说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
+    check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法、左滑覆盖拉回与 0.19.0 macOS 交通灯（关闭/最小化/放大）与无小横条说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
     tab_template_ok = ("Scaffold(" in doc_txt and "bottomBar = {" in doc_txt and "EgTabContent(selectedIndex = page)" in doc_txt
                        and "禁止包 Scaffold / EgNavigationBar" in doc_txt and "底栏固定" in doc_txt)
     check(tab_template_ok, "docs/EGUI-SKILL.md 宿主模板把 EgNavigationBar 固定在 Scaffold bottomBar，EgTabContent 只包页面主体（禁止包 Scaffold / 底栏）",

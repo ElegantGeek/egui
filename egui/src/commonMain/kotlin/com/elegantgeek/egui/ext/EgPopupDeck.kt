@@ -15,7 +15,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +72,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -95,17 +100,12 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 弹出卡片正文的一行：状态点 + 标题 + 副标题 + 右侧状态。 */
@@ -916,7 +916,6 @@ fun EgPopupDeckHost(
     var topCardRect by remember { mutableStateOf<EgDeckRect?>(null) }
     // 真实测量的顶卡宽度：覆盖拉回预览与顶卡共用同一个卡宽 C（节距 = 卡宽）。
     var topCardWidthPx by remember { mutableFloatStateOf(0f) }
-    var handleRect by remember { mutableStateOf<EgDeckRect?>(null) }
     fun rootToHost(rect: EgDeckRect?): EgDeckRect? = rect?.let {
         EgDeckRect(it.x - hostOrigin.x, it.y - hostOrigin.y, it.w, it.h)
     }
@@ -929,7 +928,6 @@ fun EgPopupDeckHost(
         hostWidth = hostWidthPx,
         hostHeight = hostHeightPx,
         topCard = rootToHost(topCardRect),
-        handle = rootToHost(handleRect),
         toolbar = null,
         edgeStripPx = edgeStripPx,
         edgeBandPx = edgeBandPx,
@@ -938,7 +936,7 @@ fun EgPopupDeckHost(
     val geometryHolder = remember { PlainHolder(geometry) }
     geometryHolder.current = geometry
 
-    // ---- 程序化展开 / 收起（横条上滑交互已移除，只保留 expandTop / collapseExpanded / 返回键收起）----
+    // ---- 程序化展开 / 收起（横条已移除，展开由卡片左上角 macOS 绿色交通灯 / expandTop / 返回键驱动）----
     val expandHolder = remember { ExpandHolder() }
     val expandAnim = expandHolder.anim
     val revealAnim = expandHolder.reveal
@@ -1265,6 +1263,18 @@ fun EgPopupDeckHost(
     }
     val edgeCardWidthPx = if (topCardWidthPx > 0f) topCardWidthPx else edgeCardWidthFallbackPx
 
+    // macOS 交通灯按钮行为：黄 = 最小化隐藏整副牌堆（保留数据），绿 = 复用现有程序化展开层放大铺满整屏。
+    val minimizeDeck: () -> Unit = {
+        finalizePendingEdgeCommit()
+        resetExpandAnimation()
+        cancelRevealAnimation()
+        state.hide()
+    }
+    val expandDeck: () -> Unit = {
+        finalizePendingEdgeCommit()
+        state.expandTop()
+    }
+
     val toHostRect: (LayoutCoordinates) -> EgDeckRect? = { coords ->
         // 回调到达时节点可能已经 detach（页面切换 / 离屏回收），此时 LayoutCoordinates 不可再查询坐标。
         if (!coords.isAttached) {
@@ -1438,7 +1448,8 @@ fun EgPopupDeckHost(
                                             if (topCardWidthPx != it.w) topCardWidthPx = it.w
                                         }
                                     },
-                                    onHandleGeometry = { if (isTop) handleRect = it },
+                                    onMinimize = if (isTop && !isLeaving) minimizeDeck else null,
+                                    onExpand = if (isTop && !isLeaving) expandDeck else null,
                                     edgeHolder = edgeHolder,
                                     edgeMaxOverscrollPx = edgeMaxOverscrollPx,
                                     hostWidthPx = hostWidthPx,
@@ -1483,6 +1494,8 @@ fun EgPopupDeckHost(
                                         interactive = false,
                                         onCancel = {},
                                         onConfirm = {},
+                                        controlsActive = true,
+                                        controlsEnabled = false,
                                     )
                                 }
                             }
@@ -1496,7 +1509,10 @@ fun EgPopupDeckHost(
             val expandedCard = state.expandedCard ?: state.topCard
             val topCardLocal = rootToHost(topCardRect)
             val fallbackW = min(hostWidthPx * 0.94f, with(density) { 420.dp.toPx() })
-            val fallbackH = min(hostHeightPx * 0.72f, with(density) { 590.dp.toPx() })
+            val fallbackH = min(
+                fallbackW / EgTokens.PopupCardAspectRatio,
+                (hostHeightPx - with(density) { 184.dp.toPx() }).coerceAtLeast(1f),
+            )
             val expandCardRect = topCardLocal ?: EgDeckRect(
                 x = (hostWidthPx - fallbackW) / 2f,
                 y = (hostHeightPx - fallbackH) / 2f,
@@ -1535,7 +1551,8 @@ private fun EgPopupCardItem(
     state: EgPopupDeckState,
     toHostRect: (LayoutCoordinates) -> EgDeckRect?,
     onCardGeometry: (EgDeckRect) -> Unit,
-    onHandleGeometry: (EgDeckRect) -> Unit,
+    onMinimize: (() -> Unit)?,
+    onExpand: (() -> Unit)?,
     edgeHolder: EdgeDragHolder,
     edgeMaxOverscrollPx: Float,
     hostWidthPx: Float,
@@ -1705,10 +1722,12 @@ private fun EgPopupCardItem(
         } else {
             null
         },
+        onMinimize = onMinimize,
+        onExpand = onExpand,
+        controlsActive = isTop && !isLeaving,
+        controlsEnabled = isTop && !isLeaving,
         cardColor = targetCardColor,
         elevation = targetElevation,
-        toHostRect = toHostRect,
-        onHandleGeometry = onHandleGeometry,
         tintAlpha = targetTintAlpha,
         shadowElevationPx = targetShadowPx,
         modifier = Modifier
@@ -1788,7 +1807,7 @@ private fun EgPopupCardItem(
 
 /**
  * 牌堆卡片共享表面：栈层顶卡 / 后台卡 / 边缘目标卡复用同一套 Miuix Card、圆角、阴影、
- * 宽度 / 高度约束、顶部横条与正文排版，避免两套卡面视觉不一致。
+ * 宽度 / 高度约束、顶部 macOS 交通灯窗口栏与正文排版，避免两套卡面视觉不一致。
  */
 @Composable
 private fun EgPopupCardSurface(
@@ -1796,24 +1815,26 @@ private fun EgPopupCardSurface(
     interactive: Boolean,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
-    /** 顶卡右上角液态玻璃关闭按钮（圆圈 + 叉）；null 时不渲染（背景卡 / 预览卡 / 展开层）。 */
+    /** 红 × 关闭：永久关闭该卡（仅顶卡可点）。 */
     onClose: (() -> Unit)? = null,
+    /** 黄 − 最小化：隐藏整副牌堆并保留数据（仅顶卡可点）。 */
+    onMinimize: (() -> Unit)? = null,
+    /** 绿 + 放大：复用程序化展开层铺满整屏（仅顶卡可点）。 */
+    onExpand: (() -> Unit)? = null,
+    /** 当前是否活动窗口（顶卡彩色，背景堆叠卡置灰）。 */
+    controlsActive: Boolean = true,
+    /** 交通灯是否可点击（背景卡 / 预览卡置灰不可点）。 */
+    controlsEnabled: Boolean = true,
     modifier: Modifier = Modifier,
     cardColor: Color = MiuixTheme.colorScheme.surfaceContainer,
     elevation: Dp = 26.dp,
-    toHostRect: ((LayoutCoordinates) -> EgDeckRect?)? = null,
-    onHandleGeometry: ((EgDeckRect) -> Unit)? = null,
     /** draw-phase 整卡压暗遮罩 alpha 回调；绘制在内容之后，同时压暗背景、文字与按钮。 */
     tintAlpha: (() -> Float)? = null,
     /** draw-phase 阴影高度回调（px）；非 null 时静态 `.shadow` 传 0dp，阴影由本图层连续驱动。 */
     shadowElevationPx: (() -> Float)? = null,
 ) {
     val colors = MiuixTheme.colorScheme
-    val density = LocalDensity.current
     val shape = RoundedCornerShape(EgTokens.PopupCorner)
-    val pillBaseTopPx = with(density) {
-        ((EgTokens.PopupHandleTouchHeight - EgTokens.PopupHandleVisualHeight) / 2f).toPx()
-    }
     val shadowModifier = if (shadowElevationPx != null) {
         // 目标卡连续阴影：静态 shadow 置 0 避免重影，高度在 graphicsLayer draw phase 读取。
         Modifier.graphicsLayer {
@@ -1861,15 +1882,13 @@ private fun EgPopupCardSurface(
                         },
                     ),
             ) {
-                // 顶部小横条触控区：只保留 44dp 占位与几何测量，视觉横条独立画在卡片裁剪层之外（可随拉伸移出卡片顶边）。
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(EgTokens.PopupHandleTouchHeight)
-                        .onGloballyPositioned { coords ->
-                            val rect = toHostRect?.invoke(coords) ?: return@onGloballyPositioned
-                            onHandleGeometry?.invoke(rect)
-                        },
+                // 顶部 macOS 窗口栏（1:1 复刻）：左侧红 × / 黄 − / 绿 + 三色交通灯；无小横条与 44dp 留白。
+                EgPopupTrafficLights(
+                    active = controlsActive,
+                    enabled = controlsEnabled,
+                    onClose = onClose,
+                    onMinimize = onMinimize,
+                    onExpand = onExpand,
                 )
                 EgPopupCardContent(
                     card = card,
@@ -1883,38 +1902,148 @@ private fun EgPopupCardSurface(
                 )
             }
         }
-        // 视觉小横条：纯装饰，固定在卡片顶部触控区中心；横条本身不再响应任何上滑 / 轻触手势。
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .size(width = EgTokens.PopupHandleVisualWidth, height = EgTokens.PopupHandleVisualHeight)
-                .graphicsLayer { translationY = pillBaseTopPx }
-                .background(colors.onBackgroundVariant.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+    }
+}
+
+/** macOS 窗口交通灯按钮符号（红 × / 黄 − / 绿 +）。 */
+private enum class EgTrafficLightGlyph { Close, Minimize, Expand }
+
+/**
+ * 牌堆卡片顶部 macOS 窗口栏（1:1 复刻 macOS 交通灯）：
+ * 左对齐三个 12dp 圆点（红 #FF5F57 / 黄 #FEBC2E / 绿 #28C840），触控盒子 24dp；
+ * 活动顶卡彩色可点，背景卡 / 预览卡置灰不可点（macOS 非活动窗口语义）。
+ */
+@Composable
+private fun EgPopupTrafficLights(
+    active: Boolean,
+    enabled: Boolean,
+    onClose: (() -> Unit)?,
+    onMinimize: (() -> Unit)?,
+    onExpand: (() -> Unit)?,
+) {
+    val isEnglish = LocalEgLanguage.current == EgLanguage.English
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(EgTokens.PopupWindowBarHeight)
+            .padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        EgTrafficLightButton(
+            color = Color(0xFFFF5F57),
+            active = active,
+            enabled = enabled && onClose != null,
+            description = if (isEnglish) "Close card" else "关闭卡片",
+            glyph = EgTrafficLightGlyph.Close,
+            onClick = onClose ?: {},
         )
-        // 顶部右侧关闭按钮：参考 macOS 窗口关闭按钮的圆形红点位置与语义，用 Miuix 上游液态玻璃按钮实现。
-        if (onClose != null) {
-            val closeDesc = if (LocalEgLanguage.current == EgLanguage.English) "Close card" else "关闭卡片"
-            GlassIconButton(
-                onClick = onClose,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 7.dp, end = 12.dp)
-                    .semantics { contentDescription = closeDesc },
-                inheritTopBarMaterial = false,
-                backdrop = null,
-                size = EgTokens.PopupCloseButtonSize,
-                fill = Color(0x66FF5A52),
-            ) {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                    contentDescription = closeDesc,
-                    tint = Color.White.copy(alpha = 0.95f),
-                    modifier = Modifier.size(14.dp),
-                )
+        EgTrafficLightButton(
+            color = Color(0xFFFEBC2E),
+            active = active,
+            enabled = enabled && onMinimize != null,
+            description = if (isEnglish) "Minimize" else "最小化",
+            glyph = EgTrafficLightGlyph.Minimize,
+            onClick = onMinimize ?: {},
+        )
+        EgTrafficLightButton(
+            color = Color(0xFF28C840),
+            active = active,
+            enabled = enabled && onExpand != null,
+            description = if (isEnglish) "Expand" else "放大",
+            glyph = EgTrafficLightGlyph.Expand,
+            onClick = onExpand ?: {},
+        )
+    }
+}
+
+@Composable
+private fun EgTrafficLightButton(
+    color: Color,
+    active: Boolean,
+    enabled: Boolean,
+    description: String,
+    glyph: EgTrafficLightGlyph,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val dotColor = if (active) color else EgTrafficLightInactiveColor
+    val glyphColor = if (active) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.22f)
+    val clickModifier = if (enabled) {
+        Modifier.clickable(
+            interactionSource = interaction,
+            indication = null,
+            onClick = onClick,
+        )
+    } else {
+        Modifier
+    }
+    Box(
+        modifier = Modifier
+            .size(EgTokens.PopupTrafficLightHitSize)
+            .then(clickModifier)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(EgTokens.PopupTrafficLightSize)) {
+            val radius = size.minDimension / 2f
+            drawCircle(color = dotColor, radius = radius, center = center)
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.14f),
+                radius = radius,
+                center = center,
+                style = Stroke(width = 0.6.dp.toPx()),
+            )
+            val stroke = 1.15.dp.toPx()
+            val a = radius * 0.40f
+            when (glyph) {
+                EgTrafficLightGlyph.Close -> {
+                    drawLine(
+                        color = glyphColor,
+                        start = Offset(center.x - a, center.y - a),
+                        end = Offset(center.x + a, center.y + a),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = glyphColor,
+                        start = Offset(center.x + a, center.y - a),
+                        end = Offset(center.x - a, center.y + a),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
+                EgTrafficLightGlyph.Minimize -> {
+                    drawLine(
+                        color = glyphColor,
+                        start = Offset(center.x - a, center.y),
+                        end = Offset(center.x + a, center.y),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
+                EgTrafficLightGlyph.Expand -> {
+                    drawLine(
+                        color = glyphColor,
+                        start = Offset(center.x - a, center.y),
+                        end = Offset(center.x + a, center.y),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = glyphColor,
+                        start = Offset(center.x, center.y - a),
+                        end = Offset(center.x, center.y + a),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
             }
         }
     }
 }
+
+/** macOS 非活动窗口交通灯统一灰色。 */
+private val EgTrafficLightInactiveColor = Color(0xFFC8C8CC)
 
 /**
  * 牌堆卡片内的一行：状态点 + 标题（可带副标题）+ 右侧状态文字。
@@ -2166,25 +2295,10 @@ private fun EgPopupExpandLayer(
                     .graphicsLayer { alpha = EgPopupExpandScale.scaledContentAlpha(progress()) },
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(EgTokens.PopupHandleTouchHeight),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(
-                                    width = EgTokens.PopupHandleVisualWidth,
-                                    height = EgTokens.PopupHandleVisualHeight,
-                                )
-                                .background(colors.onBackgroundVariant.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
-                        )
-                    }
                     EgPopupCardContent(
                         card = card,
                         expanded = false,
-                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                        modifier = Modifier.fillMaxWidth().weight(1f),
                         onCancel = onCancel,
                         onConfirm = onConfirm,
                         interactive = false,

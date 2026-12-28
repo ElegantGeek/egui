@@ -20,18 +20,17 @@ object EgTokens {
     /** 底部 Cancel / Confirm 按钮高度（dp）。 */
     val PopupButtonHeight: Dp = 50.dp
 
-    /** 顶部小横条触控 / 留白高度（dp）；横条本身不再响应上滑手势，仅保留视觉与右上角关闭按钮区域。 */
-    val PopupHandleTouchHeight: Dp = 44.dp
+    /** 卡片顶部 macOS 窗口栏高度（dp）：左侧放红 / 黄 / 绿交通灯控制按钮，无小横条。 */
+    val PopupWindowBarHeight: Dp = 38.dp
 
-    /** 顶部小横条视觉尺寸（dp）。 */
-    val PopupHandleVisualWidth: Dp = 36.dp
-    val PopupHandleVisualHeight: Dp = 4.dp
+    /** macOS 交通灯圆点直径（dp，1:1 复刻 12pt）。 */
+    val PopupTrafficLightSize: Dp = 12.dp
+
+    /** 单个交通灯按钮的触控盒子边长（dp）。 */
+    val PopupTrafficLightHitSize: Dp = 24.dp
 
     /** 牌堆卡片宽高比（宽 / 高，扑克牌竖版比例 ≈ 0.70）；卡片按此比例做长，正文在卡内纵向滚动。 */
     const val PopupCardAspectRatio: Float = 0.70f
-
-    /** 卡片右上角玻璃关闭按钮直径（dp）。 */
-    val PopupCloseButtonSize: Dp = 30.dp
 
     /** 进入动画时长（毫秒）。 */
     const val POPUP_ENTER_MS: Int = 320

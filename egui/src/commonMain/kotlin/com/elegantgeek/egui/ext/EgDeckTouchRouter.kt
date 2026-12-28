@@ -24,13 +24,10 @@ enum class EgDeckMode {
 
 /** 触点命中区域。 */
 enum class EgDeckTouchZone {
-    /** 顶部横条区域（含右上角玻璃关闭按钮）：静态被动，不响应手势，放行给关闭按钮点击。 */
-    HANDLE,
-
     /** 工具条 / 展开层等可交互区域：PASSIVE，按钮可点，不触发空白 toggle。 */
     TOOLBAR,
 
-    /** 卡片身体：纵向滑动不认领，放行给卡内正文滚动；横向主轴认领为左右切卡；down 不消费以保证按钮可点。 */
+    /** 卡片身体（含顶部 macOS 交通灯控制按钮区）：纵向滑动不认领，放行给卡内正文滚动；横向主轴认领为左右切卡；down 不消费以保证按钮可点。 */
     BODY,
 
     /** 卡片之外的遮罩空白：抬手 toggle 收起 / 恢复。 */
@@ -60,7 +57,6 @@ data class EgDeckGeometry(
     val hostWidth: Float,
     val hostHeight: Float,
     val topCard: EgDeckRect? = null,
-    val handle: EgDeckRect? = null,
     val toolbar: EgDeckRect? = null,
     val edgeStripPx: Float = 0f,
     val edgeBandPx: Float = 0f,
@@ -122,7 +118,8 @@ private enum class EgDeckSession {
  * 牌堆触摸纯状态机：接收合成 / 真实的 down → move* → up 序列，输出命中分类与仲裁决策，
  * 并通过回调把横滑 / 空白 toggle 动作交给宿主执行。
  *
- * 卡身纵向滑动永不认领、永不消费：交给卡片内部 `verticalScroll` 滚动正文。
+ * 卡身纵向滑动永不认领、永不消费：交给卡片内部 `verticalScroll` 滚动正文；
+ * 顶部 macOS 交通灯按钮位于 BODY 且 down 不消费，可正常点击。
  * 坐标约定：x / y 为宿主局部坐标（px）；增量 dy 向上为负；速度向上为负。
  */
 class EgDeckTouchRouter {
@@ -160,17 +157,11 @@ class EgDeckTouchRouter {
     /** 当前会话是否已认领（宿主据此消费 move 事件）。 */
     val isClaimed: Boolean get() = claimed && session != EgDeckSession.PASSIVE
 
-    /**
-     * 纯命中分类：横条优先级最高，其次工具条，再次顶卡卡身，最后空白。
-     * 横滑切卡由卡身（或横条转出）的 move 阶段按主轴仲裁，不设边缘热区。
-     */
+    /** 纯命中分类：工具条优先，其次顶卡卡身（含 macOS 交通灯按钮区），最后空白。 */
     fun classify(x: Float, y: Float, geom: EgDeckGeometry): EgDeckTouchZone {
-        val card = geom.topCard
-        if (card != null && card.contains(x, y)) {
-            geom.handle?.let { if (it.contains(x, y)) return EgDeckTouchZone.HANDLE }
-        }
         // 工具条优先于卡身：若卡顶与工具条有重叠，按钮仍需可点。
         geom.toolbar?.let { if (it.contains(x, y)) return EgDeckTouchZone.TOOLBAR }
+        val card = geom.topCard
         if (card != null && card.contains(x, y)) {
             return EgDeckTouchZone.BODY
         }
@@ -221,17 +212,6 @@ class EgDeckTouchRouter {
         when (rawZone) {
             EgDeckTouchZone.TOOLBAR -> {
                 EgPopupDeckDebug.emit("down", zone.name)
-                return EgDeckTouchDecision(
-                    zone = zone,
-                    passive = true,
-                    consumeDown = false,
-                    allowBlankToggle = false,
-                )
-            }
-            EgDeckTouchZone.HANDLE -> {
-                // 横条区域没有任何手势；被动放行给右上角玻璃关闭按钮点击。
-                session = EgDeckSession.PASSIVE
-                EgPopupDeckDebug.emit("down", "handle-passive")
                 return EgDeckTouchDecision(
                     zone = zone,
                     passive = true,
