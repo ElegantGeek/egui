@@ -140,8 +140,8 @@ class EgDeckTouchRouterScrollTest {
     @Test
     fun cardUsesPlayingCardAspectRatioAndTrafficLightTokens() {
         assertEquals(0.70f, EgTokens.PopupCardAspectRatio, 1e-6f)
-        assertEquals(38f, EgTokens.PopupWindowBarHeight.value, 1e-6f)
-        assertEquals(12f, EgTokens.PopupTrafficLightSize.value, 1e-6f)
-        assertEquals(24f, EgTokens.PopupTrafficLightHitSize.value, 1e-6f)
+        assertEquals(42f, EgTokens.PopupWindowBarHeight.value, 1e-6f)
+        assertEquals(16f, EgTokens.PopupTrafficLightSize.value, 1e-6f)
+        assertEquals(28f, EgTokens.PopupTrafficLightHitSize.value, 1e-6f)
     }
 }

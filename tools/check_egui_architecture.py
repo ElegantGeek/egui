@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGUI 0.19.0 架构一致性检查（A–H）。
+"""EGUI 0.19.1 架构一致性检查（A–H）。
 
 架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
 EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
@@ -21,9 +21,9 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   E 牌堆、Tab 转场与纯 UI 面板：EgPopupDeck 公共 API 存在；左滑覆盖式拉回（顶卡冻结 + LayerEdgePreview 预览层）；
     公开 EgTabContent Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变 / 无 fade / 无 SizeTransform）；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
-  G 版本与 Maven 打包：BuildConfig 0.19.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  G 版本与 Maven 打包：BuildConfig 0.19.1 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.18.0），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.18.1），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -159,8 +159,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.19.0"
-SKILL_VERSION = "1.18.0"
+EGUI_VERSION = "0.19.1"
+SKILL_VERSION = "1.18.1"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -182,9 +182,9 @@ DOC_REQUIRED = [
     "EgPopupDeck",
     "EgEdgeTargetKind",
     "EgTheme",
-    "PopupWindowBarHeight = 38.dp",
-    "PopupTrafficLightSize = 12.dp",
-    "PopupTrafficLightHitSize = 24.dp",
+    "PopupWindowBarHeight = 42.dp",
+    "PopupTrafficLightSize = 16.dp",
+    "PopupTrafficLightHitSize = 28.dp",
     "PopupCardAspectRatio = 0.70f",
     "aspectRatio",
     "verticalScroll",
@@ -646,10 +646,10 @@ def group_e() -> None:
                                "handleRect", "handle-passive"] if t in txt]
     check(not deck_banned, "EgPopupDeckHost 已彻底移除小横条 / 旧玻璃关闭按钮 / 整卡上滑排队 / 上滑关闭", f"仍残留旧实现: {deck_banned}")
     tokens_txt = read(EGUI_EXT / "EgTokens.kt") if (EGUI_EXT / "EgTokens.kt").is_file() else ""
-    tokens_must = ["const val PopupCardAspectRatio: Float = 0.70f", "val PopupWindowBarHeight: Dp = 38.dp",
-                   "val PopupTrafficLightSize: Dp = 12.dp", "val PopupTrafficLightHitSize: Dp = 24.dp"]
+    tokens_must = ["const val PopupCardAspectRatio: Float = 0.70f", "val PopupWindowBarHeight: Dp = 42.dp",
+                   "val PopupTrafficLightSize: Dp = 16.dp", "val PopupTrafficLightHitSize: Dp = 28.dp"]
     tokens_miss = [t for t in tokens_must if t not in tokens_txt]
-    check(not tokens_miss, "EgTokens：竖版卡牌比例 0.70 + macOS 交通灯尺寸（窗口栏 38dp / 圆点 12dp / 触控 24dp）", f"EgTokens 缺失: {tokens_miss}")
+    check(not tokens_miss, "EgTokens：竖版卡牌比例 0.70 + macOS 交通灯尺寸（窗口栏 42dp / 圆点 16dp / 触控 28dp）", f"EgTokens 缺失: {tokens_miss}")
     tokens_banned = [t for t in ["PopupHandleTouchHeight", "PopupHandleVisualWidth", "PopupHandleVisualHeight", "PopupCloseButtonSize"] if t in tokens_txt]
     check(not tokens_banned, "EgTokens 已移除小横条与旧关闭按钮尺寸 token", f"EgTokens 仍残留旧 token: {tokens_banned}")
     build_txt = read(ROOT / "egui/build.gradle.kts")
@@ -837,12 +837,12 @@ def group_h() -> None:
     tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase",
                "LayerEdgePreview", "slideInHorizontally", "slideOutHorizontally", "scaleOut", "scaleIn",
                "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms", "底栏固定",
-               "不参与转场", "只包页面主体", "PopupWindowBarHeight = 38.dp", "PopupTrafficLightSize = 12.dp",
-               "PopupTrafficLightHitSize = 24.dp", "#FF5F57", "#FEBC2E", "#28C840", "macOS 交通灯", "最小化", "放大",
+               "不参与转场", "只包页面主体", "PopupWindowBarHeight = 42.dp", "PopupTrafficLightSize = 16.dp",
+               "PopupTrafficLightHitSize = 28.dp", "#FF5F57", "#FEBC2E", "#28C840", "macOS 交通灯", "最小化", "放大",
                "PopupCardAspectRatio = 0.70f", "verticalScroll", "整卡上滑", "关闭卡片", "clipPath", "Q 弹",
                "EgLanguage", "EgLanguageProvider", "EgStrings", "所有弹窗", "禁止", "GlassDialog", "AlertDialog"]
     miss_tab_doc = [t for t in tab_req if t not in doc_txt]
-    check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法、左滑覆盖拉回与 0.19.0 macOS 交通灯（关闭/最小化/放大）与无小横条说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
+    check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法、左滑覆盖拉回与 0.19.1 macOS 交通灯（关闭/最小化/放大，圆点加大到 16dp）与无小横条说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
     tab_template_ok = ("Scaffold(" in doc_txt and "bottomBar = {" in doc_txt and "EgTabContent(selectedIndex = page)" in doc_txt
                        and "禁止包 Scaffold / EgNavigationBar" in doc_txt and "底栏固定" in doc_txt)
     check(tab_template_ok, "docs/EGUI-SKILL.md 宿主模板把 EgNavigationBar 固定在 Scaffold bottomBar，EgTabContent 只包页面主体（禁止包 Scaffold / 底栏）",

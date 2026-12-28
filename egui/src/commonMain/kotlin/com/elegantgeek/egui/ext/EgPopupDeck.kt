@@ -1910,7 +1910,7 @@ private enum class EgTrafficLightGlyph { Close, Minimize, Expand }
 
 /**
  * 牌堆卡片顶部 macOS 窗口栏（1:1 复刻 macOS 交通灯）：
- * 左对齐三个 12dp 圆点（红 #FF5F57 / 黄 #FEBC2E / 绿 #28C840），触控盒子 24dp；
+ * 左对齐三个 16dp 圆点（红 #FF5F57 / 黄 #FEBC2E / 绿 #28C840），触控盒子 28dp、窗口栏 42dp；
  * 活动顶卡彩色可点，背景卡 / 预览卡置灰不可点（macOS 非活动窗口语义）。
  */
 @Composable
@@ -1991,9 +1991,9 @@ private fun EgTrafficLightButton(
                 color = Color.Black.copy(alpha = 0.14f),
                 radius = radius,
                 center = center,
-                style = Stroke(width = 0.6.dp.toPx()),
+                style = Stroke(width = 0.7.dp.toPx()),
             )
-            val stroke = 1.15.dp.toPx()
+            val stroke = 1.3.dp.toPx()
             val a = radius * 0.40f
             when (glyph) {
                 EgTrafficLightGlyph.Close -> {

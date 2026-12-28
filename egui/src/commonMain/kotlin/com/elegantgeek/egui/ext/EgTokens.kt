@@ -21,13 +21,13 @@ object EgTokens {
     val PopupButtonHeight: Dp = 50.dp
 
     /** 卡片顶部 macOS 窗口栏高度（dp）：左侧放红 / 黄 / 绿交通灯控制按钮，无小横条。 */
-    val PopupWindowBarHeight: Dp = 38.dp
+    val PopupWindowBarHeight: Dp = 42.dp
 
     /** macOS 交通灯圆点直径（dp，1:1 复刻 12pt）。 */
-    val PopupTrafficLightSize: Dp = 12.dp
+    val PopupTrafficLightSize: Dp = 16.dp
 
     /** 单个交通灯按钮的触控盒子边长（dp）。 */
-    val PopupTrafficLightHitSize: Dp = 24.dp
+    val PopupTrafficLightHitSize: Dp = 28.dp
 
     /** 牌堆卡片宽高比（宽 / 高，扑克牌竖版比例 ≈ 0.70）；卡片按此比例做长，正文在卡内纵向滚动。 */
     const val PopupCardAspectRatio: Float = 0.70f
