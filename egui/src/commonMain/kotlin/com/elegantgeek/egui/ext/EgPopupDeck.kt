@@ -6,7 +6,7 @@ package com.elegantgeek.egui.ext
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -97,6 +97,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -965,18 +966,6 @@ fun EgPopupDeckHost(
                 revealProgress() >= EgPopupExpandScale.PageRevealInteractiveThreshold
         }
     }
-    // 展开期全屏内容透明度：p=0.02→0.42 在放大中的卡片圆角窗口内与旧内容交叉渐显（无空白卡面）；
-    // 收起期只用 collapseReveal 随进度淡出（state.expanded 已为 false）。
-    val pageAlpha = {
-        if (state.expanded) {
-            maxOf(
-                EgPopupExpandScale.expandPageAlpha(expandProgress()),
-                EgPopupExpandScale.pageContentAlpha(revealProgress()),
-            )
-        } else {
-            EgPopupExpandScale.pageContentAlpha(revealProgress())
-        }
-    }
     // 把展开层可见性（挂载期）同步到可观察状态 [EgPopupDeckState.isExpansionActive]：提交展开后 /
     // 展开态保持 / 收起回牌堆 / 展开卡关闭收起的全过渡期都为 true，展开层彻底卸载才恢复 false。
     val expansionActiveSink = state
@@ -1022,7 +1011,14 @@ fun EgPopupDeckHost(
         expandJob = scope.launch {
             expandAnim.snapTo(startProgress)
             expandHolder.releaseStarted = true
-            expandAnim.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = 240f))
+            expandAnim.animateTo(
+                0f,
+                folmeSpring(
+                    damping = EgPopupExpandScale.CollapseSpringDamping,
+                    response = EgPopupExpandScale.CollapseSpringResponse,
+                    visibilityThreshold = 0.001f,
+                ),
+            )
             if (gen == expandGeneration) {
                 expandHolder.releasing = false
                 expandHolder.releaseStarted = false
@@ -1085,7 +1081,8 @@ fun EgPopupDeckHost(
                         if (gen == expandGeneration && state.expanded) startRevealAnimation()
                     }
                 } else {
-                    // 绿色 + 交通灯 / expandTop：从牌堆顶卡姿态（p=0）420ms 等比放大到满屏（p=1），再渐显全屏内容。
+                    // 绿色 + 交通灯 / expandTop：从牌堆顶卡姿态（p=0）用 Miuix folmeSpring 弹性等比放大到满屏（p=1），
+                    // 内容在放大后段与全屏页面互补融合；reveal 动画并行启动驱动交互门槛，不再额外等待 260ms。
                     expandHolder.releaseStart = 0f
                     expandHolder.releasing = true
                     expandHolder.releaseStarted = false
@@ -1094,14 +1091,18 @@ fun EgPopupDeckHost(
                         expandAnim.snapTo(0f)
                         expandHolder.releaseStarted = true
                         expandHolder.releasing = false
+                        startRevealAnimation()
                         expandAnim.animateTo(
                             1f,
-                            tween(
-                                EgTokens.POPUP_EXPAND_MS,
-                                easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f),
+                            folmeSpring(
+                                damping = EgPopupExpandScale.ExpandSpringDamping,
+                                response = EgPopupExpandScale.ExpandSpringResponse,
+                                visibilityThreshold = 0.001f,
                             ),
                         )
-                        if (gen == expandGeneration && state.expanded) startRevealAnimation()
+                        if (gen == expandGeneration && state.expanded && !expandHolder.revealActive) {
+                            startRevealAnimation()
+                        }
                     }
                 }
             }
@@ -1560,7 +1561,6 @@ fun EgPopupDeckHost(
                     hostWidthPx = hostWidthPx,
                     hostHeightPx = hostHeightPx,
                     progress = expandProgress,
-                    pageAlpha = pageAlpha,
                     interactive = interactive,
                     onCancel = {
                         expandedCard.onCancel()
@@ -1610,11 +1610,12 @@ private fun EgPopupCardItem(
     // 仅在「恢复 / 横滑扶正后的顶卡」这一帧直接吸附到顶卡姿态；一旦沉到后台必须让深度动画从 1 连续过渡。
     val direct = card.settledDirect && !exiting && isTop
 
-    val depthScaleTarget = if (exiting) 0.88f else (1f - clampedDepth * 0.065f)
+    // 关闭退出统一由 exitProgress 驱动（缩 0.93 + 下移 26dp + 淡出 240ms 柔和收尾），depth 目标保持中性不叠缩。
+    val depthScaleTarget = if (exiting) 1f else (1f - clampedDepth * 0.065f)
     val depthOffsetTarget = if (exiting) 0.dp else (clampedDepth * 24).dp
     val depthOffsetXTarget = if (exiting) 0.dp else if (depth % 2 == 0) (-clampedDepth * 5).dp else (clampedDepth * 5).dp
-    val depthDimTarget = if (exiting) 0.25f else (1f - clampedDepth * 0.12f).coerceAtLeast(0.48f)
-    val depthShadowTarget = if (exiting) 4.dp else (26 - clampedDepth * 5).coerceAtLeast(8).dp
+    val depthDimTarget = if (exiting) 1f else (1f - clampedDepth * 0.12f).coerceAtLeast(0.48f)
+    val depthShadowTarget = if (exiting) 26.dp else (26 - clampedDepth * 5).coerceAtLeast(8).dp
     val depthRotationTarget = when {
         exiting -> 0f
         isTop -> 0f
@@ -1673,7 +1674,7 @@ private fun EgPopupCardItem(
     ).value
     val alpha by animateFloatAsState(
         targetValue = when {
-            exiting -> 0f
+            exiting && card.parkedOffscreen -> 0f
             // 恢复 / 边缘扶正的卡必须直接就位为不透明：不能从 0 再淡入，否则提交瞬间旧顶卡会先闪回、
             // 随后与新卡透明叠化形成双曝幽灵。
             card.restored -> 1f
@@ -1682,13 +1683,21 @@ private fun EgPopupCardItem(
         },
         animationSpec = tween(
             when {
-                exiting -> EgTokens.POPUP_EXIT_MS
+                exiting && card.parkedOffscreen -> EgTokens.POPUP_EXIT_MS
                 card.restored && direct -> 0 // 恢复 / 扶正顶卡立即不透明，禁止从退场半透明状态淡回
                 else -> 220
             },
         ),
         label = "egui-card-alpha",
     )
+    // 关闭卡片：FastOutSlowIn 柔和收尾（240ms 与离开计时 / Host 退场同长），缩至 0.93 并下移 26dp 后淡出。
+    val exitProgress by animateFloatAsState(
+        targetValue = if (exiting && !card.parkedOffscreen) 1f else 0f,
+        animationSpec = tween(EgTokens.POPUP_EXIT_MS, easing = FastOutSlowInEasing),
+        label = "egui-card-exit",
+    )
+    val exitScale = 1f - 0.07f * exitProgress
+    val exitTranslationY = exitProgress * with(density) { 26.dp.toPx() }
     val enterScale = 0.82f + 0.18f * enterProgress
     val enterTranslationY = if (card.restored || card.enterFrom != 0) 0f else (1f - enterProgress) * with(density) { 84.dp.toPx() }
 
@@ -1826,15 +1835,17 @@ private fun EgPopupCardItem(
                     isEdgeTarget -> EgEdgeDrawPose.targetRotation(p, depth)
                     else -> if (isTop) 0f else depthRotation
                 }
+                val exitActive = exiting && !card.parkedOffscreen
                 translationX = edgeX + enterTranslationX + sideExitX
-                translationY = edgeY + enterTranslationY
+                translationY = edgeY + enterTranslationY + if (exitActive) exitTranslationY else 0f
                 rotationZ = edgeRotation
-                scaleX = edgeScale * enterScale
-                scaleY = edgeScale * enterScale
+                val finalScale = edgeScale * enterScale * (if (exitActive) exitScale else 1f)
+                scaleX = finalScale
+                scaleY = finalScale
                 // 整卡 layer alpha 只服务于真正的退场 / 进场动画；后台压暗走卡面颜色混合，不再让整卡透出背景。
                 // 多卡横滑期间背景卡保持整卡可见（alpha 不变），姿态连续由 depth 弹簧 + 衰减视差保证。
                 val baseAlpha = if (direct) 1f else alpha
-                this.alpha = baseAlpha
+                this.alpha = baseAlpha * (if (exitActive) (1f - exitProgress).coerceIn(0f, 1f) else 1f)
             },
     )
 }
@@ -2268,7 +2279,6 @@ private fun EgPopupExpandLayer(
     hostWidthPx: Float,
     hostHeightPx: Float,
     progress: () -> Float,
-    pageAlpha: () -> Float,
     interactive: Boolean,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
@@ -2321,12 +2331,12 @@ private fun EgPopupExpandLayer(
                 }
                 .background(colors.surfaceContainer),
         ) {
-            // 缩放态内容：与栈层顶卡同构（42dp 窗口栏 + 交通灯 + 卡内容），p=0 与顶卡逐像素对齐，
-            // 随框架等比拉大并在淡变区间内淡出；到全屏时让位给正常字号页面。
+            // 缩放态内容：与栈层顶卡同构（42dp 窗口栏 + 交通灯 + 卡内容），p=0 与顶卡逐像素对齐；
+            // p=0..0.52 完整显示并随框架等比拉大，0.52..0.92 与全屏页面互补融合，透明度和恒为 1 无空白帧。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = EgPopupExpandScale.scaledContentAlpha(progress()) },
+                    .graphicsLayer { alpha = 1f - EgPopupExpandScale.contentBlendAlpha(progress()) },
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     EgPopupTrafficLights(
@@ -2349,8 +2359,8 @@ private fun EgPopupExpandLayer(
         }
 
         // 全屏自适应内容：正常字号、安全留白、正文 weight(1f) 滚动、底部按钮固定；不参与框架缩放。
-        // 展开 / 收起期间按当前扩展卡片的圆角矩形裁剪：内容在扩大中的卡片窗口内提前渐显，
-        // 不会缩放旧文字成巨大裁切字，也不会出现中间空白卡面停留。
+        // 展开 / 收起期间按当前扩展卡片的圆角矩形裁剪；0.52..0.92 与缩放态卡内容互补融合：
+        // 展开时在卡片放大到约 80–95% 时换成正常字号页面，收起时先淡出页面再露回卡内容，无空白卡面。
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2370,10 +2380,12 @@ private fun EgPopupExpandLayer(
                     clipPath(clipRect) { this@drawWithContent.drawContent() }
                 }
                 .graphicsLayer {
-                    val r = pageAlpha().coerceIn(0f, 1f)
+                    val r = EgPopupExpandScale.contentBlendAlpha(progress())
                     alpha = r
                     translationY = EgPopupExpandScale.pageContentTranslateY(r, hostHeightPx)
-                    val s = EgPopupExpandScale.pageContentScale(r)
+                    // 弹簧过冲到 p>1 时给全屏内容一个极轻的放大回落（~1–2%），带来 MIUIx 式 Q 弹落定感。
+                    val overshoot = ((progress() - 1f) * 0.7f).coerceIn(0f, 0.05f)
+                    val s = EgPopupExpandScale.pageContentScale(r) * (1f + overshoot)
                     scaleX = s
                     scaleY = s
                 }

@@ -35,9 +35,6 @@ object EgTokens {
     /** 进入动画时长（毫秒）。 */
     const val POPUP_ENTER_MS: Int = 320
 
-    /** 绿色 + 交通灯程序化放大动画时长（毫秒，与旧横条拖动提交展开同一 420ms 曲线）。 */
-    const val POPUP_EXPAND_MS: Int = 420
-
     /** 退出动画时长（毫秒）。 */
-    const val POPUP_EXIT_MS: Int = 180
+    const val POPUP_EXIT_MS: Int = 240
 }

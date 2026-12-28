@@ -72,6 +72,22 @@ object EgPopupExpandScale {
     /** 页面内容渐显进度达到该值后，正文滚动与底部按钮才可交互。 */
     const val PageRevealInteractiveThreshold: Float = 0.90f
 
+    /**
+     * 内容融合进度（缩放态卡内容 ⇄ 全屏正常字号页面）：`progress >= BlendEnd` 全屏页面完全可见，
+     * `progress <= BlendStart` 缩放态内容完全可见；中间 smoothstep 互补交叉，缩放与收起严格镜像，
+     * 不出现中间空白卡面，也避免旧字号文字在超大倍率下被裁切。
+     */
+    const val BlendStart: Float = 0.52f
+    const val BlendEnd: Float = 0.92f
+
+    /** 绿色 + 放大：Miuix folmeSpring 弹簧参数（damping / response，轻微过冲 Q 弹）。 */
+    const val ExpandSpringDamping: Float = 0.74f
+    const val ExpandSpringResponse: Float = 0.36f
+
+    /** 收起 / 返回 / 关闭展开卡：稍高阻尼的柔和 spring。 */
+    const val CollapseSpringDamping: Float = 0.86f
+    const val CollapseSpringResponse: Float = 0.30f
+
     /** 圆角开始向 0 收拢的进度：之前保持随卡片等比缩放并更圆润的圆角形态，接近铺满时才收成直角。 */
     const val CornerShrinkStart: Float = 0.82f
 
@@ -120,6 +136,17 @@ object EgPopupExpandScale {
     fun expandPageAlpha(progress: Float): Float {
         val p = progress.coerceIn(0f, 1f)
         val t = ((p - ExpandPageFadeStart) / (ExpandPageFadeEnd - ExpandPageFadeStart)).coerceIn(0f, 1f)
+        return smoothstep(t)
+    }
+
+    /**
+     * 缩放态卡内容与全屏页面的互补融合系数（0 = 缩放态卡内容，1 = 全屏正常字号页面）。
+     * 展开与收起共用同一函数：展开正向、收起反向，缩放态 alpha = 1 - 返回值，全屏页 alpha = 返回值，
+     * 任意进度两者透明度之和恒为 1（同底色交叉融合，无空白帧）。
+     */
+    fun contentBlendAlpha(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        val t = ((p - BlendStart) / (BlendEnd - BlendStart)).coerceIn(0f, 1f)
         return smoothstep(t)
     }
 

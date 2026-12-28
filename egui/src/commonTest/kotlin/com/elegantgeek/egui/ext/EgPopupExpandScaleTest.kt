@@ -160,6 +160,18 @@ class EgPopupExpandScaleTest {
         assertEquals(1f, EgPopupExpandScale.collapseReveal(1f), 1e-6f)
         assertEquals(0f, EgPopupExpandScale.collapseReveal(0f), 1e-6f)
 
+        // 内容互补融合（0.26.x）：p<=BlendStart 全缩放态、p>=BlendEnd 全屏、全程单调且与缩放态互补和为 1。
+        assertEquals(0f, EgPopupExpandScale.contentBlendAlpha(0f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.contentBlendAlpha(EgPopupExpandScale.BlendStart), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.contentBlendAlpha(EgPopupExpandScale.BlendEnd), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.contentBlendAlpha(1f), 1e-6f)
+        var prevBlend = 0f
+        for (i in 1..60) {
+            val b = EgPopupExpandScale.contentBlendAlpha(i / 60f)
+            assertTrue(b >= prevBlend - 1e-6f)
+            prevBlend = b
+        }
+
         val spec = EgPopupExpandScale.layoutSpec(
             hostW = 500f, hostH = 900f,
             safeTopPx = 24f, safeBottomPx = 20f,
