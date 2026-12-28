@@ -6,6 +6,7 @@ package com.elegantgeek.egui.ext
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -885,13 +886,12 @@ fun rememberEgPopupDeckState(): EgPopupDeckState = remember { EgPopupDeckState()
  * 牌堆宿主：铺满父容器。遮罩 +（可选）Miuix textureBlur 背景模糊，居中绘制卡片堆叠。
  *
  * 触摸事件统一由最外层铺满 Box 上的单一宿主级调度器（[EgDeckTouchRouter]）在
- * [PointerEventPass.Initial] pass 仲裁，子节点不再挂任何局部 drag / tap 检测器：
- * - 顶部横条：轻触 / 短拉（松手时仍在阈值内）Q 弹回位；按住上拉顶卡跟手向上位移，松手时当前向上行程 ≥ 72dp 才提交缩放展开为完整窗口（拉出后再拉回阈值内同样回弹）；
- * - 展开态：正文正常滚动，返回键先收起展开回牌堆（不提供收起按钮）；调度器 PASSIVE；
- * - 点空白：直接收起整副牌堆回宿主正常界面（不销毁数据）；再次 push 新卡重新展开；
- * - 除横条外的卡片区域上滑：关闭当前顶卡（位移 + 淡出 + 下一张浮回）；
- * - 卡身横滑：右滑看活跃牌堆上一张，左滑看下一张（仅活跃牌堆内切换，关闭即永久移出不可恢复）；
- *   两端无目标时阻尼 overscroll 回弹；卡身上滑交回卡身关闭，空白 tap 调 hide()。
+ * [PointerEventPass.Initial] pass 仲裁，子节点只保留按钮 / 正文滚动等局部手势：
+ * - 顶部 macOS 交通灯（红 × 关闭 / 黄 − 最小化 hide / 绿 + 420ms 等比放大铺满）；无小横条；
+ * - 卡身纵向滑动不认领、不消费，全部放行给卡片内部 verticalScroll 滚动 rows；
+ * - 卡身横向拖动：右滑顶卡沉底看上一张，左滑底部活跃卡覆盖拉回升顶；循环队列，关闭即永久移出不可恢复；
+ * - 展开态：正文正常滚动，返回键先收起展开回牌堆；调度器 PASSIVE；
+ * - 点空白：直接收起整副牌堆回宿主正常界面（不销毁数据）；再次 push 新卡重新展开。
  */
 @Composable
 fun EgPopupDeckHost(
@@ -963,6 +963,18 @@ fun EgPopupDeckHost(
                 !expandSession.collapsing &&
                 expandProgress() >= EgPopupExpandScale.AdaptiveInteractiveThreshold &&
                 revealProgress() >= EgPopupExpandScale.PageRevealInteractiveThreshold
+        }
+    }
+    // 展开期全屏内容透明度：p=0.02→0.42 在放大中的卡片圆角窗口内与旧内容交叉渐显（无空白卡面）；
+    // 收起期只用 collapseReveal 随进度淡出（state.expanded 已为 false）。
+    val pageAlpha = {
+        if (state.expanded) {
+            maxOf(
+                EgPopupExpandScale.expandPageAlpha(expandProgress()),
+                EgPopupExpandScale.pageContentAlpha(revealProgress()),
+            )
+        } else {
+            EgPopupExpandScale.pageContentAlpha(revealProgress())
         }
     }
     // 把展开层可见性（挂载期）同步到可观察状态 [EgPopupDeckState.isExpansionActive]：提交展开后 /
@@ -1056,19 +1068,41 @@ fun EgPopupDeckHost(
     val expandBridge = remember(state) {
         object : EgExpandBridge {
             override fun onExpandRequested(cardId: Long) {
+                val wasExpanded = state.expanded
                 expandSession.onExpanded()
-                // 程序化展开：取消旧动画，首帧直接就位满屏（releaseStart=1 防一帧闪卡）再渐显页面内容。
                 cancelExpandAnimation()
                 cancelRevealAnimation()
-                expandHolder.releaseStart = 1f
-                expandHolder.releasing = true
-                expandHolder.releaseStarted = false
-                val gen = ++expandGeneration
-                expandJob = scope.launch {
-                    expandAnim.snapTo(1f)
-                    expandHolder.releaseStarted = true
-                    expandHolder.releasing = false
-                    if (gen == expandGeneration && state.expanded) startRevealAnimation()
+                if (wasExpanded) {
+                    // 宿主重建时已处于展开态：直接就位满屏（releaseStart=1 防一帧闪卡）再渐显页面内容。
+                    expandHolder.releaseStart = 1f
+                    expandHolder.releasing = true
+                    expandHolder.releaseStarted = false
+                    val gen = ++expandGeneration
+                    expandJob = scope.launch {
+                        expandAnim.snapTo(1f)
+                        expandHolder.releaseStarted = true
+                        expandHolder.releasing = false
+                        if (gen == expandGeneration && state.expanded) startRevealAnimation()
+                    }
+                } else {
+                    // 绿色 + 交通灯 / expandTop：从牌堆顶卡姿态（p=0）420ms 等比放大到满屏（p=1），再渐显全屏内容。
+                    expandHolder.releaseStart = 0f
+                    expandHolder.releasing = true
+                    expandHolder.releaseStarted = false
+                    val gen = ++expandGeneration
+                    expandJob = scope.launch {
+                        expandAnim.snapTo(0f)
+                        expandHolder.releaseStarted = true
+                        expandHolder.releasing = false
+                        expandAnim.animateTo(
+                            1f,
+                            tween(
+                                EgTokens.POPUP_EXPAND_MS,
+                                easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f),
+                            ),
+                        )
+                        if (gen == expandGeneration && state.expanded) startRevealAnimation()
+                    }
                 }
             }
 
@@ -1526,7 +1560,7 @@ fun EgPopupDeckHost(
                     hostWidthPx = hostWidthPx,
                     hostHeightPx = hostHeightPx,
                     progress = expandProgress,
-                    reveal = revealProgress,
+                    pageAlpha = pageAlpha,
                     interactive = interactive,
                     onCancel = {
                         expandedCard.onCancel()
@@ -2234,7 +2268,7 @@ private fun EgPopupExpandLayer(
     hostWidthPx: Float,
     hostHeightPx: Float,
     progress: () -> Float,
-    reveal: () -> Float,
+    pageAlpha: () -> Float,
     interactive: Boolean,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
@@ -2287,14 +2321,21 @@ private fun EgPopupExpandLayer(
                 }
                 .background(colors.surfaceContainer),
         ) {
-            // 缩放态内容：与栈层顶卡同构（44dp 横条 + 卡内容），随框架等比拉大，淡变区间内淡出；
-            // 顶部横条随旧内容一起自然融入，到全屏时不再可见。
+            // 缩放态内容：与栈层顶卡同构（42dp 窗口栏 + 交通灯 + 卡内容），p=0 与顶卡逐像素对齐，
+            // 随框架等比拉大并在淡变区间内淡出；到全屏时让位给正常字号页面。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = EgPopupExpandScale.scaledContentAlpha(progress()) },
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
+                    EgPopupTrafficLights(
+                        active = true,
+                        enabled = false,
+                        onClose = null,
+                        onMinimize = null,
+                        onExpand = null,
+                    )
                     EgPopupCardContent(
                         card = card,
                         expanded = false,
@@ -2329,8 +2370,8 @@ private fun EgPopupExpandLayer(
                     clipPath(clipRect) { this@drawWithContent.drawContent() }
                 }
                 .graphicsLayer {
-                    val r = reveal().coerceIn(0f, 1f)
-                    alpha = EgPopupExpandScale.pageContentAlpha(r)
+                    val r = pageAlpha().coerceIn(0f, 1f)
+                    alpha = r
                     translationY = EgPopupExpandScale.pageContentTranslateY(r, hostHeightPx)
                     val s = EgPopupExpandScale.pageContentScale(r)
                     scaleX = s

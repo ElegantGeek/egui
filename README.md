@@ -1,8 +1,8 @@
 # EGUI — Elegant Geek UI
 
-> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.19.1`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
+> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.19.2`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.19.1**（在 0.18.0 之上：**删除牌堆卡片顶部小横条**——视觉小横条、44dp 留白、`PopupHandle*` token、`EgDeckTouchZone.HANDLE` / `EgDeckGeometry.handle` 全部移除；**顶部左侧 1:1 复刻 macOS 窗口交通灯**——`EgPopupTrafficLights` 绘制红 `#FF5F57` ×（关闭卡片）、黄 `#FEBC2E` −（最小化：`state.hide()` 隐藏整副牌堆并保留数据）、绿 `#28C840` +（放大：`state.expandTop()` 复用程序化展开层铺满整屏），圆点 `PopupTrafficLightSize = 16.dp`、触控 `PopupTrafficLightHitSize = 28.dp`、窗口栏 `PopupWindowBarHeight = 42.dp`（0.19.1 从 12/24/38 放大），背景卡与预览卡置灰不可点；保留卡牌比例 `PopupCardAspectRatio = 0.70f`、正文 `verticalScroll`、无整卡上滑；接入 Skill 文档 **V1.18.1**）。
+当前版本：**0.19.2**（在 0.18.0 之上：**删除牌堆卡片顶部小横条**——视觉小横条、44dp 留白、`PopupHandle*` token、`EgDeckTouchZone.HANDLE` / `EgDeckGeometry.handle` 全部移除；**顶部左侧 1:1 复刻 macOS 窗口交通灯**——`EgPopupTrafficLights` 绘制红 `#FF5F57` ×（关闭卡片）、黄 `#FEBC2E` −（最小化：`state.hide()` 隐藏整副牌堆并保留数据）、绿 `#28C840` +（放大：`state.expandTop()` 从顶卡姿态 420ms 等比放大铺满整屏，全屏内容同步交叉渐显无空白，`POPUP_EXPAND_MS = 420`），圆点 `PopupTrafficLightSize = 16.dp`、触控 `PopupTrafficLightHitSize = 28.dp`、窗口栏 `PopupWindowBarHeight = 42.dp`（0.19.2 从 12/24/38 放大），背景卡与预览卡置灰不可点；保留卡牌比例 `PopupCardAspectRatio = 0.70f`、正文 `verticalScroll`、无整卡上滑；接入 Skill 文档 **V1.18.2**）。
 
 ## 架构口径
 
@@ -16,11 +16,11 @@
 | 路径 | 说明 |
 | --- | --- |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`）。除 `miuix-ui/build.gradle.kts` 为仓库构建做最小适配（移除 baselineprofile 模块依赖）外，全部文件与上游逐字节一致 |
-| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.19.1`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.18.1**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
-| `tools/check_egui_architecture.py` | **0.19.1 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
+| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.19.2`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.18.2**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
+| `tools/check_egui_architecture.py` | **0.19.2 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
 | `tools/miuix-upstream-0.9.5.sha256` | 上游 Miuix 0.9.5 的 10 个模块全部 1052 个文件的 SHA-256 清单，用于验证 Miuix 未被 EGUI 改动 |
-| `tools/package_egui_maven.py` | 把 `EGUI-0.19.1-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
+| `tools/package_egui_maven.py` | 把 `EGUI-0.19.2-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
 | `tools/SDK-MAVEN-README.md` | Maven zip 内的接入说明模板 |
 | `AGENTS.md` | 本仓库开发规则（完整上游 Miuix 不改、EGUI 只做 `:egui` 加法、无 Demo/APK、校验与发布走 egr） |
 
@@ -35,24 +35,24 @@
 
 ## 接入 EGUI（自包含 Maven，单坐标）
 
-`EGUI-0.19.1-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
+`EGUI-0.19.2-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
 
-- `com.elegantgeek.egui:egui:0.19.1` / `egui-android:0.19.1`（pom / module / aar / sources / 校验和）；
+- `com.elegantgeek.egui:egui:0.19.2` / `egui-android:0.19.2`（pom / module / aar / sources / 校验和）；
 - **完整上游 Miuix 0.9.5** 的 7 个必要模块（Maven 坐标 `top.yukonga.miuix.kmp:*:0.9.5`：`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass`，各含 root 元数据 + `-android` AAR，未对 Miuix 做任何删改）；
 - `README-SDK.md` 接入说明。
 
 接入方解压一个目录、在宿主声明这个本地仓库 + 单坐标即可解析全部依赖（**无需 mavenLocal，无需手工发布 Miuix**）：
 
 ```kotlin
-// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.19.1-maven.zip 后的目录）
+// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.19.2-maven.zip 后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.19.1-maven") }
+    maven { url = uri("/path/to/EGUI-0.19.2-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.19.1")
+    implementation("com.elegantgeek.egui:egui:0.19.2")
     // 用 MiuixIcons.Symbol.* 时必加：miuix-ui-android 的 androidApiElements-published 不含 miuix-icons-symbol
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -118,7 +118,7 @@ Scaffold(
 
 - **`EgPopupDeck` 牌堆**：`rememberEgPopupDeckState()` / `LocalEgPopupDeck` / `EgPopupDeckHost` / `EgPopupCard` / `EgCardRow` / 手势与展开层控制器等，按 Miuix 组件与风格拼造的 EGUI 自有组件；边缘目标枚举统一命名为 `EgEdgeTargetKind`。
 - **`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板**：状态、文案、动作全由宿主注入（`state` / `texts` / 回调），不含文件读写、网络、进程或服务端实现。
-- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.18.1）。
+- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.18.2）。
 
 ## 构建、检查与本地打包
 
@@ -157,7 +157,15 @@ python3 tools/package_egui_maven.py
 ```
 
 - 架构检查脚本为 `tools/check_egui_architecture.py`（已由旧命名重命名），覆盖上游完整性、模块边界、`Eg*` 公开命名、固定主题、默认导航、牌堆与面板、仓库纯度、版本与 Maven 打包、文档一致。
-- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.19.1-maven.zip`。
+- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.19.2-maven.zip`。
+
+## 0.19.2（Skill V1.18.2：绿色 + 放大补齐 420ms 缩放动画 + 展开层窗口栏对齐）
+
+- **绿色 + 放大动画**：`expandTop()` 冷展开不再直接跳到满屏，改为从牌堆顶卡姿态 `p=0` 到满屏 `p=1` 走 **420ms** `tween(POPUP_EXPAND_MS = 420, CubicBezierEasing(0.4f, 0f, 0.2f, 1f))` 等比放大，到位后再走 260ms 独立 reveal；宿主重建时已展开仍直接就位满屏。
+- **无空白卡面**：展开期全屏内容透明度改为 `max(expandPageAlpha(progress), pageContentAlpha(reveal))`——旧缩放内容 0.02→0.16 淡出、全屏内容 0.02→0.42 在扩大中的圆角卡片窗口内交叉渐显；收起期仍只走 `collapseReveal` 随进度淡出。
+- **缩放层与顶卡对齐**：`EgPopupExpandLayer` 的缩放态内容补回 `EgPopupTrafficLights` 顶部窗口栏（42dp、16dp 圆点、置灰不可点），`p=0` 与栈层顶卡逐像素同构（无小横条、无内容上跳），到 `p=1` 让位给正常字号全屏内容。
+- **文档**：更新 `EgPopupDeckHost` 过期 KDoc（删除横条 / 上滑关闭旧描述）；`EgTokens` 新增 `POPUP_EXPAND_MS = 420`。
+- **测试与检查**：Android-only `:egui:assemble :egui:testAndroidHostTest` 64 项全绿；`tools/check_egui_architecture.py` 升 0.19.2 / V1.18.2。
 
 ## 0.19.1（Skill V1.18.1：交通灯三色圆点比例放大）
 
