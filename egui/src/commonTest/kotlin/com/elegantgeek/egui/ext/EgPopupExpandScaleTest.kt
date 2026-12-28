@@ -161,6 +161,22 @@ class EgPopupExpandScaleTest {
         assertEquals(1f, EgPopupExpandScale.collapseCardAlpha(0f), 1e-6f)
         assertTrue(EgPopupExpandScale.ExpandFrameComplete <= EgPopupExpandScale.BlendEnd + 1e-6f)
 
+        // 展开方向性透明度：卡内容在略超原卡宽前淡完，全屏页面在铺满后才淡入（无叠影、无巨大裁切字）。
+        assertEquals(1f, EgPopupExpandScale.openCardAlpha(0f), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.openCardAlpha(EgPopupExpandScale.OpenCardFadeStart), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.openCardAlpha(EgPopupExpandScale.OpenCardFadeEnd), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.openPageAlpha(0f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.openPageAlpha(EgPopupExpandScale.OpenPageFadeStart), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.openPageAlpha(1f), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.collapsePageAlpha(1f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.collapsePageAlpha(EgPopupExpandScale.CollapsePageFadeEnd), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.collapseCardAlpha(1f), 1e-6f)
+        assertEquals(0f, EgPopupExpandScale.collapseCardAlpha(EgPopupExpandScale.CollapseCardFadeStart), 1e-6f)
+        assertEquals(1f, EgPopupExpandScale.collapseCardAlpha(0f), 1e-6f)
+        assertTrue(EgPopupExpandScale.OpenCardFadeEnd < 0.25f)
+        assertTrue(EgPopupExpandScale.OpenPageFadeStart >= EgPopupExpandScale.ExpandFrameComplete)
+        assertTrue(EgPopupExpandScale.CollapsePageFadeEnd >= EgPopupExpandScale.CollapseShrinkStart)
+
         // 全屏自适应内容：reveal 0→0、1→1。
         assertEquals(0f, EgPopupExpandScale.pageContentAlpha(0f), 1e-6f)
         assertEquals(1f, EgPopupExpandScale.pageContentAlpha(1f), 1e-6f)

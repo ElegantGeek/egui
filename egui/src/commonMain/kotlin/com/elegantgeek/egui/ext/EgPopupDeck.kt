@@ -2298,7 +2298,12 @@ private fun EgPopupExpandLayer(
     val cornerBasePx = with(density) { EgTokens.PopupCorner.toPx() }
     val poseAt: () -> EgExpandPose = {
         // 外框在归一化弹簧进度 ExpandFrameComplete 时已铺满宿主；之后锁定满屏，防止弹簧回摆把外框缩回 1px 露出底页闪屏。
-        val frameP = (progress() / EgPopupExpandScale.ExpandFrameComplete).coerceIn(0f, 1f)
+        val rawP = progress()
+        val frameP = if (collapsing) {
+            (rawP / EgPopupExpandScale.CollapseShrinkStart).coerceIn(0f, 1f)
+        } else {
+            (rawP / EgPopupExpandScale.ExpandFrameComplete).coerceIn(0f, 1f)
+        }
         EgPopupExpandScale.pose(
             progress = frameP,
             cardX = cardRect.x,
@@ -2349,7 +2354,7 @@ private fun EgPopupExpandLayer(
                         alpha = if (collapsing) {
                             EgPopupExpandScale.collapseCardAlpha(p)
                         } else {
-                            1f - EgPopupExpandScale.contentBlendAlpha(p)
+                            EgPopupExpandScale.openCardAlpha(p)
                         }
                     },
             ) {
@@ -2399,7 +2404,7 @@ private fun EgPopupExpandLayer(
                     val r = if (collapsing) {
                         EgPopupExpandScale.collapsePageAlpha(raw)
                     } else {
-                        EgPopupExpandScale.contentBlendAlpha(raw)
+                        EgPopupExpandScale.openPageAlpha(raw)
                     }
                     alpha = r
                     translationY = EgPopupExpandScale.pageContentTranslateY(r, hostHeightPx)

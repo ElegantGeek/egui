@@ -86,21 +86,32 @@ object EgPopupExpandScale {
      */
     const val ExpandFrameComplete: Float = 0.92f
 
-    /** 收起阶段全屏页面的淡出区间（进度下降方向：>=Start 全显，<=End 全隐）。 */
-    const val CollapsePageFadeStart: Float = 0.90f
-    const val CollapsePageFadeEnd: Float = 0.62f
+    /** 展开阶段缩放态卡内容淡出区间：卡片放大到略超原宽前就淡完，避免出现放大的裁切文字。 */
+    const val OpenCardFadeStart: Float = 0.05f
+    const val OpenCardFadeEnd: Float = 0.17f
 
-    /** 收起阶段缩放态卡内容的淡入区间（进度下降方向：>=Start 隐藏，<=End 全显）。 */
-    const val CollapseCardFadeStart: Float = 0.64f
-    const val CollapseCardFadeEnd: Float = 0.34f
+    /** 展开阶段全屏页面淡入区间：外框已铺满宿主（ExpandFrameComplete=0.92）后才开始淡入，杜绝双层文字叠影 / 空闪。 */
+    const val OpenPageFadeStart: Float = 0.92f
+    const val OpenPageFadeEnd: Float = 1.0f
+
+    /** 收起阶段全屏页面的淡出区间（进度下降方向：>=Start 全显，<=End 全隐）；外框在 >=CollapseShrinkStart 期间保持满屏。 */
+    const val CollapsePageFadeStart: Float = 0.90f
+    const val CollapsePageFadeEnd: Float = 0.72f
+
+    /** 收起阶段外框保持满屏的进度阈值：页面先淡完，进度降到该值以下外框才开始缩回原卡。 */
+    const val CollapseShrinkStart: Float = 0.72f
+
+    /** 收起阶段缩放态卡内容的淡入区间（进度下降方向：>=Start 隐藏，<=End 全显）：只在接近原卡大小时才出现，避免巨大裁切字。 */
+    const val CollapseCardFadeStart: Float = 0.14f
+    const val CollapseCardFadeEnd: Float = 0.04f
 
     /** 绿色 + 放大：Miuix folmeSpring 弹簧参数（damping / response，轻微过冲 Q 弹）。 */
     const val ExpandSpringDamping: Float = 0.74f
     const val ExpandSpringResponse: Float = 0.36f
 
     /** 收起 / 返回 / 关闭展开卡：稍高阻尼的柔和 spring。 */
-    const val CollapseSpringDamping: Float = 0.86f
-    const val CollapseSpringResponse: Float = 0.30f
+    const val CollapseSpringDamping: Float = 0.92f
+    const val CollapseSpringResponse: Float = 0.58f
 
     /** 圆角开始向 0 收拢的进度：之前保持随卡片等比缩放并更圆润的圆角形态，接近铺满时才收成直角。 */
     const val CornerShrinkStart: Float = 0.82f
@@ -164,9 +175,23 @@ object EgPopupExpandScale {
         return smoothstep(t)
     }
 
+    /** 展开时缩放态卡内容的透明度：p<=0.05 全显，0.17 起为 0（外框继续以纯表面等比放大，不出现巨大裁切文字）。 */
+    fun openCardAlpha(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        val t = ((p - OpenCardFadeStart) / (OpenCardFadeEnd - OpenCardFadeStart)).coerceIn(0f, 1f)
+        return 1f - smoothstep(t)
+    }
+
+    /** 展开时全屏页面的透明度：p<=0.92（外框刚好铺满宿主）为 0，0.92→1.0 淡入到 1。 */
+    fun openPageAlpha(progress: Float): Float {
+        val p = progress.coerceIn(0f, 1f)
+        val t = ((p - OpenPageFadeStart) / (OpenPageFadeEnd - OpenPageFadeStart)).coerceIn(0f, 1f)
+        return smoothstep(t)
+    }
+
     /**
-     * 收起时全屏页面的透明度（p=1 → 1，p 降到 CollapsePageFadeEnd 时已淡出为 0）。
-     * 先让页面淡化退场，再让缩放态卡内容淡入（见 [collapseCardAlpha]），避免两种排版的文字同时叠影。
+     * 收起时全屏页面的透明度：p>=0.90 全显，降到 0.72 前淡出为 0（外框在 p>=CollapseShrinkStart 保持满屏）。
+     * 先让页面淡化消失，再缩外框，最后接近原卡大小才淡入卡内容（见 [collapseCardAlpha]）。
      */
     fun collapsePageAlpha(progress: Float): Float {
         val p = progress.coerceIn(0f, 1f)
@@ -174,10 +199,7 @@ object EgPopupExpandScale {
         return smoothstep(t)
     }
 
-    /**
-     * 收起时缩放态卡内容的透明度（p 从 CollapseCardFadeStart 降到 CollapseCardFadeEnd 时由 0 淡入到 1）。
-     * 与 [collapsePageAlpha] 区间几乎不重叠：视觉顺序是「页面淡化消失 → 露出卡内容并继续缩回原卡」。
-     */
+    /** 收起时缩放态卡内容的透明度：p>=0.14 为 0，<=0.04 为 1；只在外框几乎缩回原卡大小时出现，避免巨大裁切字。 */
     fun collapseCardAlpha(progress: Float): Float {
         val p = progress.coerceIn(0f, 1f)
         val t = ((CollapseCardFadeStart - p) / (CollapseCardFadeStart - CollapseCardFadeEnd)).coerceIn(0f, 1f)
