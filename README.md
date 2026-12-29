@@ -1,8 +1,8 @@
 # EGUI — Elegant Geek UI
 
-> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.23.1`，`Eg*` 命名）。EGUI 默认提供绿色主题（`#36D167`，7 套固定预设 + `EgThemeColor.System` 跟随系统主题色，`EgColorMode.System/Light/Dark` 夜间/日间/跟随系统切换）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
+> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.24.0`，`Eg*` 命名）。EGUI 默认提供绿色主题（`#36D167`，7 套固定预设 + `EgThemeColor.System` 跟随系统主题色，`EgColorMode.System/Light/Dark` 夜间/日间/跟随系统切换）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.23.1**（新增配套 **`egui` CLI**：`version / doctor / audit / scaffold / api`，固定接线检查与宿主骨架交给程序化命令；**egui Skill 精简为 V1.22.1**，从 79KB 压到 19KB，保留当前版本规则、API 速查、常见坑与 CLI 用法，历史版本长文不再占 Skill 体积；沿用 0.22.0 的 `EgTabContent` 常驻页面缓存 + `graphicsLayer` 转场 + `clearAndSetSemantics` 语义隔离、`EgNavigationBar` 上游 `GlassNavigationBar` 薄封装；`EgPopupDeck` 0.20.2 动效与 macOS 交通灯（`PopupWindowBarHeight = 42.dp` / `PopupTrafficLightSize = 16.dp` / `PopupTrafficLightHitSize = 28.dp`；`POPUP_EXIT_MS = 240` 融入下一张卡；收起 `CollapseSpringDamping = 0.92f`）；0.21.0 主题色 `EgThemeColor.System` 跟随系统主题色 + 7 套固定预设 + `EgColorMode.System/Light/Dark` 日夜切换、`EgEgmPanel` 无 ADB 转发（14 字段）；接入 Skill 文档 **V1.22.1**）。
+当前版本：**0.24.0**（新增配套 **`egui` CLI**：`version / doctor / audit / scaffold / api`，固定接线检查与宿主骨架交给程序化命令；**egui Skill 精简为 V1.23.0**，从 79KB 压到 19KB，保留当前版本规则、API 速查、常见坑与 CLI 用法，历史版本长文不再占 Skill 体积；沿用 0.22.0 的 `EgTabContent` 常驻页面缓存 + `graphicsLayer` 转场 + 稳定 `semantics { hideFromAccessibility() }` 属性隐藏（不增删语义树节点）、`EgNavigationBar` 上游 `GlassNavigationBar` 薄封装；`EgPopupDeck` 0.20.2 动效与 macOS 交通灯（`PopupWindowBarHeight = 42.dp` / `PopupTrafficLightSize = 16.dp` / `PopupTrafficLightHitSize = 28.dp`；`POPUP_EXIT_MS = 240` 融入下一张卡；收起 `CollapseSpringDamping = 0.92f`）；0.21.0 主题色 `EgThemeColor.System` 跟随系统主题色 + 7 套固定预设 + `EgColorMode.System/Light/Dark` 日夜切换、`EgEgmPanel` 无 ADB 转发（14 字段）；接入 Skill 文档 **V1.23.0**）。
 
 ## 架构口径
 
@@ -30,11 +30,11 @@ egui api                                  # 公开 API 声明概览
 | 路径 | 说明 |
 | --- | --- |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`）。除 `miuix-ui/build.gradle.kts` 为仓库构建做最小适配（移除 baselineprofile 模块依赖）外，全部文件与上游逐字节一致 |
-| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.23.1`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.22.1**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
-| `tools/check_egui_architecture.py` | **0.23.1 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 主题色与日夜切换 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
+| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.24.0`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.23.0**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
+| `tools/check_egui_architecture.py` | **0.24.0 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 主题色与日夜切换 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
 | `tools/miuix-upstream-0.9.5.sha256` | 上游 Miuix 0.9.5 的 10 个模块全部 1052 个文件的 SHA-256 清单，用于验证 Miuix 未被 EGUI 改动 |
-| `tools/package_egui_maven.py` | 把 `EGUI-0.23.1-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
+| `tools/package_egui_maven.py` | 把 `EGUI-0.24.0-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
 | `tools/SDK-MAVEN-README.md` | Maven zip 内的接入说明模板 |
 | `AGENTS.md` | 本仓库开发规则（完整上游 Miuix 不改、EGUI 只做 `:egui` 加法、无 Demo/APK、校验与发布走 egr） |
 
@@ -49,24 +49,24 @@ egui api                                  # 公开 API 声明概览
 
 ## 接入 EGUI（自包含 Maven，单坐标）
 
-`EGUI-0.23.1-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
+`EGUI-0.24.0-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
 
-- `com.elegantgeek.egui:egui:0.23.1` / `egui-android:0.23.1`（pom / module / aar / sources / 校验和）；
+- `com.elegantgeek.egui:egui:0.24.0` / `egui-android:0.24.0`（pom / module / aar / sources / 校验和）；
 - **完整上游 Miuix 0.9.5** 的 7 个必要模块（Maven 坐标 `top.yukonga.miuix.kmp:*:0.9.5`：`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass`，各含 root 元数据 + `-android` AAR，未对 Miuix 做任何删改）；
 - `README-SDK.md` 接入说明。
 
 接入方解压一个目录、在宿主声明这个本地仓库 + 单坐标即可解析全部依赖（**无需 mavenLocal，无需手工发布 Miuix**）：
 
 ```kotlin
-// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.23.1-maven.zip 后的目录）
+// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.24.0-maven.zip 后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.23.1-maven") }
+    maven { url = uri("/path/to/EGUI-0.24.0-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.23.1")
+    implementation("com.elegantgeek.egui:egui:0.24.0")
     // 用 MiuixIcons.Symbol.* 时必加：miuix-ui-android 的 androidApiElements-published 不含 miuix-icons-symbol
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -173,11 +173,11 @@ python3 tools/package_egui_maven.py
 - 架构检查脚本为 `tools/check_egui_architecture.py`（已由旧命名重命名），覆盖上游完整性、模块边界、`Eg*` 公开命名、固定主题、默认导航、牌堆与面板、仓库纯度、版本与 Maven 打包、文档一致。
 - Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.22.0-maven.zip`。
 
-## 0.23.1（Skill V1.22.0：新增 egui CLI；Skill 精简）
+## 0.24.0（Skill V1.22.0：新增 egui CLI；Skill 精简）
 
 - **新增 `egui` CLI**（`tools/egui_cli.py`，已装到 PATH `egui`）：`egui version`、`egui doctor`（SDK/Skill 版本 + 架构检查 + Skill 副本一致性）、`egui audit <project> [--json]`（宿主依赖版本 / `EgNavigationBar` 参数白名单 / `bottomBar` / `layerBackdrop` / `EgTabContent` 禁包 Scaffold·底栏 / `EgPopupDeckHost` / 旧 API 与 ADB 字段残留检查）、`egui scaffold <out> --package <pkg>`（标准宿主骨架生成）、`egui api`（公开 API 概览）。
 - **Skill 精简**：`docs/EGUI-SKILL.md` 从约 79KB/381 行压到约 19KB/130 行；规则、当前 API 速查、常量、常见坑和 CLI 用法保留；历史版本长文归 README/CHANGELOG。
-- **版本**：SDK `0.23.1` / Skill `V1.22.0`；README、SDK-MAVEN-README、check 脚本、BuildConfig、RELEASE 同步。
+- **版本**：SDK `0.24.0` / Skill `V1.22.0`；README、SDK-MAVEN-README、check 脚本、BuildConfig、RELEASE 同步。
 
 ## 0.22.0（Skill V1.21.0：EgTabContent 常驻缓存 + graphicsLayer 转场 + 语义隔离；EgNavigationBar 改上游薄封装）
 

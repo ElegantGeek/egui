@@ -159,8 +159,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.23.1"
-SKILL_VERSION = "1.22.1"
+EGUI_VERSION = "0.24.0"
+SKILL_VERSION = "1.23.0"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -221,7 +221,7 @@ DOC_REQUIRED = [
     "LayerEdgePreview",
     "historyX",
     "graphicsLayer",
-    "clearAndSetSemantics",
+    "hideFromAccessibility",
     "GlassNavigationBar",
     "MiuixTheme.colorScheme.background",
     "不透明",
@@ -560,16 +560,16 @@ def group_e() -> None:
             "EgTabContent 不存在 / 非公开 / 签名不符",
         )
         tab_must = [
-            "graphicsLayer", "clearAndSetSemantics", "mutableStateListOf", "key(pageIndex)",
+            "graphicsLayer", "hideFromAccessibility", "mutableStateListOf", "key(pageIndex)",
             "LaunchedEffect(selectedIndex)", "progress.animateTo",
             "egTabEnterTranslationX(dir, width, p)", "egTabExitTranslationX(dir, width, p)",
             "egTabEnterScaleAt(p)", "egTabExitScaleAt(p)",
             "MiuixTheme.colorScheme.background", "CubicBezierEasing", "tween(", "zIndex(", "TransformOrigin.Center",
         ]
         miss_tab_api = [s for s in tab_must if s not in tab_txt]
-        check(not miss_tab_api, "EgTabContent 为常驻页面缓存 + graphicsLayer 转场 + 语义隔离",
+        check(not miss_tab_api, "EgTabContent 为常驻页面缓存 + graphicsLayer 转场 + 稳定语义隐藏",
               f"EgTabContent 转场实现缺失: {miss_tab_api}")
-        tab_banned = ["AnimatedContent", "slideInHorizontally", "slideOutHorizontally", "scaleIn(", "scaleOut(", "togetherWith",
+        tab_banned = ["clearAndSetSemantics", "AnimatedContent", "slideInHorizontally", "slideOutHorizontally", "scaleIn(", "scaleOut(", "togetherWith",
                       "ExitTransition.None", "fadeIn", "fadeOut", "delayMillis", "SizeTransform", "AnimatedVisibility", ".alpha("]
         hit_tab_banned = [s for s in tab_banned if s in tab_txt]
         check(not hit_tab_banned, "EgTabContent 已移除布局型 AnimatedContent/slide/scale 与淡变路径",
@@ -854,7 +854,7 @@ def group_h() -> None:
     ] if t in doc_txt]
     check(not bad_expand, "docs/EGUI-SKILL.md 展开 / 左滑描述已更新（等比展开 + 左滑=顶卡冻结覆盖式拉回，无旧 restore* / 非等比）", f"文档残留旧动画表述: {bad_expand}")
     tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase",
-               "LayerEdgePreview", "graphicsLayer", "clearAndSetSemantics", "常驻", "GlassNavigationBar",
+               "LayerEdgePreview", "graphicsLayer", "hideFromAccessibility", "常驻", "GlassNavigationBar",
                "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms", "底栏固定",
                "不参与转场", "只包页面主体", "PopupWindowBarHeight = 42.dp", "PopupTrafficLightSize = 16.dp",
                "PopupTrafficLightHitSize = 28.dp", "ExpandSpringDamping = 0.74f", "CollapseSpringDamping = 0.92f",

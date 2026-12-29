@@ -61,14 +61,16 @@ class EgTabContentTest {
     }
 
     @Test
-    fun sourceUsesCachedPagesGraphicsLayerAndSemanticsIsolationWithoutLayoutTransitions() {
+    fun sourceUsesCachedPagesGraphicsLayerAndStableSemanticsWithoutLayoutTransitions() {
         val source = locateSourceFile()
         val text = source.readText()
 
         val required = listOf(
             "fun EgTabContent(",
             "graphicsLayer",
-            "clearAndSetSemantics",
+            "hideFromAccessibility",
+            ".semantics {",
+            "focusProperties { canFocus = semanticsActive }",
             "mutableStateListOf",
             "key(pageIndex)",
             "egTabEnterTranslationX(dir, width, p)",
@@ -89,6 +91,7 @@ class EgTabContentTest {
         assertTrue(backgroundCount >= 2, "background( appears $backgroundCount times, expected >= 2 (outer + per-page)")
 
         val forbidden = listOf(
+            "clearAndSetSemantics",
             "AnimatedContent",
             "slideInHorizontally",
             "slideOutHorizontally",

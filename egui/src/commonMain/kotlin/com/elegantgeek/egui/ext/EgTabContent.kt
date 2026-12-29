@@ -24,7 +24,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
@@ -53,8 +54,8 @@ private val EgTabEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
  * - 访问过的页面常驻组合缓存（`visited` + `key(index)`），切回不销毁重建，保留页面滚动位置 / 状态；
  * - 转场只改 `graphicsLayer` 的 `translationX` / `scaleX` / `scaleY`，不再使用布局型转场，
  *   页面不会在动画期间反复 measure / place；
- * - 转场期间与缓存非活跃页统一 `clearAndSetSemantics {}` 并移出屏外，避免 Compose 无障碍
- *   逐语义节点广播 `TYPE_WINDOW_CONTENT_CHANGED` 形成 Binder 事件风暴；
+ * - 每页语义 wrapper 结构恒定，只用稳定的 `semantics { hideFromAccessibility() }` 属性切换隐藏状态
+ *   （不增删语义树节点），避免 Compose 无障碍 `boundsUpdatesEventLoop` 逐节点广播子树变化形成 Binder 事件风暴；
  * - 快速连点只重启一条 300ms 转场，始终最多两页参与动画，不叠层、不闪退。
  *
  * 标准宿主接法：
@@ -115,23 +116,19 @@ fun EgTabContent(
     ) {
         host.visited.forEach { pageIndex ->
             key(pageIndex) {
-                val fromIndex = host.from
                 val isCurrent = pageIndex == host.current
-                val settledActive = fromIndex == null && isCurrent
+                val semanticsActive = isCurrent
                 val z = if (isCurrent) 1f else 0f
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .zIndex(z)
-                        .then(
-                            if (settledActive) {
-                                Modifier
-                            } else {
-                                Modifier
-                                    .clearAndSetSemantics { }
-                                    .focusProperties { canFocus = false }
-                            },
-                        )
+                        // 语义树结构在页面生命周期内保持恒定：只切换 hideFromAccessibility / canFocus 属性，
+                        // 不增删语义节点（避免切页时批量语义树变化触发无障碍子树事件风暴）。
+                        .semantics {
+                            if (!semanticsActive) hideFromAccessibility()
+                        }
+                        .focusProperties { canFocus = semanticsActive }
                         .graphicsLayer {
                             val width = host.widthPx.toFloat().coerceAtLeast(1f)
                             val from = host.from
