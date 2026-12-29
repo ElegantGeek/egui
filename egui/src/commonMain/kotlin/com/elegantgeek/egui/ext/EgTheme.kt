@@ -1,6 +1,6 @@
 // Copyright 2026, EGUI contributors
 // SPDX-License-Identifier: Apache-2.0
-// EGUI 固定主题色：不再读取系统壁纸动态取色，始终以显式 keyColor 种子派生配色。
+// EGUI 主题色：7 套固定预设显式种子色，另提供 EgThemeColor.System 跟随系统主题色（平台动态取色）。
 
 package com.elegantgeek.egui.ext
 
@@ -23,10 +23,11 @@ enum class EgColorMode {
 }
 
 /**
- * EGUI 固定的 7 套主题色。默认 [Default] 为绿色 `#36D167`。
+ * EGUI 主题色：7 套固定预设 + [System]（跟随系统主题色 / 动态取色）。
  *
- * 与上游 Miuix 不同，EGUI 不启用系统壁纸动态取色路径；
- * [EgTheme] / [rememberEgThemeController] 始终以这里的色值作为 keyColor 种子。
+ * - 固定预设由 [color] 显式给定种子色，默认 [Default] 为绿色 `#36D167`。
+ * - [System] 交给 Miuix 平台动态取色（Android 12+ Monet / 系统调色板），
+ *   其 [color] 为 [Color.Unspecified]，不可直接作为颜色使用；系统主题色变化或切亮暗时自动刷新。
  */
 enum class EgThemeColor(val color: Color) {
     Green(Color(0xFF36D167)),
@@ -36,14 +37,20 @@ enum class EgThemeColor(val color: Color) {
     Orange(Color(0xFFFF5722)),
     Pink(Color(0xFFE91E63)),
     Teal(Color(0xFF00BCD4)),
+
+    /** 跟随系统主题色（动态取色；不支持动态色的设备回退 Miuix MonetSystem 调色板）。 */
+    System(Color.Unspecified),
     ;
 
     companion object {
         /** 默认主题色：绿色 `#36D167`。 */
         val Default: EgThemeColor = Green
 
-        /** 全部固定主题色（顺序固定：Green / Blue / Purple / Yellow / Orange / Pink / Teal）。 */
-        val All: List<EgThemeColor> = entries
+        /** 7 套固定主题色（顺序固定：Green / Blue / Purple / Yellow / Orange / Pink / Teal）。 */
+        val All: List<EgThemeColor> = listOf(Green, Blue, Purple, Yellow, Orange, Pink, Teal)
+
+        /** 7 套固定预设 + 跟随系统主题色（供主题选择 UI 遍历）。 */
+        val WithSystem: List<EgThemeColor> = All + System
     }
 }
 
@@ -54,10 +61,10 @@ fun egThemeColorAt(index: Int): Color =
     EgThemeColor.All.getOrNull(index)?.color ?: EgThemeColor.Default.color
 
 /**
- * 生成固定主题色的 [ThemeController]：keyColor 恒为非空种子，不读取系统动态色 / 壁纸。
+ * 生成主题色的 [ThemeController]：固定预设用显式 keyColor 种子；[EgThemeColor.System] 传 `keyColor = null` 走 Miuix 平台动态取色。
  *
  * @param colorMode 亮暗模式；[EgColorMode.System] 跟随系统（或 [isDark]）。
- * @param themeColor 固定主题色，默认绿色 `#36D167`。
+ * @param themeColor 主题色：7 套固定预设默认绿色 `#36D167`，或 [EgThemeColor.System] 跟随系统主题色。
  * @param isDark 显式指定暗色，仅在需要覆盖系统判断时传入；[EgColorMode.Light] / [EgColorMode.Dark] 下忽略。
  */
 @Composable
@@ -72,7 +79,7 @@ fun rememberEgThemeController(
             EgColorMode.Light -> ColorSchemeMode.MonetLight
             EgColorMode.Dark -> ColorSchemeMode.MonetDark
         },
-        keyColor = themeColor.color,
+        keyColor = if (themeColor == EgThemeColor.System) null else themeColor.color,
         colorSpec = ThemeColorSpec.Spec2021,
         paletteStyle = ThemePaletteStyle.TonalSpot,
         isDark = isDark,
@@ -82,8 +89,8 @@ fun rememberEgThemeController(
 /**
  * EGUI 固定主题色主题壳：等价于 `MiuixTheme(controller = rememberEgThemeController(...))`。
  *
- * 宿主只需调用 [EgTheme] 即可锁定固定主题色（默认绿色 `#36D167`，7 套预设）与可选内置语言（[language]，默认跟随 [LocalEgLanguage]），
- * 不会走上游 Miuix 的系统壁纸动态取色。
+ * 宿主只需调用 [EgTheme] 即可选择固定主题色（默认绿色 `#36D167`，7 套预设）或 [EgThemeColor.System] 跟随系统主题色，
+ * 亮暗用 [EgColorMode.System] / [EgColorMode.Light] / [EgColorMode.Dark] 切换；并带可选内置语言（[language]，默认跟随 [LocalEgLanguage]）。
  */
 @Composable
 fun EgTheme(

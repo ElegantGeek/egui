@@ -1,8 +1,8 @@
 # EGUI — Elegant Geek UI
 
-> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.20.2`，`Eg*` 命名）。EGUI 默认提供固定绿色主题（`#36D167`，7 套预设，不走系统壁纸动态取色）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
+> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.21.0`，`Eg*` 命名）。EGUI 默认提供绿色主题（`#36D167`，7 套固定预设 + `EgThemeColor.System` 跟随系统主题色，`EgColorMode.System/Light/Dark` 夜间/日间/跟随系统切换）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.20.2**（修复 0.20.1 录屏仍可见的展开 / 收起裁切大字与叠影：展开时缩放态卡内容在 `openCardAlpha` 0.05→0.17 早早淡出，纯卡表面等比放大到 `ExpandFrameComplete = 0.92f` 铺满宿主并锁满屏，随后 `openPageAlpha` 0.92→1.0 才淡入正常字号页面，彻底消除放大裁切文字与全屏页叠影；收起时 `folmeSpring(CollapseSpringDamping = 0.92f, CollapseSpringResponse = 0.58f)` 放慢收拢节奏，外框在 `p >= CollapseShrinkStart = 0.72f` 期间保持满屏，`collapsePageAlpha` 0.90→0.72 先把页面淡出成纯表面，再缩回原卡，`collapseCardAlpha` 0.14→0.04 只在外框接近原卡大小时淡入卡内容，无巨大裁切字、无跳变；关闭卡片仍由 `POPUP_EXIT_MS = 240`（240ms）缩至下一张 depth1 姿态 0.935 / +5dp / 24dp 并淡出；沿用 macOS 交通灯（`PopupWindowBarHeight = 42.dp`、`PopupTrafficLightSize = 16.dp`、`PopupTrafficLightHitSize = 28.dp`）、`PopupCardAspectRatio = 0.70f`、`verticalScroll`、牌堆单层、默认绿色主题 `#36D167` 与中英文切换；接入 Skill 文档 **V1.19.2**）。
+当前版本：**0.21.0**（主题新增 `EgThemeColor.System` 跟随系统主题色（`keyColor = null` 走 Miuix 平台动态取色），保留 7 套固定预设与 `EgColorMode.System/Light/Dark` 夜间 / 日间 / 跟随系统切换；移除 `EgEgmPanel` 的 ADB 转发相关内容：`EgEgmPanelState` 删除 `adbCommand` / `connectionHint`，`EgEgmPanelTexts` 删除 `adbSectionTitle` / `adbEmptyText`，面板不再渲染「ADB 转发命令 / 连接提示」区块，内置中英文文案同步删除，字段由 16 个减为 14 个；仍保留运行状态、启停 / 刷新、监听地址 / 端口与工具列表等纯 UI 展示；沿用 `EgPopupDeck` 0.20.2 牌堆动效（方向性透明度展开/收起、`ExpandFrameComplete = 0.92f`、macOS 交通灯 `PopupWindowBarHeight = 42.dp` / `PopupTrafficLightSize = 16.dp` / `PopupTrafficLightHitSize = 28.dp`、收起 `CollapseSpringDamping = 0.92f`、`PopupCardAspectRatio = 0.70f`、`POPUP_EXIT_MS = 240` 关闭卡片融入下一张卡）、`EgTabContent`、默认绿色主题 `#36D167`、中英文切换与 `EgNavigationBar`；接入 Skill 文档 **V1.20.0**）。
 
 ## 架构口径
 
@@ -16,11 +16,11 @@
 | 路径 | 说明 |
 | --- | --- |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`）。除 `miuix-ui/build.gradle.kts` 为仓库构建做最小适配（移除 baselineprofile 模块依赖）外，全部文件与上游逐字节一致 |
-| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.20.2`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.19.2**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
-| `tools/check_egui_architecture.py` | **0.20.2 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 固定主题色 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
+| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.21.0`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.20.0**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
+| `tools/check_egui_architecture.py` | **0.21.0 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 主题色与日夜切换 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
 | `tools/miuix-upstream-0.9.5.sha256` | 上游 Miuix 0.9.5 的 10 个模块全部 1052 个文件的 SHA-256 清单，用于验证 Miuix 未被 EGUI 改动 |
-| `tools/package_egui_maven.py` | 把 `EGUI-0.20.2-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
+| `tools/package_egui_maven.py` | 把 `EGUI-0.21.0-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
 | `tools/SDK-MAVEN-README.md` | Maven zip 内的接入说明模板 |
 | `AGENTS.md` | 本仓库开发规则（完整上游 Miuix 不改、EGUI 只做 `:egui` 加法、无 Demo/APK、校验与发布走 egr） |
 
@@ -35,24 +35,24 @@
 
 ## 接入 EGUI（自包含 Maven，单坐标）
 
-`EGUI-0.20.2-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
+`EGUI-0.21.0-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
 
-- `com.elegantgeek.egui:egui:0.20.2` / `egui-android:0.20.2`（pom / module / aar / sources / 校验和）；
+- `com.elegantgeek.egui:egui:0.21.0` / `egui-android:0.21.0`（pom / module / aar / sources / 校验和）；
 - **完整上游 Miuix 0.9.5** 的 7 个必要模块（Maven 坐标 `top.yukonga.miuix.kmp:*:0.9.5`：`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass`，各含 root 元数据 + `-android` AAR，未对 Miuix 做任何删改）；
 - `README-SDK.md` 接入说明。
 
 接入方解压一个目录、在宿主声明这个本地仓库 + 单坐标即可解析全部依赖（**无需 mavenLocal，无需手工发布 Miuix**）：
 
 ```kotlin
-// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.20.2-maven.zip 后的目录）
+// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.21.0-maven.zip 后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.20.2-maven") }
+    maven { url = uri("/path/to/EGUI-0.21.0-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.20.2")
+    implementation("com.elegantgeek.egui:egui:0.21.0")
     // 用 MiuixIcons.Symbol.* 时必加：miuix-ui-android 的 androidApiElements-published 不含 miuix-icons-symbol
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -60,7 +60,7 @@ dependencies {
 
 环境：Kotlin 2.5.0 · Compose Multiplatform 1.13 · Miuix 0.9.5 · AGP 9.5.3 · JDK 21 · SDK 自身 minSdk 24 / compileSdk·targetSdk 37，仅 Android 目标。`miuix-blur-android-0.9.5.aar` 声明 `minSdkVersion 33`：宿主 minSdk < 33 必须在 Manifest 加 `<uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />`，且只在 `isRuntimeShaderSupported()` 时创建 `LayerBackdrop`（否则宿主 minSdk ≥ 33）；与 EGK 4.0.0（要求 ≥ 26）组合时有效基线 = minSdk 26 + overrideLibrary。
 
-### 固定主题色（默认绿 `#36D167`）
+### 主题色（默认绿 `#36D167`，支持跟随系统主题色与日夜切换）
 
 ```kotlin
 import com.elegantgeek.egui.ext.EgColorMode
@@ -78,7 +78,7 @@ fun EguiTheme(colorIndex: Int = 0, content: @Composable () -> Unit) {
 }
 ```
 
-- `EgThemeColor`：7 套预设 `Green #36D167`（`Default`）/ `Blue #3482FF` / `Purple #7C4DFF` / `Yellow #FFB21D` / `Orange #FF5722` / `Pink #E91E63` / `Teal #00BCD4`；`All = entries`。
+- `EgThemeColor`：7 套固定预设 `Green #36D167`（`Default`）/ `Blue #3482FF` / `Purple #7C4DFF` / `Yellow #FFB21D` / `Orange #FF5722` / `Pink #E91E63` / `Teal #00BCD4`；`All` 为这 7 套，`WithSystem = All + System`；`EgThemeColor.System` 跟随系统主题色（`keyColor = null` 走 Miuix 平台动态取色）；`EgColorMode.System / Light / Dark` 切换跟随系统 / 日间 / 夜间。
 - `EgColorMode { System, Light, Dark }`；`egThemeColorAt(index)` 越界回退默认绿；`rememberEgThemeController(colorMode, themeColor, isDark)` 与 `EgTheme(...)` 始终传显式 `keyColor = themeColor.color`（`MonetSystem` / `MonetLight` / `MonetDark` + `Spec2021` + `TonalSpot`），**不走系统壁纸动态取色**。
 - 这是插件式覆盖：内部通过 `MiuixTheme(controller = ...)` 生效，不改 Miuix 源码。
 
@@ -118,7 +118,7 @@ Scaffold(
 
 - **`EgPopupDeck` 牌堆**：`rememberEgPopupDeckState()` / `LocalEgPopupDeck` / `EgPopupDeckHost` / `EgPopupCard` / `EgCardRow` / 手势与展开层控制器等，按 Miuix 组件与风格拼造的 EGUI 自有组件；边缘目标枚举统一命名为 `EgEdgeTargetKind`。
 - **`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板**：状态、文案、动作全由宿主注入（`state` / `texts` / 回调），不含文件读写、网络、进程或服务端实现。
-- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.19.2）。
+- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.20.0）。
 
 ## 构建、检查与本地打包
 
@@ -157,7 +157,15 @@ python3 tools/package_egui_maven.py
 ```
 
 - 架构检查脚本为 `tools/check_egui_architecture.py`（已由旧命名重命名），覆盖上游完整性、模块边界、`Eg*` 公开命名、固定主题、默认导航、牌堆与面板、仓库纯度、版本与 Maven 打包、文档一致。
-- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.20.2-maven.zip`。
+- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.21.0-maven.zip`。
+
+## 0.21.0（Skill V1.20.0：EgEgmPanel 移除 ADB 转发区块）
+
+- **`EgEgmPanelState`**：删除 `adbCommand: String = ""`、`connectionHint: String? = null`。
+- **`EgEgmPanelTexts` / `EgStrings.egmPanelTexts`**：删除 `adbSectionTitle`、`adbEmptyText` 中英文字段（16 → 14 字段）。
+- **`EgEgmPanel` UI**：`AddressCard` 不再渲染「ADB 转发」标题、转发命令占位文本与连接提示；仅保留主机 / 端口两行与工具列表等原有区块。
+- **主题**：`EgThemeColor` 新增 `System(Color.Unspecified)` 与 `WithSystem = All + System`；`rememberEgThemeController` 对 `System` 传 `keyColor = null` 走 Miuix 平台动态取色（跟随系统主题色，Android 12+ Monet），固定 7 色仍显式 `keyColor`；`EgColorMode.System / Light / Dark` 支持夜间 / 日间 / 跟随系统切换。
+- **文档**：`docs/EGUI-SKILL.md`、`README.md`、`tools/SDK-MAVEN-README.md`、`tools/check_egui_architecture.py`、`BuildConfig.kt`、`RELEASE.md` 同步升 0.21.0 / V1.20.0。
 
 ## 0.20.2（Skill V1.19.2：展开/收起方向性透明度重做，消除裁切大字与叠影）
 
@@ -239,7 +247,7 @@ python3 tools/package_egui_maven.py
 ## 0.14.0（Skill V1.13.0：SDK 内置中英文切换；全弹窗统一走排队）
 
 - **SDK 内置中英文**：新增 `EgStrings.kt`：`EgLanguage.Chinese("zh") / English("en")`、`LocalEgLanguage`（默认中文）、`EgLanguageProvider(language)`；`EgTheme(language = ...)` 可直接提供语言；`EgStrings.cancel/confirm` 与 `eglcPanelTexts/egmPanelTexts` 提供全部内置中英文文案。
-- **面板默认本地化**：`EgEglcPanel(state, texts = null, …, onClearRequest, modifier)`（文案 22 字段）、`EgEgmPanel(state, texts = null, …)`（16 字段）；`texts == null` 自动按当前 `LocalEgLanguage` 取 `EgStrings`，仍可传自定义覆盖。排队卡片 `cancelText` / `confirmText` 留空时自动取内置中英文默认值。
+- **面板默认本地化**：`EgEglcPanel(state, texts = null, …, onClearRequest, modifier)`（文案 22 字段）、`EgEgmPanel(state, texts = null, …)`（14 字段）；`texts == null` 自动按当前 `LocalEgLanguage` 取 `EgStrings`，仍可传自定义覆盖。排队卡片 `cancelText` / `confirmText` 留空时自动取内置中英文默认值。
 - **所有弹窗只走排队**：移除 `EgEglcPanel` 内嵌 `GlassDialog` 清空确认弹窗与 `showClearConfirm` / `onClearDismiss` / `onClearConfirm` / `clearDialog*` 字段；清空按钮仅 `onClearRequest`，由宿主 `LocalEgPopupDeck.current?.push(...)` 打开排队确认卡。SDK 源码已无 `GlassDialog` / `AlertDialog` / `BasicAlertDialog`；架构检查把「SDK 不得含其它弹窗」与「Skill 规定所有弹窗必须走 EgPopupDeck」设为门禁。
 - **测试**：新增 `EgStringsTest`（中英文按钮 / 面板文案完整性 / 语言 code）；Android-only `:egui:assemble :egui:testAndroidHostTest` 全绿；`tools/check_egui_architecture.py` 升 **0.14.0 / Skill V1.13.0**。
 - **说明**：SDK 无法运行时拦截宿主自己直接调用的系统 / 其它库 Dialog；SDK 侧保证自身只提供 `EgPopupDeck` 一种弹窗，Skill 红线 + 架构检查约束宿主所有弹窗走排队。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGUI 0.20.2 架构一致性检查（A–H）。
+"""EGUI 0.21.0 架构一致性检查（A–H）。
 
 架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
 EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
@@ -21,9 +21,9 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   E 牌堆、Tab 转场与纯 UI 面板：EgPopupDeck 公共 API 存在；左滑覆盖式拉回（顶卡冻结 + LayerEdgePreview 预览层）；
     公开 EgTabContent Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变 / 无 fade / 无 SizeTransform）；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
-  G 版本与 Maven 打包：BuildConfig 0.20.2 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  G 版本与 Maven 打包：BuildConfig 0.21.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.19.2），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.20.0），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -159,8 +159,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.20.2"
-SKILL_VERSION = "1.19.2"
+EGUI_VERSION = "0.21.0"
+SKILL_VERSION = "1.20.0"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -477,14 +477,14 @@ def group_d() -> None:
             "fun rememberEgThemeController(",
             "fun EgTheme(",
             "val Default: EgThemeColor = Green",
-            "keyColor = themeColor.color",
+            "themeColor == EgThemeColor.System",
             "ColorSchemeMode.MonetSystem",
             "ColorSchemeMode.MonetLight",
             "ColorSchemeMode.MonetDark",
         ]
         miss_sym = [s for s in syms if s not in txt]
         check(not miss_sym, "EgTheme / rememberEgThemeController / EgThemeColor / EgColorMode / egThemeColorAt 完整", f"缺少主题色符号: {miss_sym}")
-        check("platformDynamicColors" not in txt and "keyColor = null" not in txt and "keyColor = remember" not in txt, "始终显式 keyColor，无系统壁纸动态取色路径", "发现动态取色路径")
+        check("themeColor == EgThemeColor.System" in txt and "val WithSystem: List<EgThemeColor>" in txt, "EgThemeColor 支持 7 固定预设 + System 跟随系统主题色；EgColorMode 支持 System/Light/Dark 日夜切换", "缺少跟随系统主题色支持")
         check("MiuixTheme(" in txt, "EgTheme 通过 MiuixTheme(controller=...) 插件式覆盖 Miuix 主题（不改 Miuix 源码）", "EgTheme 未通过 MiuixTheme 包装")
     else:
         txt = ""
@@ -858,7 +858,7 @@ def group_h() -> None:
                "PopupCardAspectRatio = 0.70f", "verticalScroll", "整卡上滑", "关闭卡片", "clipPath", "Q 弹",
                "EgLanguage", "EgLanguageProvider", "EgStrings", "所有弹窗", "禁止", "GlassDialog", "AlertDialog"]
     miss_tab_doc = [t for t in tab_req if t not in doc_txt]
-    check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法、左滑覆盖拉回与 0.20.2 macOS 交通灯 + 弹簧放大/互补融合/柔和关闭 + 单导航栏牌堆层级说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
+    check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法、左滑覆盖拉回与 0.21.0 macOS 交通灯 + 弹簧放大/互补融合/柔和关闭 + 单导航栏牌堆层级说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
     tab_template_ok = ("Scaffold(" in doc_txt and "bottomBar = {" in doc_txt and "EgTabContent(selectedIndex = page)" in doc_txt
                        and "禁止包 Scaffold / EgNavigationBar" in doc_txt and "底栏固定" in doc_txt)
     check(tab_template_ok, "docs/EGUI-SKILL.md 宿主模板把 EgNavigationBar 固定在 Scaffold bottomBar，EgTabContent 只包页面主体（禁止包 Scaffold / 底栏）",

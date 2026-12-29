@@ -43,8 +43,6 @@ data class EgEgmPanelState(
     val running: Boolean = false,
     val host: String = "",
     val port: Int? = null,
-    val adbCommand: String = "",
-    val connectionHint: String? = null,
     val tools: List<EgEgmTool> = emptyList(),
     val isLoading: Boolean = false,
     val isBusy: Boolean = false,
@@ -66,8 +64,6 @@ data class EgEgmPanelTexts(
     val lastRefreshedLabel: String,
     val hostLabel: String,
     val portLabel: String,
-    val adbSectionTitle: String,
-    val adbEmptyText: String,
     val toolsTitle: String,
     val readOnlyBadge: String,
     val toolsEmptyText: String,
@@ -246,24 +242,6 @@ private fun AddressCard(
                 label = texts.portLabel,
                 value = state.port?.toString() ?: PlaceholderDash,
             )
-            Text(
-                text = texts.adbSectionTitle,
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                text = state.adbCommand.ifBlank { texts.adbEmptyText },
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            if (!state.connectionHint.isNullOrBlank()) {
-                Text(
-                    text = state.connectionHint,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
         }
     }
 }

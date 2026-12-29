@@ -28,7 +28,10 @@ class EgThemeTest {
             ),
             EgThemeColor.All.map { it.color },
         )
-        assertEquals(7, EgThemeColor.entries.size)
+        assertEquals(8, EgThemeColor.entries.size)
+        assertEquals(7, EgThemeColor.All.size)
+        assertEquals(EgThemeColor.All + EgThemeColor.System, EgThemeColor.WithSystem)
+        assertEquals(Color.Unspecified, EgThemeColor.System.color)
     }
 
     @Test

@@ -25,7 +25,7 @@ class EgStringsTest {
             assertEquals(6, eglc.levelLabels.size)
             assertTrue(eglc.statsTitle.isNotBlank() && eglc.searchPlaceholder.isNotBlank() && eglc.emptyText.isNotBlank())
             val egm = EgStrings.egmPanelTexts(language)
-            assertTrue(egm.startAction.isNotBlank() && egm.stopAction.isNotBlank() && egm.adbSectionTitle.isNotBlank())
+            assertTrue(egm.startAction.isNotBlank() && egm.stopAction.isNotBlank() && egm.startAction.isNotBlank())
         }
         val zh = EgStrings.eglcPanelTexts(EgLanguage.Chinese)
         val en = EgStrings.eglcPanelTexts(EgLanguage.English)
