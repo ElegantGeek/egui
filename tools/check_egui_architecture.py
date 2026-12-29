@@ -15,11 +15,11 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
     仅允许 miuix-ui/build.gradle.kts 为仓库构建适配；无多余文件；导航组件与测试完整存在。
   B 模块与命名边界：settings 只含 10 个 miuix-* + :egui；miuix 源码无 EGUI 包名；
     :egui 仅 com.elegantgeek.egui.*、依赖 Miuix，且所有公开顶层类型/函数带 Eg 前缀（EgEdgeTargetKind）。
-  C EGUI 默认导航栏：EgNavigationBar 5 参数白名单、液态玻璃材质（glassPanel/GlassMaterials）、
+  C EGUI 默认导航栏：EgNavigationBar 5 参数白名单、直接薄封装上游 GlassNavigationBar（不复制实现）、
     主题主色绑定、底部悬浮宽度约束。
   D 固定主题色：EgTheme 默认绿 #36D167、7 套预设、显式 keyColor、无平台动态取色、单测存在。
   E 牌堆、Tab 转场与纯 UI 面板：EgPopupDeck 公共 API 存在；左滑覆盖式拉回（顶卡冻结 + LayerEdgePreview 预览层）；
-    公开 EgTabContent Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变 / 无 fade / 无 SizeTransform）；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
+    公开 EgTabContent Tab 内容转场（常驻页面缓存 + graphicsLayer 平移/缩放，约 300ms，语义隔离，不透明无淡变）；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
   G 版本与 Maven 打包：BuildConfig 0.21.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
@@ -159,8 +159,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.21.0"
-SKILL_VERSION = "1.20.0"
+EGUI_VERSION = "0.22.0"
+SKILL_VERSION = "1.21.0"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -220,9 +220,9 @@ DOC_REQUIRED = [
     "historySpringEase",
     "LayerEdgePreview",
     "historyX",
-    "slideInHorizontally",
-    "slideOutHorizontally",
-    "scaleOut",
+    "graphicsLayer",
+    "clearAndSetSemantics",
+    "GlassNavigationBar",
     "MiuixTheme.colorScheme.background",
     "不透明",
 ]
@@ -450,11 +450,13 @@ def group_c() -> None:
         check("backdrop: Backdrop? = null" in sig, "backdrop 默认 null（实底回退），传入 Backdrop 使用液态玻璃采样", "backdrop 默认值异常")
         check("modifier: Modifier = Modifier" in sig, "modifier 默认 Modifier（仅宿主布局接入）", "modifier 默认值异常")
 
-    glass_tokens = ["glassPanel(", "GlassMaterials", "GlassDefaults.Style", "GlassEdgeStrokes", "GlassShadows.Float", "GlassMotion"]
-    miss_glass = [t for t in glass_tokens if t not in txt]
-    check(not miss_glass, "EgNavigationBar 使用 Miuix 液态玻璃材质与弹簧（glassPanel / GlassMaterials / GlassMotion）", f"缺少液态玻璃要素: {miss_glass}")
-    check("MiuixTheme.colorScheme.primary" in txt, "选中色 / 指示器绑定 MiuixTheme.colorScheme.primary（跟随固定主题色）", "未绑定主题主色")
-    check("widthIn(max = " in txt and "NavigationBarMaxWidth" in txt and "WindowInsets" in txt, "底部悬浮导航栏含最大宽度约束与系统栏 insets 处理", "底部悬浮布局约束缺失")
+    thin_tokens = ["GlassNavigationBar(", "GlassNavigationItem(", "icon = item.icon", "label = item.label", "contentDescription = item.contentDescription"]
+    miss_thin = [t for t in thin_tokens if t not in txt]
+    check(not miss_thin, "EgNavigationBar 直接调用上游 GlassNavigationBar（薄封装，无复制实现）", f"缺少上游薄封装接线: {miss_thin}")
+    copied = ["glassPanel(", "GlassMaterials", "GlassMotion", "Animatable(", "egDragTarget", "egIndicatorBounds", "pointerInput(", "onSizeChanged", "simulate"]
+    hit_copied = [t for t in copied if t in txt]
+    check(not hit_copied, "EgNavigationBar 不再复制上游指标/拖拽/玻璃实现，无自定材质颜色", f"仍残留复制实现: {hit_copied}")
+    check("widthIn(max = " in txt and "NavigationBarMaxWidth" in txt and "NavigationBarHorizontalMargin" in txt, "底部悬浮导航栏仅做最大宽度与水平边距适配", "底部悬浮布局约束缺失")
     check("data class EgNavItem(" in txt, "EgNavItem 数据模型存在", "缺少 EgNavItem")
     check("Alignment.BottomCenter" in txt and "fillMaxWidth" in txt, "EgNavigationBar 渲染为底部居中的悬浮栏", "未检测到底部悬浮布局")
 
@@ -558,21 +560,22 @@ def group_e() -> None:
             "EgTabContent 不存在 / 非公开 / 签名不符",
         )
         tab_must = [
-            "AnimatedContent(", "slideInHorizontally(", "slideOutHorizontally(", "scaleOut(", "scaleIn(",
-            "togetherWith", "MiuixTheme.colorScheme.background", "CubicBezierEasing", "tween(", "zIndex(", "contentKey",
-            "egTabEnterOffsetPx(dir, fullWidth)", "egTabExitOffsetPx(dir, fullWidth)",
+            "graphicsLayer", "clearAndSetSemantics", "mutableStateListOf", "key(pageIndex)",
+            "LaunchedEffect(selectedIndex)", "progress.animateTo",
+            "egTabEnterTranslationX(dir, width, p)", "egTabExitTranslationX(dir, width, p)",
+            "egTabEnterScaleAt(p)", "egTabExitScaleAt(p)",
+            "MiuixTheme.colorScheme.background", "CubicBezierEasing", "tween(", "zIndex(", "TransformOrigin.Center",
         ]
         miss_tab_api = [s for s in tab_must if s not in tab_txt]
-        check(not miss_tab_api, "EgTabContent 为整页切页转场（AnimatedContent + slideInHorizontally + slideOutHorizontally + scaleIn/scaleOut + MiuixTheme.colorScheme.background + zIndex + 全宽偏移）",
+        check(not miss_tab_api, "EgTabContent 为常驻页面缓存 + graphicsLayer 转场 + 语义隔离",
               f"EgTabContent 转场实现缺失: {miss_tab_api}")
-        tab_banned = ["ExitTransition.None", "fadeIn", "fadeOut", "delayMillis", "SizeTransform", "AnimatedVisibility", ".alpha("]
+        tab_banned = ["AnimatedContent", "slideInHorizontally", "slideOutHorizontally", "scaleIn(", "scaleOut(", "togetherWith",
+                      "ExitTransition.None", "fadeIn", "fadeOut", "delayMillis", "SizeTransform", "AnimatedVisibility", ".alpha("]
         hit_tab_banned = [s for s in tab_banned if s in tab_txt]
-        check(not hit_tab_banned, "EgTabContent 无淡变 / 无 alpha / 无延迟 / 无 SizeTransform / 无 ExitTransition.None（消除黑闪与文字叠影）",
-              f"EgTabContent 残留淡变/延迟/SizeTransform/ExitTransition.None 路径: {hit_tab_banned}")
-        slide_ok = re.search(r"slideInHorizontally[\s\S]{0,300}egTabEnterOffsetPx\(dir, fullWidth\)", tab_txt) is not None
-        exit_ok = re.search(r"slideOutHorizontally[\s\S]{0,300}egTabExitOffsetPx\(dir, fullWidth\)", tab_txt) is not None
-        check(slide_ok and exit_ok, "EgTabContent 新页按整页全宽滑入（egTabEnterOffsetPx(dir, fullWidth)）、旧页按全宽 1/4 视差滑出（egTabExitOffsetPx(dir, fullWidth)）",
-              f"EgTabContent 宽度偏移接线异常: enter={slide_ok} exit={exit_ok}")
+        check(not hit_tab_banned, "EgTabContent 已移除布局型 AnimatedContent/slide/scale 与淡变路径",
+              f"EgTabContent 残留旧转场/淡变路径: {hit_tab_banned}")
+        check("alpha = 0f" in tab_txt and "translationX = if (pageIndex < host.current)" in tab_txt,
+              "EgTabContent 非活跃缓存页移出屏外并隐藏（不参与命中与绘制）", "缓存页屏外/隐藏接线缺失")
         check(tab_txt.count("background(") >= 2, "EgTabContent 外层与每页均有不透明背景（background( ≥ 2）",
               f"EgTabContent 不透明背景层数不足: {tab_txt.count('background(')}")
         m_dur = re.search(r"const val EgTabTransitionDurationMs: Int = (\d+)", tab_txt)
@@ -585,8 +588,10 @@ def group_e() -> None:
               and m_enter is not None and abs(float(m_enter.group(1)) - 0.98) < 1e-6,
               "EgTabContent 转场时长 280–320ms、旧页视差 0.25 屏宽、旧页缩放 0.96、新页起始缩放 0.98（常量断言）",
               f"EgTabContent 转场常量异常: dur={m_dur.group(1) if m_dur else None} frac={m_frac.group(1) if m_frac else None} exit={m_exit.group(1) if m_exit else None} enter={m_enter.group(1) if m_enter else None}")
-        check("egTabSlideDirection(" in tab_txt and "egTabEnterOffsetPx(" in tab_txt and "egTabExitOffsetPx(" in tab_txt,
-              "EgTabContent 方向 / 整页进入偏移 / 旧页视差偏移纯函数齐备", "EgTabContent 缺少方向 / 进入偏移 / 退出偏移纯函数")
+        check("egTabSlideDirection(" in tab_txt and "egTabEnterOffsetPx(" in tab_txt and "egTabExitOffsetPx(" in tab_txt
+              and "egTabEnterTranslationX(" in tab_txt and "egTabExitTranslationX(" in tab_txt
+              and "egTabEnterScaleAt(" in tab_txt and "egTabExitScaleAt(" in tab_txt,
+              "EgTabContent 方向 / 进入偏移 / 旧页视差 / graphicsLayer 平移与缩放纯函数齐备", "EgTabContent 缺少转场纯函数")
         old_uniform = re.search(r"scale[XY]\s*=\s*pose\.scale(?!X|Y)\b", txt)
         check("scaleX = pose.scaleX" in txt and "scaleY = pose.scaleY" in txt and not old_uniform,
               "EgPopupExpandLayer graphicsLayer 使用 pose.scaleX / pose.scaleY", "展开层仍用等比 pose.scale")
@@ -849,7 +854,7 @@ def group_h() -> None:
     ] if t in doc_txt]
     check(not bad_expand, "docs/EGUI-SKILL.md 展开 / 左滑描述已更新（等比展开 + 左滑=顶卡冻结覆盖式拉回，无旧 restore* / 非等比）", f"文档残留旧动画表述: {bad_expand}")
     tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase",
-               "LayerEdgePreview", "slideInHorizontally", "slideOutHorizontally", "scaleOut", "scaleIn",
+               "LayerEdgePreview", "graphicsLayer", "clearAndSetSemantics", "常驻", "GlassNavigationBar",
                "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms", "底栏固定",
                "不参与转场", "只包页面主体", "PopupWindowBarHeight = 42.dp", "PopupTrafficLightSize = 16.dp",
                "PopupTrafficLightHitSize = 28.dp", "ExpandSpringDamping = 0.74f", "CollapseSpringDamping = 0.92f",

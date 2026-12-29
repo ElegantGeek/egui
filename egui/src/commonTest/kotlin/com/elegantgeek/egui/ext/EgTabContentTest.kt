@@ -31,6 +31,25 @@ class EgTabContentTest {
     }
 
     @Test
+    fun transitionOffsetsAndScalesAreContinuousAndBounded() {
+        // 新页：p=0 整屏宽屏外，p=1 归 0；缩放 0.98 → 1。
+        assertEquals(1080f, egTabEnterTranslationX(1, 1080f, 0f), 1e-3f)
+        assertEquals(0f, egTabEnterTranslationX(1, 1080f, 1f), 1e-3f)
+        assertEquals(-1080f, egTabEnterTranslationX(-1, 1080f, 0f), 1e-3f)
+        assertEquals(EgTabEnterStartScale, egTabEnterScaleAt(0f), 1e-6f)
+        assertEquals(1f, egTabEnterScaleAt(1f), 1e-6f)
+        // 旧页：p=0 归 0，p=1 反向 1/4 屏宽；缩放 1 → 0.96。
+        assertEquals(0f, egTabExitTranslationX(1, 1080f, 0f), 1e-3f)
+        assertEquals(-270f, egTabExitTranslationX(1, 1080f, 1f), 1e-3f)
+        assertEquals(270f, egTabExitTranslationX(-1, 1080f, 1f), 1e-3f)
+        assertEquals(1f, egTabExitScaleAt(0f), 1e-6f)
+        assertEquals(EgTabExitScale, egTabExitScaleAt(1f), 1e-6f)
+        // 越界 progress 夹取。
+        assertEquals(0f, egTabEnterTranslationX(1, 1080f, 2f), 1e-3f)
+        assertEquals(1f, egTabExitScaleAt(-1f), 1e-6f)
+    }
+
+    @Test
     fun transitionConstantsWithinRanges() {
         assertTrue(
             EgTabTransitionDurationMs in 280..320,
@@ -42,25 +61,25 @@ class EgTabContentTest {
     }
 
     @Test
-    fun sourceIsFullPageSlideParallaxWithoutFadeOrAlpha() {
+    fun sourceUsesCachedPagesGraphicsLayerAndSemanticsIsolationWithoutLayoutTransitions() {
         val source = locateSourceFile()
         val text = source.readText()
 
         val required = listOf(
             "fun EgTabContent(",
-            "AnimatedContent(",
-            "slideInHorizontally(",
-            "slideOutHorizontally(",
-            "scaleOut(",
-            "scaleIn(",
-            "togetherWith",
+            "graphicsLayer",
+            "clearAndSetSemantics",
+            "mutableStateListOf",
+            "key(pageIndex)",
+            "egTabEnterTranslationX(dir, width, p)",
+            "egTabExitTranslationX(dir, width, p)",
+            "egTabEnterScaleAt(p)",
+            "egTabExitScaleAt(p)",
             "MiuixTheme.colorScheme.background",
             "CubicBezierEasing",
             "tween(",
             "zIndex(",
-            "contentKey",
-            "egTabEnterOffsetPx(dir, fullWidth)",
-            "egTabExitOffsetPx(dir, fullWidth)",
+            "TransformOrigin.Center",
         )
         for (token in required) {
             assertTrue(text.contains(token), "required token missing: $token")
@@ -69,25 +88,13 @@ class EgTabContentTest {
         val backgroundCount = Regex("background\\(").findAll(text).count()
         assertTrue(backgroundCount >= 2, "background( appears $backgroundCount times, expected >= 2 (outer + per-page)")
 
-        // 新页整屏宽滑入，不能用固定 dp 偏移。
-        val enterStart = text.indexOf("slideInHorizontally(")
-        assertTrue(enterStart >= 0, "slideInHorizontally(...) block not found")
-        val enterBlock = text.substring(enterStart, text.indexOf("scaleIn(", enterStart))
-        assertTrue(
-            enterBlock.contains("initialOffsetX = { fullWidth -> egTabEnterOffsetPx(dir, fullWidth) }"),
-            "initialOffsetX must use egTabEnterOffsetPx(dir, fullWidth) (full width, not fixed dp)",
-        )
-
-        // 旧页 1/4 屏宽视差退出。
-        val exitStart = text.indexOf("slideOutHorizontally(")
-        assertTrue(exitStart >= 0, "slideOutHorizontally(...) block not found")
-        val exitBlock = text.substring(exitStart, text.indexOf("scaleOut(", exitStart))
-        assertTrue(
-            exitBlock.contains("targetOffsetX = { fullWidth -> egTabExitOffsetPx(dir, fullWidth) }"),
-            "targetOffsetX must use egTabExitOffsetPx(dir, fullWidth)",
-        )
-
         val forbidden = listOf(
+            "AnimatedContent",
+            "slideInHorizontally",
+            "slideOutHorizontally",
+            "scaleIn(",
+            "scaleOut(",
+            "togetherWith",
             "ExitTransition.None",
             "fadeIn",
             "fadeOut",
@@ -97,7 +104,7 @@ class EgTabContentTest {
             ".alpha(",
         )
         for (token in forbidden) {
-            assertTrue(!text.contains(token), "forbidden transition token present: $token")
+            assertTrue(!text.contains(token), "forbidden layout/transition token present: $token")
         }
     }
 

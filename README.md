@@ -1,14 +1,14 @@
 # EGUI — Elegant Geek UI
 
-> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.21.0`，`Eg*` 命名）。EGUI 默认提供绿色主题（`#36D167`，7 套固定预设 + `EgThemeColor.System` 跟随系统主题色，`EgColorMode.System/Light/Dark` 夜间/日间/跟随系统切换）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
+> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.22.0`，`Eg*` 命名）。EGUI 默认提供绿色主题（`#36D167`，7 套固定预设 + `EgThemeColor.System` 跟随系统主题色，`EgColorMode.System/Light/Dark` 夜间/日间/跟随系统切换）、液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场（整页平移 + 旧页 1/4 视差 + 缩放退后，约 300ms，不透明无淡变、无黑闪、无重影）、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.21.0**（主题新增 `EgThemeColor.System` 跟随系统主题色（`keyColor = null` 走 Miuix 平台动态取色），保留 7 套固定预设与 `EgColorMode.System/Light/Dark` 夜间 / 日间 / 跟随系统切换；移除 `EgEgmPanel` 的 ADB 转发相关内容：`EgEgmPanelState` 删除 `adbCommand` / `connectionHint`，`EgEgmPanelTexts` 删除 `adbSectionTitle` / `adbEmptyText`，面板不再渲染「ADB 转发命令 / 连接提示」区块，内置中英文文案同步删除，字段由 16 个减为 14 个；仍保留运行状态、启停 / 刷新、监听地址 / 端口与工具列表等纯 UI 展示；沿用 `EgPopupDeck` 0.20.2 牌堆动效（方向性透明度展开/收起、`ExpandFrameComplete = 0.92f`、macOS 交通灯 `PopupWindowBarHeight = 42.dp` / `PopupTrafficLightSize = 16.dp` / `PopupTrafficLightHitSize = 28.dp`、收起 `CollapseSpringDamping = 0.92f`、`PopupCardAspectRatio = 0.70f`、`POPUP_EXIT_MS = 240` 关闭卡片融入下一张卡）、`EgTabContent`、默认绿色主题 `#36D167`、中英文切换与 `EgNavigationBar`；接入 Skill 文档 **V1.20.0**）。
+当前版本：**0.22.0**（性能与上游一致性大修：**`EgTabContent` 重写为常驻页面缓存 + `graphicsLayer` 转场 + 语义隔离**——已访问页用 `visited` + `key(pageIndex)` 常驻组合，不再切页销毁重建；转场只用 `graphicsLayer` 的 `translationX / scaleX / scaleY`（新页 `egTabEnterTranslationX` + `egTabEnterScaleAt` 0.98→1，旧页 `egTabExitTranslationX` 1/4 屏宽视差 + `egTabExitScaleAt` 1→0.96，300ms `CubicBezierEasing(0.2,0,0,1)`），非活跃/转场页 `clearAndSetSemantics {}` 并移出屏外，消除无障碍 `TYPE_WINDOW_CONTENT_CHANGED` 事件风暴、长帧与快速连点闪退，保留双层不透明背景、无淡变、无黑闪、无重影；**`EgNavigationBar` 改为上游 Miuix `GlassNavigationBar` 薄封装**——直接传 `GlassNavigationItem` 调用上游组件，删除 622 行复制实现与自定材质/颜色，EGUI 只保留最大宽度 480dp 居中 + 16dp 边距适配；沿用 0.21.0 的主题色 `EgThemeColor.System` 跟随系统主题色、7 套固定预设 + `EgColorMode.System/Light/Dark` 日夜切换、`EgEgmPanel` 无 ADB 转发（14 字段）、`EgPopupDeck` 0.20.2 牌堆动效与 macOS 交通灯（`PopupWindowBarHeight = 42.dp` / `PopupTrafficLightSize = 16.dp` / `PopupTrafficLightHitSize = 28.dp`；收起 `CollapseSpringDamping = 0.92f`；关闭 `POPUP_EXIT_MS = 240` 融入下一张卡）；接入 Skill 文档 **V1.21.0**）。
 
 ## 架构口径
 
 - **Miuix 只做加法**：仓库内 10 个 `miuix-*` 模块（`miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window`）完整对应上游 Miuix `0.9.5`（`v0.9.5-rc06`，commit `5c732e1181e5`）。源码、测试、资源、组件公开 API 与上游逐文件一致；上游自带的 `NavigationBar` / `NavigationRail` / `GlassNavigationBar` / `GlassNavigationRail`、squircle 实现与测试全部原样保留。上游更新时整份同步下来，防止上游消失后丢失。
 - **EGUI 插件层独立**：`:egui` 只依赖 / 封装 Miuix（`api(projects.miuixUi)` / `miuixBlur` / `miuixGlass`），不修改 Miuix 源码；EGUI 对外组件统一在 `:egui` 模块、包名 `com.elegantgeek.egui.*`、公开顶层类型 / 函数 `Eg*` 前缀（`rememberEg*`、`egThemeColorAt`、`LocalEgPopupDeck` 等带 Eg 的已允许）。Miuix 原组件保持 `top.yukonga.miuix.*` / `Miuix*` / `miuix-*` 原命名。
-- **宿主引入 EGUI 后优先遵从 EGUI 默认行为**：默认主题色绿色 `#36D167`（`EgTheme` / `rememberEgThemeController`，显式 `keyColor`，无系统壁纸动态取色）；默认底部悬浮液态玻璃导航栏用 `EgNavigationBar`（基于 Miuix 玻璃材质 `glassPanel` / `GlassMaterials` / `GlassMotion` 拼造）；Miuix 原生导航组件不用即可，保留原样不冲突。
+- **宿主引入 EGUI 后优先遵从 EGUI 默认行为**：默认主题色绿色 `#36D167`（`EgTheme` / `rememberEgThemeController`，7 套固定预设 + `EgThemeColor.System` 跟随系统主题色，`EgColorMode.System/Light/Dark` 日夜切换）；默认底部悬浮液态玻璃导航栏用 `EgNavigationBar`（基于 Miuix 玻璃材质 `glassPanel` / `GlassMaterials` / `GlassMotion` 拼造）；Miuix 原生导航组件不用即可，保留原样不冲突。
 - **仓库只交付 SDK**：无 Demo / 示例 App / APK；Demo 由用户另开独立项目维护。仓库只包含 10 个 `miuix-*` 模块 + `:egui` 插件层，无其它模块 / 历史 View 模块。
 
 ## 仓库结构
@@ -16,11 +16,11 @@
 | 路径 | 说明 |
 | --- | --- |
 | `miuix-core` / `miuix-ui` / `miuix-preference` / `miuix-material` / `miuix-blur` / `miuix-glass` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-nav` / `miuix-window` | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`）。除 `miuix-ui/build.gradle.kts` 为仓库构建做最小适配（移除 baselineprofile 模块依赖）外，全部文件与上游逐字节一致 |
-| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.21.0`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.20.0**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
-| `tools/check_egui_architecture.py` | **0.21.0 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 主题色与日夜切换 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
+| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.22.0`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*`（含 `EgEdgeTargetKind`） |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.21.0**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档一致） |
+| `tools/check_egui_architecture.py` | **0.22.0 架构检查**（A–H 组：上游 Miuix 清单完整性 / 模块与 Eg 命名边界 / 默认导航栏 / 主题色与日夜切换 / 牌堆与纯 UI 面板 / 仓库纯度 / 版本与 Maven 打包 / 文档一致） |
 | `tools/miuix-upstream-0.9.5.sha256` | 上游 Miuix 0.9.5 的 10 个模块全部 1052 个文件的 SHA-256 清单，用于验证 Miuix 未被 EGUI 改动 |
-| `tools/package_egui_maven.py` | 把 `EGUI-0.21.0-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
+| `tools/package_egui_maven.py` | 把 `EGUI-0.22.0-maven.zip` 打成自包含本地 Maven 仓库（EGUI + 7 个完整上游 Miuix 必要模块） |
 | `tools/SDK-MAVEN-README.md` | Maven zip 内的接入说明模板 |
 | `AGENTS.md` | 本仓库开发规则（完整上游 Miuix 不改、EGUI 只做 `:egui` 加法、无 Demo/APK、校验与发布走 egr） |
 
@@ -35,24 +35,24 @@
 
 ## 接入 EGUI（自包含 Maven，单坐标）
 
-`EGUI-0.21.0-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
+`EGUI-0.22.0-maven.zip` 是一份自包含本地 Maven 仓库，同时包含：
 
-- `com.elegantgeek.egui:egui:0.21.0` / `egui-android:0.21.0`（pom / module / aar / sources / 校验和）；
+- `com.elegantgeek.egui:egui:0.22.0` / `egui-android:0.22.0`（pom / module / aar / sources / 校验和）；
 - **完整上游 Miuix 0.9.5** 的 7 个必要模块（Maven 坐标 `top.yukonga.miuix.kmp:*:0.9.5`：`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass`，各含 root 元数据 + `-android` AAR，未对 Miuix 做任何删改）；
 - `README-SDK.md` 接入说明。
 
 接入方解压一个目录、在宿主声明这个本地仓库 + 单坐标即可解析全部依赖（**无需 mavenLocal，无需手工发布 Miuix**）：
 
 ```kotlin
-// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.21.0-maven.zip 后的目录）
+// settings.gradle.kts 或根 build.gradle.kts（解压 EGUI-0.22.0-maven.zip 后的目录）
 repositories {
-    maven { url = uri("/path/to/EGUI-0.21.0-maven") }
+    maven { url = uri("/path/to/EGUI-0.22.0-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.21.0")
+    implementation("com.elegantgeek.egui:egui:0.22.0")
     // 用 MiuixIcons.Symbol.* 时必加：miuix-ui-android 的 androidApiElements-published 不含 miuix-icons-symbol
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -107,8 +107,8 @@ Scaffold(
 }
 ```
 
-- 参数固定为 `items` / `selectedIndex` / `onSelect` / `modifier` / `backdrop` 五个；选中项与指示器取 `MiuixTheme.colorScheme.primary`（跟随固定主题色）。
-- 视觉是液态玻璃底部悬浮胶囊（`glassPanel` + `GlassMaterials.puredThinGlass` + `GlassMotion` 弹簧），任何宽度都保持底部悬浮形态（最大宽度 480dp 居中 + 16dp 边距 + 系统栏 insets）。
+- 参数固定为 `items` / `selectedIndex` / `onSelect` / `modifier` / `backdrop` 五个。
+- 实现是**上游 Miuix `GlassNavigationBar` 的薄封装**：把 `EgNavItem` 映射为 `GlassNavigationItem(icon, label, contentDescription)` 后直接调用上游 `GlassNavigationBar`，视觉、材质、指示器、拖拽、按压、无障碍与底部 insets 全部保持上游 0.9.5 原样，不覆盖任何上游参数；EGUI 仅额外做最大宽度 480dp 居中 + 16dp 水平边距适配。
 - `backdrop = null`（或运行时不支持着色器）自动退回 `surfaceContainer` 实底外观，适合牌堆同层等无法采样的浮层。
 - **捕获层边界**：`Modifier.layerBackdrop(backdrop)` 只能挂在 `Scaffold` content lambda 内层，不得包住 `bottomBar` / `EgNavigationBar` / `EgPopupDeckHost`；否则 Miuix `LayerBackdrop` 只 `println("Miuix: Skipping backdrop self-sampling...")` 并跳过采样，导航栏没有模糊、底下文字直接透出。验收跑 `adb logcat -d | grep -c "Skipping backdrop self-sampling"` 必须为 0。
 - **版式基线**：Miuix 0.9.5 `CardDefaults.InsideMargin = PaddingValues(0.dp)`，`Card` 必须显式 `insideMargin = PaddingValues(16.dp)`（或内容加 padding）；`Scaffold` 的 `bottomBar` 叠在内容上层不缩 content，`innerPadding` 只作滚动 `contentPadding = inner`（或非滚动页尾部 `Spacer`），不要把 `Modifier.padding(innerPadding)` 加在内容根 / 列表 modifier（否则内容视口被裁在胶囊顶边，不是真悬浮）；`EgTheme` 不自动同步系统栏图标，宿主在 `SideEffect` 里按当前亮暗设 `WindowInsetsController.isAppearanceLightStatusBars / isAppearanceLightNavigationBars`（完整骨架见 `docs/EGUI-SKILL.md`「宿主页面装配」）。
@@ -118,7 +118,7 @@ Scaffold(
 
 - **`EgPopupDeck` 牌堆**：`rememberEgPopupDeckState()` / `LocalEgPopupDeck` / `EgPopupDeckHost` / `EgPopupCard` / `EgCardRow` / 手势与展开层控制器等，按 Miuix 组件与风格拼造的 EGUI 自有组件；边缘目标枚举统一命名为 `EgEdgeTargetKind`。
 - **`EgEglcPanel` / `EgEgmPanel` 纯 UI 面板**：状态、文案、动作全由宿主注入（`state` / `texts` / 回调），不含文件读写、网络、进程或服务端实现。
-- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.20.0）。
+- 完整 API 速查、手势硬参数与排障见 `docs/EGUI-SKILL.md`（V1.21.0）。
 
 ## 构建、检查与本地打包
 
@@ -157,7 +157,14 @@ python3 tools/package_egui_maven.py
 ```
 
 - 架构检查脚本为 `tools/check_egui_architecture.py`（已由旧命名重命名），覆盖上游完整性、模块边界、`Eg*` 公开命名、固定主题、默认导航、牌堆与面板、仓库纯度、版本与 Maven 打包、文档一致。
-- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.21.0-maven.zip`。
+- Maven zip 默认输出 `/home/user/egui-build/dist/EGUI-0.22.0-maven.zip`。
+
+## 0.22.0（Skill V1.21.0：EgTabContent 常驻缓存 + graphicsLayer 转场 + 语义隔离；EgNavigationBar 改上游薄封装）
+
+- **问题**：0.21.0 的 `EgTabContent` 用 `AnimatedContent(contentKey = index)` 每次切页销毁重建整页，300ms 内新旧两页同时驻留布局 / 语义树，布局型 slide/scale 每帧重新布局；宿主开启无障碍服务时产生 249 次 `TYPE_WINDOW_CONTENT_CHANGED` 错误、单次点设置最差帧 998ms / 1093ms，快速连点 3 次触发 Binder 事务失败 → native `SIGABRT`。
+- **`EgTabContent` 重写**：`EgTabHostState` 持 `visited: SnapshotStateList<Int>` 常驻缓存已访问页面（`key(pageIndex)` 保留组合与状态）；`LaunchedEffect(selectedIndex)` 启动 300ms `Animatable(tween(CubicBezierEasing(0.2,0,0,1)))`；页面变换全部在 `graphicsLayer` 内按 `progress / from / current` 求值（`egTabEnterTranslationX`、`egTabExitTranslationX`、`egTabEnterScaleAt`、`egTabExitScaleAt`、`TransformOrigin.Center`），不再使用布局型转场；转场中与非活跃缓存页 `clearAndSetSemantics {}` + `focusProperties { canFocus = false }` + 移出屏外（`translationX = ±width`、`alpha = 0f`），杜绝无障碍逐节点广播与命中穿透；`selectedIndex` 快速连点只重启单条转场，始终最多两页参与动画。
+- **`EgNavigationBar` 改薄封装**：删除复制改写的 622 行（自定 `Animatable` / `.layout` 指示器 / `pointerInput` 拖拽 / `EgNavBarIndicator` / 自定材质 tint、主题色覆盖、去掉 visible / trailingAction），改为映射 `GlassNavigationItem` 后直接调用上游 `GlassNavigationBar`，只保留 `widthIn(max = 480.dp)` + 16dp 水平边距包装；上游 Miuix 源码继续 1:1 原样（仅既有 `miuix-ui/build.gradle.kts` baselineprofile 适配）。
+- **单测 / 检查**：`EgTabContentTest` 改为验证常驻缓存 / `graphicsLayer` / `clearAndSetSemantics` / 新纯函数 / 禁用布局型转场；`tools/check_egui_architecture.py` 升 0.22.0 / V1.21.0 并新增薄封装与反复制断言。
 
 ## 0.21.0（Skill V1.20.0：EgEgmPanel 移除 ADB 转发区块）
 
