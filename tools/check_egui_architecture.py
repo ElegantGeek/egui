@@ -159,8 +159,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.24.0"
-SKILL_VERSION = "1.23.0"
+EGUI_VERSION = "0.24.1"
+SKILL_VERSION = "1.23.1"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -702,6 +702,9 @@ def group_e() -> None:
                 hit_dialog.append(f"{kt.name}:{b}")
     check(not hit_dialog, "SDK 自身不再包含任何非排队弹窗（无 GlassDialog / AlertDialog / BasicAlertDialog；所有弹窗只走 EgPopupDeck）",
           f"SDK 源码仍含其它弹窗: {hit_dialog}")
+    eglc_txt = read(EGUI_EXT / "EgEglcPanel.kt")
+    eglc_lazy = all(t in eglc_txt for t in ["LazyColumn(", "items(", "key = { it.id }", "heightIn(max = EgEglcLogListMaxHeight)", "derivedStateOf { state.visibleEntries }", "EgEglcLogListMaxHeight = 420.dp"])
+    check(eglc_lazy and "state.visibleEntries.forEach" not in eglc_txt, "EgEglcPanel 日志列表使用有界高度 LazyColumn 懒加载 + 稳定 key", "EgEglcPanel 日志列表仍非懒加载")
     check("resolvedTexts = texts ?: EgStrings.eglcPanelTexts" in read(EGUI_EXT / "EgEglcPanel.kt")
           and "resolvedTexts = texts ?: EgStrings.egmPanelTexts" in read(EGUI_EXT / "EgEgmPanel.kt"),
           "EgEglcPanel / EgEgmPanel 默认自动使用内置中英文文案（texts 可省略）", "面板未默认走 EgStrings 文案")

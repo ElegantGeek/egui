@@ -19,7 +19,7 @@ object BuildConfig {
     // ---- EGUI add-on layer (separate from upstream Miuix; only additive) ----
     const val EGUI_SDK_GROUP = "com.elegantgeek.egui"
     const val EGUI_SDK_ARTIFACT = "egui"
-    const val EGUI_SDK_VERSION = "0.24.0"
+    const val EGUI_SDK_VERSION = "0.24.1"
 }
 
 fun org.gradle.api.Project.getGitVersionCode(): Int {

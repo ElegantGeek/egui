@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -21,6 +24,9 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -416,11 +422,17 @@ private fun InfoBar(
     }
 }
 
+/** 日志列表最大可视高度：面板嵌入宿主滚动容器（如 LazyColumn item）时仍保持有界高度，由内部 LazyColumn 懒加载。 */
+internal val EgEglcLogListMaxHeight = 420.dp
+
 @Composable
 private fun LogListCard(
     state: EgEglcPanelState,
     texts: EgEglcPanelTexts,
 ) {
+    val visibleEntries by remember(state.entries, state.query, state.levelFilter) {
+        derivedStateOf { state.visibleEntries }
+    }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -435,8 +447,22 @@ private fun LogListCard(
             when {
                 state.isLoading -> CenterMessage(text = texts.loadingText, loading = true)
                 state.entries.isEmpty() -> CenterMessage(text = texts.emptyText, loading = false)
-                state.visibleEntries.isEmpty() -> CenterMessage(text = texts.noMatchText, loading = false)
-                else -> state.visibleEntries.forEach { entry -> LogEntryRow(entry, texts) }
+                visibleEntries.isEmpty() -> CenterMessage(text = texts.noMatchText, loading = false)
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = EgEglcLogListMaxHeight),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(
+                            items = visibleEntries,
+                            key = { it.id },
+                        ) { entry ->
+                            LogEntryRow(entry, texts)
+                        }
+                    }
+                }
             }
         }
     }
