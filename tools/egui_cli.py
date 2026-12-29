@@ -397,24 +397,30 @@ def cmd_scaffold(args) -> int:
 
 def cmd_api(args) -> int:
     src = EGUI_REPO / "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext"
-    decl_re = re.compile(r"^(?:@\w+(?:\([^)]*\))?\s+)?(?:enum class|data class|class|object|interface|fun|val|const val)\s+[^=({]+")
+    decl_re = re.compile(
+        r"^(?:@\w+(?:\([^)]*\))?\s+)?"
+        r"(?:enum class|data class|class|object|interface|fun|val|const val)\s+"
+        r"([A-Za-z_][A-Za-z0-9_]*)"
+    )
     for f in sorted(src.glob("*.kt")):
         print(f"\n## {f.name}")
         depth = 0
-        for line in f.read_text().splitlines():
-            stripped = line.strip()
-            if depth == 0 and (
-                stripped.startswith("enum class ") or stripped.startswith("data class ")
-                or stripped.startswith("class ") or stripped.startswith("object ")
-                or stripped.startswith("fun ") or stripped.startswith("@Composable")
-                or stripped.startswith("val ") or stripped.startswith("const val ")
-            ):
-                if any(x in stripped for x in ("private ", "internal ", "override ")):
-                    depth += line.count("{") - line.count("}")
-                    continue
-                if decl_re.match(stripped):
-                    print("  " + stripped[:160])
-            depth += line.count("{") - line.count("}")
+        paren = 0
+        pending = False
+        for raw in f.read_text().splitlines():
+            stripped = raw.strip()
+            if depth == 0 and paren == 0:
+                if stripped.startswith("@"):
+                    pending = True
+                else:
+                    m = decl_re.match(stripped)
+                    if m and not any(x in stripped for x in ("private ", "internal ", "override ")):
+                        print("  " + stripped.split("{", 1)[0].rstrip()[:180])
+                    pending = False
+            # 顶层声明内不统计花括号前先判断；注释行简单跳过
+            code = raw.split("//", 1)[0]
+            depth += code.count("{") - code.count("}")
+            paren += code.count("(") - code.count(")")
     return 0
 
 
