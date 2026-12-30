@@ -44,9 +44,16 @@ private val NavigationBarHorizontalMargin = 16.dp
 /**
  * EGUI 默认导航栏：直接封装上游 Miuix `GlassNavigationBar` 的底部悬浮液态玻璃导航栏。
  *
+ * 必须作为 **overlay** 使用：放在根级全屏 `Box` 中、全屏内容层之后，并传入
+ * `Modifier.align(Alignment.BottomCenter)` 贴底；全屏内容层挂 `layerBackdrop(backdrop)`
+ * 作为玻璃采样源。禁止放进 `Scaffold(bottomBar = ...)`：`bottomBar` 是占位布局槽，
+ * 会把内容压到导航栏上方，导致导航栏不是真悬浮、玻璃采样不到导航栏背后的页面内容。
+ * 页面底部只保留一份 `NavClearance + WindowInsets.navigationBars` 的滚动余量，不要再叠加
+ * `Scaffold` 的 `innerPadding` 造成双重留白。
+ *
  * 除最大宽度（480dp）居中与 16dp 水平边距外，不覆盖任何上游参数：胶囊形状、玻璃材质、
  * 指示器颜色与弹簧、拖拽 / 按压 / 无障碍行为、底部 insets 与显隐能力均与上游 0.9.5 一致。
- * 宿主按 Miuix 约定用 `rememberLayerBackdrop` 记录页面层并把同一个 [backdrop] 传入；
+ * 宿主用 `rememberLayerBackdrop` 记录全屏内容层并把同一个 [backdrop] 传入；
  * `null` 时走上游 `GlassNavigationBar` 自带的 `surfaceContainer` 实色回退。
  *
  * @param items 目的地列表，按显示顺序排列。

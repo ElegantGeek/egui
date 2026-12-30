@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGUI 0.21.0 架构一致性检查（A–H）。
+"""EGUI 0.25.1 架构一致性检查（A–H）。
 
 架构：同一仓库内保留**完整上游 Miuix 0.9.5**（仅做加法，不删改 Miuix 源码/组件/测试/公开 API），
 EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），依赖 Miuix 引入；
@@ -21,9 +21,9 @@ EGUI 只是旁边的 `:egui` 插件层（`com.elegantgeek.egui.*` / `Eg*`），�
   E 牌堆、Tab 转场与纯 UI 面板：EgPopupDeck 公共 API 存在；左滑覆盖式拉回（顶卡冻结 + LayerEdgePreview 预览层）；
     公开 EgTabContent Tab 内容转场（常驻页面缓存 + graphicsLayer 平移/缩放，约 300ms，语义隔离，不透明无淡变）；EgEglcPanel / EgEgmPanel 纯 UI 无 IO。
   F 仓库纯度：无历史 View 模块 / Demo / APK / simplify 残留 / 旧工具与旧命名引用。
-  G 版本与 Maven 打包：BuildConfig 0.21.0 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
+  G 版本与 Maven 打包：BuildConfig 0.25.1 / Miuix 0.9.5；打包脚本含 7 个完整 Miuix 模块 + EGUI；
     说明模板描述完整上游 Miuix。
-  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.20.0），必需 token 齐全、无旧残留。
+  H 文档与 Skill：README / docs/EGUI-SKILL.md / 三份外部副本一致（V1.24.1），必需 token 齐全、无旧残留。
 
 运行：
     python3 tools/check_egui_architecture.py
@@ -160,8 +160,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.25.0"
-SKILL_VERSION = "1.24.0"
+EGUI_VERSION = "0.25.1"
+SKILL_VERSION = "1.24.1"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -460,6 +460,9 @@ def group_c() -> None:
     check("widthIn(max = " in txt and "NavigationBarMaxWidth" in txt and "NavigationBarHorizontalMargin" in txt, "底部悬浮导航栏仅做最大宽度与水平边距适配", "底部悬浮布局约束缺失")
     check("data class EgNavItem(" in txt, "EgNavItem 数据模型存在", "缺少 EgNavItem")
     check("Alignment.BottomCenter" in txt and "fillMaxWidth" in txt, "EgNavigationBar 渲染为底部居中的悬浮栏", "未检测到底部悬浮布局")
+    nav_kdoc_req = ["overlay", "禁止放进", "Scaffold(bottomBar", "Modifier.align(Alignment.BottomCenter)", "NavClearance", "navigationBars"]
+    miss_kdoc = [t for t in nav_kdoc_req if t not in txt]
+    check(not miss_kdoc, "EgNavigationBar KDoc 明确 overlay 贴底、禁止放入 Scaffold bottomBar 与单份底部余量", f"EgNavigationBar KDoc 缺少 overlay 规范: {miss_kdoc}")
 
 
 # ---------------------------------------------------------------------------
@@ -827,9 +830,12 @@ def group_h() -> None:
         check(not miss, f"README 含完整 {EGUI_VERSION} 架构说明", f"README 缺少 token: {miss}")
         bad = DOC_FORBIDDEN_RE.findall(txt)
         check(not bad, "README 无旧架构残留", f"README 残留旧 token: {sorted(set(bad))}")
-        check("Scaffold(" in txt and "bottomBar = {" in txt and "EgTabContent(selectedIndex = page)" in txt,
-              "README 宿主模板：EgNavigationBar 固定 Scaffold bottomBar，EgTabContent 只包内容",
-              "README 缺少标准宿主模板")
+        check("Box(Modifier.fillMaxSize())" in txt and "Modifier.align(Alignment.BottomCenter)" in txt and "EgTabContent(selectedIndex = page)" in txt and "NavClearance(88.dp)" in txt,
+              "README 宿主模板：EgNavigationBar 用根级 Box overlay + Alignment.BottomCenter 贴底，EgTabContent 只包内容，底部一份余量",
+              "README 缺少 overlay 宿主模板")
+        check("Scaffold(bottomBar = {" not in txt, "README 不再给出 Scaffold(bottomBar) 导航栏模板", "README 仍残留 Scaffold(bottomBar) 模板")
+        check("禁止放进 `Scaffold(bottomBar" in txt and "内容可从导航栏下方滚过" in txt,
+              "README 明确禁止 bottomBar 并说明真悬浮验收", "README 缺少导航栏禁 bottomBar / 真悬浮说明")
         check("desktopTest" in txt and "egui api --check" in txt and "ci.yml" in txt,
               "README 说明 Compose UI 测试 / API 快照 / CI", "README 缺少测试、API 快照或 CI 说明")
 
@@ -860,17 +866,30 @@ def group_h() -> None:
         "top.yukonga.miuix.kmp", "EgNavigationBar", "EgPopupDeck", "EgTabContent", "EgTheme",
         "EgEglcPanel", "EgEgmPanel", "EgLanguage", "EgLanguageProvider", "EgStrings",
         "牌堆打开时整屏只有牌堆", "不得在牌堆层 / `EgPopupDeckHost` 之后渲染任何 `EgNavigationBar` 副本",
-        "新加卡片", "dismissTop()", "internal", "禁止包 Scaffold / EgNavigationBar", "底栏固定",
+        "新加卡片", "dismissTop()", "internal", "禁止包 Scaffold / EgNavigationBar", "导航栏固定",
         "禁止裸", "所有弹窗", "GlassDialog", "AlertDialog", "layerBackdrop", "GlassNavigationBar",
         "verticalScroll", "整卡上滑", "macOS 交通灯", "最小化", "放大", "clipPath", "historyX",
         "LazyColumn", "ADB", "miuix-icons-symbol", "overrideLibrary", "egui api --check",
-        "desktopTest", "egui scaffold",
+        "desktopTest", "egui scaffold", "禁止放进 `Scaffold(bottomBar", "Alignment.BottomCenter",
+        "NavClearance", "88.dp", "内容可从导航栏下方滚过", "WindowInsets.navigationBars",
     ]
     miss_skill = [t for t in skill_req if t not in doc_txt]
     check(not miss_skill, "docs/EGUI-SKILL.md 含关键接线边界、关闭 API internal、单底栏/牌堆层级与验收命令", f"Skill 缺少关键边界: {miss_skill}")
     check("牌堆同层副本" not in doc_txt and "在 `EgPopupDeckHost` 之后渲染同一条 `EgNavigationBar(backdrop = null)`" not in doc_txt,
           "docs/EGUI-SKILL.md 无牌堆同层导航副本旧规则", "Skill 仍残留牌堆同层导航副本规则")
     check(not re.search(r"\| 状态方法 \|[^\n]*`dismissTop\(\)`", doc_txt), "状态方法表不再把关闭 API 列为宿主公开方法", "状态方法表仍公开关闭 API")
+    check("Scaffold(bottomBar = { EgNavigationBar" not in doc_txt and "只挂 `Scaffold` content 内层 Box" not in doc_txt,
+          "docs/EGUI-SKILL.md 已移除 Scaffold bottomBar 旧导航栏接入规范", "Skill 仍残留 Scaffold bottomBar 旧规范")
+    cli_txt = read(ROOT / "tools/egui_cli.py")
+    sg_tmpl = cli_txt.split("SG_TEMPLATE = '''", 1)[1].split("'''", 1)[0] if "SG_TEMPLATE = '''" in cli_txt else ""
+    check("Modifier.align(Alignment.BottomCenter)" in sg_tmpl and "NavClearance" in sg_tmpl and "WindowInsets.systemBars" in sg_tmpl,
+          "egui scaffold 模板使用根级 Box + Alignment.BottomCenter overlay 与单份 NavClearance + systemBars",
+          "egui scaffold 模板缺少 overlay 导航栏 / 单份余量")
+    sg_code = "\n".join(l for l in sg_tmpl.splitlines() if not l.strip().startswith(("*", "/**", "//")))
+    check("bottomBar =" not in sg_code and not re.search(r"(?<![A-Za-z0-9_])Scaffold\s*\(", sg_code) and "basic.Scaffold" not in sg_tmpl,
+          "egui scaffold 模板不含 Scaffold(bottomBar) 占位布局", "egui scaffold 模板仍使用 Scaffold / bottomBar")
+    check("禁止放进 Scaffold(bottomBar" in cli_txt and "必须以 overlay 贴底" in cli_txt and "未放在 Scaffold(bottomBar" not in cli_txt,
+          "egui audit 要求 EgNavigationBar overlay 贴底并禁止 Scaffold bottomBar", "egui audit 导航栏规则仍是旧版")
 
     # 测试与 CI 门禁（把机械约束放进架构检查，避免 Skill 堆命令）
     desktop_tests = list((ROOT / "egui/src/desktopTest").rglob("*UiTest.kt")) if (ROOT / "egui/src/desktopTest").is_dir() else []

@@ -217,6 +217,15 @@ def cmd_audit(args) -> int:
             nav_calls = len(re.findall(r"\bEgNavigationBar\s*\(", text))
             if nav_calls > 1:
                 warnings.append(f"{rel}: 同一文件出现 {nav_calls} 次 EgNavigationBar，确认是否重复渲染底栏")
+            if nav_calls:
+                if re.search(r"\bbottomBar\s*=", text):
+                    errors.append(f"{rel}: EgNavigationBar 禁止放进 Scaffold(bottomBar = ...)；必须用全屏 Box overlay + Modifier.align(Alignment.BottomCenter)")
+                if "Alignment.BottomCenter" not in text:
+                    errors.append(f"{rel}: EgNavigationBar 必须以 overlay 贴底（Modifier.align(Alignment.BottomCenter)）")
+                if re.search(r"(?<![A-Za-z0-9_])Scaffold\s*\(", text):
+                    warnings.append(f"{rel}: 同时出现 Scaffold 与 EgNavigationBar；不得设置 bottomBar，也不要用 innerPadding/padding(inner) 压缩全屏内容层")
+                if re.search(r"\.padding\(\s*inner\b", text) or "innerPadding" in text:
+                    warnings.append(f"{rel}: 检测到 innerPadding 用法；导航栏 overlay 下页面底部只保留一份 NavClearance + navigationBars 余量，不要与 Scaffold 留白叠加")
             # banned legacy
             for tok in OLD_TOKENS:
                 if tok in text:
@@ -228,7 +237,7 @@ def cmd_audit(args) -> int:
             for m in re.finditer(r"\bEgTabContent\s*\(", text):
                 args_text, close = _call_args(text, m.end() - 1)
                 call_text = text[m.start():close + 1]
-                if "Scaffold(" in call_text or "EgNavigationBar(" in call_text:
+                if re.search(r"(?<![A-Za-z0-9_])Scaffold\s*\(", call_text) or re.search(r"(?<![A-Za-z0-9_])EgNavigationBar\s*\(", call_text):
                     errors.append(f"{rel}: EgTabContent 只包页面主体，禁止包 Scaffold / EgNavigationBar")
             # old layout transition patterns in host
             for tok in ("AnimatedContent", "slideInHorizontally", "slideOutHorizontally"):
@@ -236,8 +245,6 @@ def cmd_audit(args) -> int:
                     warnings.append(f"{rel}: 宿主代码出现布局型转场 `{tok}`，确认不是自写 Tab 转场")
 
         if "EgNavigationBar(" in all_text:
-            if "bottomBar" not in all_text:
-                errors.append("使用 EgNavigationBar 但未放在 Scaffold(bottomBar = { ... })")
             if "layerBackdrop" not in all_text:
                 warnings.append("使用 EgNavigationBar 但未发现 rememberLayerBackdrop/layerBackdrop（玻璃将走实底回退）")
         if "EgTabContent(" not in all_text and "EgNavigationBar(" in all_text:
@@ -271,8 +278,15 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateBottomPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -281,7 +295,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -296,7 +312,6 @@ import com.elegantgeek.egui.ext.EgThemeColor
 import com.elegantgeek.egui.ext.LocalEgPopupDeck
 import com.elegantgeek.egui.ext.rememberEgPopupDeckState
 import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -304,10 +319,14 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
+/** 底部滚动余量：只留一份，避免内容被导航栏 capsule 遮住；不含系统 navigationBars inset。 */
+private val NavClearance = 88.dp
+
 /**
  * EGUI 标准宿主骨架（egui scaffold 生成）：
- * - 单 Scaffold / 单 EgNavigationBar 固定在 bottomBar；
- * - layerBackdrop 只挂 content 内层 Box；
+ * - EgNavigationBar 是 overlay：位于根级全屏 Box 的内容层之后，Modifier.align(Alignment.BottomCenter) 贴底；
+ * - 禁止放进 Scaffold(bottomBar)；layerBackdrop 只挂全屏内容层，不包住导航栏 / 牌堆；
+ * - 页面底部只保留一份 NavClearance + navigationBars 的滚动余量；
  * - EgTabContent 只包页面主体；
  * - EgPopupDeckHost 位于根 Box 最后铺满整屏；
  * - 宿主只保留一个「新加卡片」按钮调用 push。
@@ -341,40 +360,38 @@ fun EguiHostScaffold(
                     EgNavItem(icon = MiuixIcons.Symbol.AppSettings.toImageVector(), label = "设置"),
                 )
             }
+            val pagePadding = eguiPagePadding()
             Box(Modifier.fillMaxSize()) {
-                Scaffold(
-                    bottomBar = {
-                        EgNavigationBar(
-                            items = navItems,
-                            selectedIndex = page,
-                            onSelect = { page = it },
-                            backdrop = backdrop,
-                        )
-                    },
-                ) { inner ->
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-                    ) {
-                        EgTabContent(selectedIndex = page) { tab ->
-                            when (tab) {
-                                0 -> FirstPage(inner, onAddCard = {
-                                    deck.push(
-                                        title = "示例卡片",
-                                        subtitle = "由宿主按钮创建",
-                                        rows = listOf(com.elegantgeek.egui.ext.EgCardRow(title = "第一行", subtitle = "内容")),
-                                        cancelText = "关闭",
-                                        confirmText = "确定",
-                                        onCancel = {},
-                                        onConfirm = {},
-                                    )
-                                })
-                                else -> SecondPage(inner)
-                            }
+                // 全屏内容层：页面可滚动到导航栏背后，layerBackdrop 采样这部分内容。
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+                ) {
+                    EgTabContent(selectedIndex = page) { tab ->
+                        when (tab) {
+                            0 -> FirstPage(pagePadding, onAddCard = {
+                                deck.push(
+                                    title = "示例卡片",
+                                    subtitle = "由宿主按钮创建",
+                                    rows = listOf(com.elegantgeek.egui.ext.EgCardRow(title = "第一行", subtitle = "内容")),
+                                    cancelText = "关闭",
+                                    confirmText = "确定",
+                                    onCancel = {},
+                                    onConfirm = {},
+                                )
+                            })
+                            else -> SecondPage(pagePadding)
                         }
                     }
                 }
+                EgNavigationBar(
+                    items = navItems,
+                    selectedIndex = page,
+                    onSelect = { page = it },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    backdrop = backdrop,
+                )
                 EgPopupDeckHost(state = deck)
                 BackHandler(enabled = deck.canHandleBack) { deck.handleBack() }
             }
@@ -383,10 +400,22 @@ fun EguiHostScaffold(
 }
 
 @Composable
-private fun FirstPage(inner: PaddingValues, onAddCard: () -> Unit) {
+private fun eguiPagePadding(): PaddingValues {
+    val layoutDirection = LocalLayoutDirection.current
+    val bars = WindowInsets.systemBars.asPaddingValues()
+    return PaddingValues(
+        start = bars.calculateStartPadding(layoutDirection),
+        top = bars.calculateTopPadding(),
+        end = bars.calculateEndPadding(layoutDirection),
+        bottom = bars.calculateBottomPadding() + NavClearance,
+    )
+}
+
+@Composable
+private fun FirstPage(contentPadding: PaddingValues, onAddCard: () -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = inner,
+        contentPadding = contentPadding,
     ) {
         item {
             Card(modifier = Modifier.padding(16.dp), insideMargin = PaddingValues(16.dp)) {
@@ -398,10 +427,10 @@ private fun FirstPage(inner: PaddingValues, onAddCard: () -> Unit) {
 }
 
 @Composable
-private fun SecondPage(inner: PaddingValues) {
+private fun SecondPage(contentPadding: PaddingValues) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = inner,
+        contentPadding = contentPadding,
     ) {
         item {
             Card(modifier = Modifier.padding(16.dp), insideMargin = PaddingValues(16.dp)) {
@@ -427,6 +456,10 @@ implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 Maven 仓库使用自包含 `EGUI-__VERSION__-maven.zip` 解压目录；无需 mavenLocal / 单独发布 Miuix。
 AndroidManifest 在 minSdk < 33 时加：
 `<uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />`（manifest 根补 xmlns:tools）。
+
+## 导航栏（真悬浮 overlay）
+
+`EguiHostScaffold` 将全屏内容层挂 `layerBackdrop`，`EgNavigationBar` 放在根级 `Box` 内并以 `Modifier.align(Alignment.BottomCenter)` 贴底；**禁止放进 `Scaffold(bottomBar)`**。页面底部只保留一份 `NavClearance（88.dp）+ WindowInsets.navigationBars` 的滚动余量，不要叠加 `Scaffold` 的 `innerPadding`。
 
 ## 检查
 
