@@ -150,6 +150,7 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgNavigationBar.kt",
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgTheme.kt",
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupDeck.kt",
+    "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupDeckChrome.kt",
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupEdgeGesture.kt",
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgTabContent.kt",
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgPopupExpandScale.kt",
@@ -159,8 +160,8 @@ REQUIRED_EGUI_SYMBOLS = [
     "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext/EgEgmPanel.kt",
 ]
 
-EGUI_VERSION = "0.24.3"
-SKILL_VERSION = "1.23.3"
+EGUI_VERSION = "0.25.0"
+SKILL_VERSION = "1.24.0"
 SKILL_VERSION_TAG = f"V{SKILL_VERSION}"
 EGUI_NATIVE_LEGACY = "egui-" + "native"  # 历史 View 模块名（守门时拼接，避免脚本自身残留）
 OLD_CHECK_BASENAME = "check_egui_" + "simplification"
@@ -505,9 +506,10 @@ def group_d() -> None:
 # ---------------------------------------------------------------------------
 def group_e() -> None:
     group("E 牌堆与纯 UI 面板")
-    check(POPUP_DECK.is_file(), "EgPopupDeck.kt 存在", "缺少 EgPopupDeck.kt")
-    if POPUP_DECK.is_file():
-        txt = read(POPUP_DECK)
+    deck_chrome = EGUI_EXT / "EgPopupDeckChrome.kt"
+    check(POPUP_DECK.is_file() and deck_chrome.is_file(), "EgPopupDeck.kt / EgPopupDeckChrome.kt 存在", "缺少 EgPopupDeck / Chrome 文件")
+    if POPUP_DECK.is_file() and deck_chrome.is_file():
+        txt = read(POPUP_DECK) + "\n" + read(deck_chrome)
         must = ["val LocalEgPopupDeck", "fun rememberEgPopupDeckState(", "fun EgPopupDeckHost(", "EgPopupCard", "EgCardRow"]
         miss = [s for s in must if s not in txt]
         check(not miss, "EgPopupDeck 公共 API 完整（Local / State / Host / Card / Row）", f"EgPopupDeck API 缺失: {miss}")
@@ -690,7 +692,7 @@ def group_e() -> None:
     theme_txt = read(EGUI_EXT / "EgTheme.kt") if (EGUI_EXT / "EgTheme.kt").is_file() else ""
     check("language: EgLanguage? = null" in theme_txt and "LocalEgLanguage provides resolvedLanguage" in theme_txt,
           "EgTheme 支持 language 参数并注入 LocalEgLanguage", "EgTheme 未接入语言参数")
-    popup_src = read(EGUI_EXT / "EgPopupDeck.kt") if (EGUI_EXT / "EgPopupDeck.kt").is_file() else ""
+    popup_src = (read(EGUI_EXT / "EgPopupDeck.kt") if (EGUI_EXT / "EgPopupDeck.kt").is_file() else "") + "\n" + (read(EGUI_EXT / "EgPopupDeckChrome.kt") if (EGUI_EXT / "EgPopupDeckChrome.kt").is_file() else "")
     check("EgStrings.cancel(language)" in popup_src and "EgStrings.confirm(language)" in popup_src,
           "排队卡片取消 / 确认空文案走 SDK 内置中英文默认值", "弹窗默认按钮未接入 EgStrings")
     banned_dialog_src = ["GlassDialog", "AlertDialog", "BasicAlertDialog"]
@@ -814,26 +816,22 @@ def group_g() -> None:
 # ---------------------------------------------------------------------------
 def group_h() -> None:
     group("H 文档与 Skill")
-    docs_ok = True
-    for p in DOCS:
-        if not p.is_file():
-            fail(f"缺少文档: {p}")
-            docs_ok = False
-            continue
-        txt = read(p)
+    # README 仍需完整架构 token；Skill 按 EGS V5 精简，只守关键边界，细节以源码 / CLI 为准。
+    readme = ROOT / "README.md"
+    doc_txt = read(DOCS_INTERNAL) if DOCS_INTERNAL.is_file() else ""
+    if not readme.is_file():
+        fail("缺少 README.md")
+    else:
+        txt = read(readme)
         miss = [t for t in DOC_REQUIRED if t not in txt]
-        if miss:
-            fail(f"{p.relative_to(ROOT)} 缺少新架构 token: {miss}")
-            docs_ok = False
+        check(not miss, f"README 含完整 {EGUI_VERSION} 架构说明", f"README 缺少 token: {miss}")
         bad = DOC_FORBIDDEN_RE.findall(txt)
-        if bad:
-            fail(f"{p.relative_to(ROOT)} 残留旧架构 token: {sorted(set(bad))}")
-            docs_ok = False
-        if OLD_EDGE_TYPE_RE.search(txt):
-            fail(f"{p.relative_to(ROOT)} 仍含旧公开类型名 EdgeTargetKind（应为 EgEdgeTargetKind）")
-            docs_ok = False
-    if docs_ok:
-        ok(f"README / docs/EGUI-SKILL.md 含完整 {EGUI_VERSION} 架构说明且无旧残留")
+        check(not bad, "README 无旧架构残留", f"README 残留旧 token: {sorted(set(bad))}")
+        check("Scaffold(" in txt and "bottomBar = {" in txt and "EgTabContent(selectedIndex = page)" in txt,
+              "README 宿主模板：EgNavigationBar 固定 Scaffold bottomBar，EgTabContent 只包内容",
+              "README 缺少标准宿主模板")
+        check("desktopTest" in txt and "egui api --check" in txt and "ci.yml" in txt,
+              "README 说明 Compose UI 测试 / API 快照 / CI", "README 缺少测试、API 快照或 CI 说明")
 
     if not DOCS_INTERNAL.is_file():
         fail("缺少 docs/EGUI-SKILL.md")
@@ -846,36 +844,54 @@ def group_h() -> None:
             fail(f"外部 Skill 副本与仓库 docs/EGUI-SKILL.md 不一致: {p}")
         else:
             ok(f"外部文档与仓库源一致: {p}")
-    doc_txt = read(DOCS_INTERNAL)
     fm = doc_txt.split("---", 2)[1] if doc_txt.startswith("---") and doc_txt.count("---") >= 2 else doc_txt[:400]
     check(f'version: "{SKILL_VERSION}"' in fm and SKILL_VERSION_TAG in fm, f"docs/EGUI-SKILL.md frontmatter 版本 {SKILL_VERSION_TAG} / {SKILL_VERSION}", "EGUI-SKILL.md 版本标记异常")
+    desc_line = next((l for l in fm.splitlines() if l.startswith("description:")), "")
+    check(desc_line.startswith(f'description: "{SKILL_VERSION_TAG} · '), "Skill description 以 V<版本> · 一句话简介 开头（EGS V5）", f"Skill description 前缀不合规: {desc_line[:80]}")
     bad_expand = [t for t in [
         "scaleX==scaleY", "scaleX == scaleY", "严格等比", "非等比",
         "restoreScale", "restoreY", "restoreRotation", "restoreX", "restoreDim", "restoreShadow", "restoreTintAlpha",
         "居中抬升",
         "fadeIn", "fadeOut", "0.965f", "0.985f", "delayMillis", "SizeTransform(clip",
     ] if t in doc_txt]
-    check(not bad_expand, "docs/EGUI-SKILL.md 展开 / 左滑描述已更新（等比展开 + 左滑=顶卡冻结覆盖式拉回，无旧 restore* / 非等比）", f"文档残留旧动画表述: {bad_expand}")
-    tab_req = ["EgTabContent", "EgTabContent(", "selectedIndex = selectedTab", "禁止裸", "historyX", "historySpringEase",
-               "LayerEdgePreview", "graphicsLayer", "hideFromAccessibility", "常驻", "GlassNavigationBar",
-               "MiuixTheme.colorScheme.background", "不透明", "视差", "无黑闪", "无重影", "300ms", "底栏固定",
-               "不参与转场", "只包页面主体", "PopupWindowBarHeight = 42.dp", "PopupTrafficLightSize = 16.dp",
-               "PopupTrafficLightHitSize = 28.dp", "ExpandSpringDamping = 0.74f", "CollapseSpringDamping = 0.92f",
-               "openCardAlpha", "openPageAlpha", "collapsePageAlpha", "collapseCardAlpha", "ExpandFrameComplete", "CollapseShrinkStart", "POPUP_EXIT_MS = 240", "牌堆打开时整屏只有牌堆",
-               "#FF5F57", "#FEBC2E", "#28C840", "macOS 交通灯", "最小化", "放大",
-               "PopupCardAspectRatio = 0.70f", "verticalScroll", "整卡上滑", "关闭卡片", "clipPath", "Q 弹",
-               "EgLanguage", "EgLanguageProvider", "EgStrings", "所有弹窗", "禁止", "GlassDialog", "AlertDialog"]
-    miss_tab_doc = [t for t in tab_req if t not in doc_txt]
-    check(not miss_tab_doc, "docs/EGUI-SKILL.md 含 Tab 转场标准接法、左滑覆盖拉回与 0.21.0 macOS 交通灯 + 弹簧放大/互补融合/柔和关闭 + 单导航栏牌堆层级说明", f"Skill 缺少 Tab 转场 / 左滑说明: {miss_tab_doc}")
-    tab_template_ok = ("Scaffold(" in doc_txt and "bottomBar = {" in doc_txt and "EgTabContent(selectedIndex = page)" in doc_txt
-                       and "禁止包 Scaffold / EgNavigationBar" in doc_txt and "底栏固定" in doc_txt)
-    check(tab_template_ok, "docs/EGUI-SKILL.md 宿主模板把 EgNavigationBar 固定在 Scaffold bottomBar，EgTabContent 只包页面主体（禁止包 Scaffold / 底栏）",
-          "宿主模板未明确底栏固定 / EgTabContent 只包内容区")
-    check("新加卡片" in doc_txt and "禁止" in doc_txt, "docs/EGUI-SKILL.md 明确宿主只放一个「新加卡片」按钮并禁止关闭按钮", "文档缺少宿主按钮规范")
-    check("牌堆打开时整屏只有牌堆" in doc_txt and "不得在牌堆层 / `EgPopupDeckHost` 之后渲染任何 `EgNavigationBar` 副本" in doc_txt and "牌堆同层副本" not in doc_txt and "在 `EgPopupDeckHost` 之后渲染同一条 `EgNavigationBar(backdrop = null)`" not in doc_txt,
-          "docs/EGUI-SKILL.md：单导航栏与牌堆层级规则（牌堆打开时整屏只有牌堆、禁止导航栏副本）", "Skill 仍残留牌堆同层导航副本规则")
+    check(not bad_expand, "docs/EGUI-SKILL.md 无旧动画表述", f"文档残留旧动画表述: {bad_expand}")
+    skill_req = [
+        EGUI_VERSION, SKILL_VERSION_TAG, f"com.elegantgeek.egui:egui:{EGUI_VERSION}",
+        "top.yukonga.miuix.kmp", "EgNavigationBar", "EgPopupDeck", "EgTabContent", "EgTheme",
+        "EgEglcPanel", "EgEgmPanel", "EgLanguage", "EgLanguageProvider", "EgStrings",
+        "牌堆打开时整屏只有牌堆", "不得在牌堆层 / `EgPopupDeckHost` 之后渲染任何 `EgNavigationBar` 副本",
+        "新加卡片", "dismissTop()", "internal", "禁止包 Scaffold / EgNavigationBar", "底栏固定",
+        "禁止裸", "所有弹窗", "GlassDialog", "AlertDialog", "layerBackdrop", "GlassNavigationBar",
+        "verticalScroll", "整卡上滑", "macOS 交通灯", "最小化", "放大", "clipPath", "historyX",
+        "LazyColumn", "ADB", "miuix-icons-symbol", "overrideLibrary", "egui api --check",
+        "desktopTest", "egui scaffold",
+    ]
+    miss_skill = [t for t in skill_req if t not in doc_txt]
+    check(not miss_skill, "docs/EGUI-SKILL.md 含关键接线边界、关闭 API internal、单底栏/牌堆层级与验收命令", f"Skill 缺少关键边界: {miss_skill}")
+    check("牌堆同层副本" not in doc_txt and "在 `EgPopupDeckHost` 之后渲染同一条 `EgNavigationBar(backdrop = null)`" not in doc_txt,
+          "docs/EGUI-SKILL.md 无牌堆同层导航副本旧规则", "Skill 仍残留牌堆同层导航副本规则")
     check(not re.search(r"\| 状态方法 \|[^\n]*`dismissTop\(\)`", doc_txt), "状态方法表不再把关闭 API 列为宿主公开方法", "状态方法表仍公开关闭 API")
-    check("dismissTop()" in doc_txt and "internal" in doc_txt, "docs/EGUI-SKILL.md 说明关闭 API internal 收口", "文档缺少关闭 API 收口说明")
+
+    # 测试与 CI 门禁（把机械约束放进架构检查，避免 Skill 堆命令）
+    desktop_tests = list((ROOT / "egui/src/desktopTest").rglob("*UiTest.kt")) if (ROOT / "egui/src/desktopTest").is_dir() else []
+    check(len(desktop_tests) >= 3, f"存在真实 Compose UI 测试（desktopTest，{len(desktop_tests)} 个 *UiTest.kt）", "缺少 desktopTest Compose UI 测试")
+    build_txt = read(ROOT / "egui/build.gradle.kts")
+    check('jvm("desktop")' in build_txt and "desktopTest" in build_txt and "ui.test" in build_txt,
+          "egui/build.gradle.kts 配置 desktop 测试目标与 Compose UI test 依赖", "desktop 测试目标配置不完整")
+    pub_txt = read(ROOT / "build-logic/src/main/kotlin/module.egui-publication.gradle.kts")
+    check("DesktopPublication" in pub_txt and "enabled = false" in pub_txt,
+          "DesktopPublication 发布任务已禁用（desktop 目标不发布）", "未禁用 DesktopPublication 发布任务")
+    ci = ROOT / ".github/workflows/ci.yml"
+    rel = ROOT / ".github/workflows/release.yml"
+    check(ci.is_file() and "desktopTest" in read(ci) and "check_egui_architecture.py" in read(ci) and "api --check" in read(ci),
+          "CI workflow 覆盖架构检查 / API 快照 / Android + desktopTest", "CI workflow 缺失或未覆盖门禁")
+    check(rel.is_file() and "publishAllPublicationsToLocalRepository" in read(rel) and "gh release" in read(rel),
+          "release workflow 覆盖 tag 发版", "release workflow 缺失")
+    api_snap = ROOT / "tools/egui-public-api.txt"
+    check(api_snap.is_file() and len(api_snap.read_text().splitlines()) > 20, "公开 API 快照 tools/egui-public-api.txt 存在", "缺少公开 API 快照")
+    cli_txt = read(ROOT / "tools/egui_cli.py")
+    check("--check" in cli_txt and "--update" in cli_txt and "API snapshot mismatch" in cli_txt,
+          "egui api 支持 --check / --update 快照校验", "egui api 缺少快照校验")
 
 
 def main() -> int:

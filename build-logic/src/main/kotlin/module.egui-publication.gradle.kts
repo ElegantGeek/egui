@@ -1,4 +1,4 @@
-// EGUI SDK 发布约定：单模块单 artifact（com.elegantgeek.egui:egui:0.11.1）。
+// EGUI SDK 发布约定：单模块单 artifact（com.elegantgeek.egui:egui），仅发布 Android 产物；desktop 目标仅供 UI 测试，不发布。
 // 不复用 Miuix 的 group / url / 签名元数据；不要求 signing 或云端凭据。
 // 本地仓库：rootProject/build/repository/local（仓库名 "local"）；
 // publishToMavenLocal 与 publishAllPublicationsToLocalRepository 任务均由 maven-publish 生成。
@@ -48,4 +48,9 @@ publishing {
             }
         }
     }
+}
+
+// desktop 目标仅用于运行 Compose UI 测试（desktopTest），不对外发布，保持 SDK Android-only 产物面。
+tasks.matching { it.name.contains("DesktopPublication") }.configureEach {
+    enabled = false
 }

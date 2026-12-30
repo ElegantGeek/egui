@@ -1,0 +1,70 @@
+## EgDeckTouchRouter.kt
+  enum class EgDeckMode
+  enum class EgDeckTouchZone
+  data class EgDeckRect(
+  data class EgDeckGeometry(
+  data class EgDeckTouchConfig(
+  data class EgDeckTouchDecision(
+  data class EgEdgeRelease(
+  data class EgDeckRelease(
+  class EgDeckTouchRouter
+  object EgPopupDeckDebug
+
+## EgEglcPanel.kt
+  enum class EgEglcLogLevel
+  data class EgEglcLogEntry(
+  data class EgEglcPanelStats(
+  data class EgEglcPanelState(
+  data class EgEglcPanelTexts(
+  fun EgEglcPanel(
+
+## EgEgmPanel.kt
+  data class EgEgmTool(
+  data class EgEgmPanelState(
+  data class EgEgmPanelTexts(
+  fun EgEgmPanel(
+
+## EgNavigationBar.kt
+  data class EgNavItem(
+  fun EgNavigationBar(
+
+## EgPopupDeck.kt
+  data class EgCardRow(
+  enum class EgPopupNavResult
+  interface EgExpandBridge
+  class EgExpandLayerController
+  class EgPopupDeckState
+  val LocalEgPopupDeck = staticCompositionLocalOf<EgPopupDeckState?>
+  fun rememberEgPopupDeckState(): EgPopupDeckState = remember
+  fun EgPopupDeckHost(
+
+## EgPopupDeckChrome.kt
+
+## EgPopupEdgeGesture.kt
+  object EgEdgeGesture
+  class EgEdgeCommitLedger
+  enum class EgEdgeTargetKind
+  object EgEdgeDrawPose
+
+## EgPopupExpandScale.kt
+  data class EgExpandPose(
+  object EgPopupExpandScale
+
+## EgStrings.kt
+  enum class EgLanguage(val code: String)
+  val LocalEgLanguage = staticCompositionLocalOf
+  fun EgLanguageProvider(language: EgLanguage, content: @Composable () -> Unit)
+  object EgStrings
+
+## EgTabContent.kt
+  fun EgTabContent(
+
+## EgTheme.kt
+  enum class EgColorMode
+  enum class EgThemeColor(val color: Color)
+  fun egThemeColorAt(index: Int): Color =
+  fun rememberEgThemeController(
+  fun EgTheme(
+
+## EgTokens.kt
+  object EgTokens

@@ -1,8 +1,8 @@
 # EGUI — Elegant Geek UI
 
-> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.24.3`，`Eg*` 命名）。EGUI 默认提供绿色主题（`#36D167`，7 套固定预设 + `EgThemeColor.System` 跟随系统主题色，`EgColorMode.System/Light/Dark` 夜间/日间/跟随系统切换）、上游薄封装液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
+> **完整上游 Miuix + 独立 EGUI 插件层**：同一仓库内原封不动保存完整上游 Miuix 0.9.5 基线（只做加法，不改 Miuix 源码/组件/测试），旁边独立列出基于 Miuix 的插件包 `:egui`（`com.elegantgeek.egui:egui:0.25.0`，`Eg*` 命名）。EGUI 默认提供绿色主题（`#36D167`，7 套固定预设 + `EgThemeColor.System` 跟随系统主题色，`EgColorMode.System/Light/Dark` 夜间/日间/跟随系统切换）、上游薄封装液态玻璃底部悬浮导航栏 `EgNavigationBar`、`EgTabContent` 底部 Tab 内容转场、`EgPopupDeck` 牌堆与纯 UI 面板 `EgEglcPanel` / `EgEgmPanel`。
 
-当前版本：**0.24.3** / Skill **V1.23.3**。
+当前版本：**0.25.0** / Skill **V1.24.0**。
 
 ## 架构口径
 
@@ -21,6 +21,8 @@ egui doctor                               # 版本 + 架构检查 + Skill 副本
 egui audit <宿主工程目录> [--json]        # 审计宿主 EGUI 接线（导航栏/转场/牌堆/旧 API）
 egui scaffold <输出目录> --package <包名>  # 生成标准 EguiHostScaffold.kt 宿主骨架
 egui api                                  # 公开 API 声明概览
+egui api --check                          # 与公开 API 快照比对
+egui api --update                         # 显式更新公开 API 快照
 ```
 
 退出码：0 通过（可有 WARN）、1 FAIL、2 用法/文件错误。机械接线检查走 CLI，判断与边界规则见 `docs/EGUI-SKILL.md`。
@@ -30,11 +32,13 @@ egui api                                  # 公开 API 声明概览
 | 路径 | 说明 |
 | --- | --- |
 | `miuix-*`（10 模块） | **完整上游 Miuix 0.9.5 基线**（`top.yukonga.miuix.*`），仅 `miuix-ui/build.gradle.kts` 移除 baselineprofile 适配 |
-| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.24.3`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*` |
-| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.23.3**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档逐字节一致） |
+| `egui/` | **EGUI 插件层 SDK**：`com.elegantgeek.egui:egui:0.25.0`（KMP 根 + `egui-android`），namespace `com.elegantgeek.egui.ext`，公开 API `Eg*` |
+| `docs/EGUI-SKILL.md` | 接入 / 使用 Skill 源文档（**V1.24.0**，与 `.user_skills/egui/SKILL.md`、两份本地副本、飞书权威文档逐字节一致） |
 | `tools/check_egui_architecture.py` | 架构检查（A–H 组：上游 Miuix 完整性 / 模块与 Eg 命名边界 / 导航栏 / 主题 / 牌堆与面板 / 仓库纯度 / 版本与打包 / 文档一致） |
-| `tools/egui_cli.py` | 配套 `egui` CLI |
-| `tools/package_egui_maven.py` | 打包 `EGUI-0.24.3-maven.zip`（EGUI + 7 个上游 Miuix 必要模块） |
+| `tools/egui_cli.py` | 配套 `egui` CLI（audit 检查代码前剥离注释与字符串，避免误报） |
+| `tools/egui-public-api.txt` | `:egui` 公开 API 声明快照，`egui api --check` 校验 |
+| `.github/workflows/` | GitHub Actions：`ci.yml`（架构/API 检查 + Android/Compose UI 测试）与 `release.yml`（tag 发版） |
+| `tools/package_egui_maven.py` | 打包 `EGUI-0.25.0-maven.zip`（EGUI + 7 个上游 Miuix 必要模块） |
 | `tools/SDK-MAVEN-README.md` | Maven zip 内接入说明模板 |
 | `AGENTS.md` | 仓库开发规则（上游 1:1、只做 `:egui` 加法、无 Demo/APK） |
 
@@ -46,18 +50,18 @@ egui api                                  # 公开 API 声明概览
 
 ## 接入 EGUI（自包含 Maven，单坐标）
 
-`EGUI-0.24.3-maven.zip` 是自包含本地 Maven 仓库，包含 `com.elegantgeek.egui:egui:0.24.3` / `egui-android:0.24.3` 以及**完整上游 Miuix 0.9.5 的 7 个必要模块**（`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass`）。
+`EGUI-0.25.0-maven.zip` 是自包含本地 Maven 仓库，包含 `com.elegantgeek.egui:egui:0.25.0` / `egui-android:0.25.0` 以及**完整上游 Miuix 0.9.5 的 7 个必要模块**（`miuix-core` / `miuix-material` / `miuix-squircle` / `miuix-icons-symbol` / `miuix-ui` / `miuix-blur` / `miuix-glass`）。
 
 ```kotlin
 // settings.gradle.kts 或根 build.gradle.kts
 repositories {
-    maven { url = uri("/path/to/EGUI-0.24.3-maven") }
+    maven { url = uri("/path/to/EGUI-0.25.0-maven") }
     google()
     mavenCentral()
 }
 
 dependencies {
-    implementation("com.elegantgeek.egui:egui:0.24.3")
+    implementation("com.elegantgeek.egui:egui:0.25.0")
     // 用 MiuixIcons.Symbol.* 时必加（编译期）
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5")
 }
@@ -144,5 +148,7 @@ python3 tools/check_egui_architecture.py
 python3 tools/package_egui_maven.py
 ```
 
+- 测试：`./gradlew :egui:desktopTest --no-daemon --console=plain` 运行真实 Compose UI 测试（`EgTabContent`、`EgEglcPanel`、`EgPopupDeck` 等，`desktop` target 仅用于测试且不发布）。
 - 架构检查脚本：`tools/check_egui_architecture.py`
-- Maven zip 默认输出：`EGUI-0.24.3-maven.zip`（位于 `/home/user/egui-build/dist/`）
+- 公开 API 快照：`egui api --check`（改动公开 API 后显式 `egui api --update`）
+- Maven zip 默认输出：`EGUI-0.25.0-maven.zip`（位于 `/home/user/egui-build/dist/`）

@@ -86,6 +86,63 @@ def _scan_files(root: Path):
                 yield p
 
 
+def _strip_kotlin_comments_and_strings(text: str) -> str:
+    """用空格替换 Kotlin/Java 注释与字符串/字符字面量，保留换行与代码结构，避免注释/文案触发 audit 误报。"""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if c == "/" and nxt == "/":
+            j = text.find("\n", i)
+            if j == -1:
+                j = n
+            out.append(" " * (j - i))
+            i = j
+        elif c == "/" and nxt == "*":
+            depth = 1
+            j = i + 2
+            while j < n and depth > 0:
+                if text.startswith("/*", j):
+                    depth += 1
+                    j += 2
+                elif text.startswith("*/", j):
+                    depth -= 1
+                    j += 2
+                else:
+                    j += 1
+            chunk = text[i:j]
+            out.append("".join("\n" if ch == "\n" else " " for ch in chunk))
+            i = j
+        elif text.startswith('"""', i):
+            j = i + 3
+            while j < n and not text.startswith('"""', j):
+                j += 1
+            j = min(n, j + 3)
+            chunk = text[i:j]
+            out.append("".join("\n" if ch == "\n" else " " for ch in chunk))
+            i = j
+        elif c in ('"', "'"):
+            quote = c
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == quote:
+                    j += 1
+                    break
+                if text[j] == "\n":
+                    break
+                j += 1
+            chunk = text[i:j]
+            out.append("".join("\n" if ch == "\n" else " " for ch in chunk))
+            i = j
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
 def _call_args(text: str, open_idx: int) -> tuple[str, int]:
     """从 '(' 后开始取顶层实参文本，返回 (args_text, close_idx)。"""
     depth = 1
@@ -131,18 +188,20 @@ def cmd_audit(args) -> int:
     errors: list[str] = []
     warnings: list[str] = []
     files = list(_scan_files(root))
-    texts = {p: p.read_text(errors="ignore") for p in files}
+    raw_texts = {p: p.read_text(errors="ignore") for p in files}
+    all_raw_text = "\n".join(raw_texts.values())
+    texts = {p: (_strip_kotlin_comments_and_strings(t) if p.suffix in (".kt", ".kts") else t) for p, t in raw_texts.items()}
     all_text = "\n".join(texts.values())
     expected = sdk_version()
 
     # dependency version
-    deps = re.findall(r"com\.elegantgeek\.egui:egui:([0-9][0-9A-Za-z.\-]*)", all_text)
+    deps = re.findall(r"com\.elegantgeek\.egui:egui:([0-9][0-9A-Za-z.\-]*)", all_raw_text)
     if deps:
         if expected not in deps:
             warnings.append(f"宿主依赖 EGUI {sorted(set(deps))} 与当前 Skill/SDK {expected} 不一致")
-    elif "com.elegantgeek.egui" in all_text:
+    elif "com.elegantgeek.egui" in all_raw_text:
         warnings.append("发现 com.elegantgeek.egui 但未找到 egui:<version> 依赖坐标")
-    uses_egui = "com.elegantgeek.egui" in all_text or any("EgPopupDeck" in t or "EgNavigationBar" in t or "EgTabContent" in t for t in texts.values())
+    uses_egui = "com.elegantgeek.egui" in all_raw_text or any("EgPopupDeck" in t or "EgNavigationBar" in t or "EgTabContent" in t for t in texts.values())
     if not uses_egui:
         warnings.append("未检测到 EGUI 接入（com.elegantgeek.egui / Eg* 组件）")
 
@@ -393,32 +452,61 @@ def cmd_scaffold(args) -> int:
     return 0
 
 
-def cmd_api(args) -> int:
+def _api_dump() -> str:
     src = EGUI_REPO / "egui/src/commonMain/kotlin/com/elegantgeek/egui/ext"
     decl_re = re.compile(
         r"^(?:@\w+(?:\([^)]*\))?\s+)?"
         r"(?:enum class|data class|class|object|interface|fun|val|const val)\s+"
         r"([A-Za-z_][A-Za-z0-9_]*)"
     )
+    chunks: list[str] = []
     for f in sorted(src.glob("*.kt")):
-        print(f"\n## {f.name}")
+        lines = [f"## {f.name}"]
         depth = 0
         paren = 0
-        pending = False
-        for raw in f.read_text().splitlines():
-            stripped = raw.strip()
+        raw_lines = f.read_text().splitlines()
+        clean_lines = _strip_kotlin_comments_and_strings(f.read_text()).splitlines()
+        for _raw, code_line in zip(raw_lines, clean_lines):
+            stripped = code_line.strip()
             if depth == 0 and paren == 0:
                 if stripped.startswith("@"):
-                    pending = True
+                    pass
                 else:
                     m = decl_re.match(stripped)
                     if m and not any(x in stripped for x in ("private ", "internal ", "override ")):
-                        print("  " + stripped.split("{", 1)[0].rstrip()[:180])
-                    pending = False
-            # 顶层声明内不统计花括号前先判断；注释行简单跳过
-            code = raw.split("//", 1)[0]
-            depth += code.count("{") - code.count("}")
-            paren += code.count("(") - code.count(")")
+                        lines.append("  " + stripped.split("{", 1)[0].rstrip()[:180])
+            depth += code_line.count("{") - code_line.count("}")
+            paren += code_line.count("(") - code_line.count(")")
+        chunks.append("\n".join(lines))
+    return "\n\n".join(chunks) + "\n"
+
+
+def cmd_api(args) -> int:
+    dump = _api_dump()
+    snapshot = EGUI_REPO / "tools/egui-public-api.txt"
+    if getattr(args, "update", False):
+        snapshot.write_text(dump)
+        print(f"updated: {snapshot}")
+        return 0
+    if getattr(args, "check", False):
+        if not snapshot.is_file():
+            print(f"missing API snapshot: {snapshot}", file=sys.stderr)
+            return 1
+        expected = snapshot.read_text()
+        if expected != dump:
+            exp_lines = expected.splitlines()
+            cur_lines = dump.splitlines()
+            removed = [l for l in exp_lines if l not in cur_lines]
+            added = [l for l in cur_lines if l not in exp_lines]
+            for l in removed[:30]:
+                print("REMOVED:", l)
+            for l in added[:30]:
+                print("ADDED:", l)
+            print("API snapshot mismatch (run `egui api --update` if intended)")
+            return 1
+        print("API snapshot OK")
+        return 0
+    print(dump, end="")
     return 0
 
 
@@ -436,7 +524,10 @@ def main() -> int:
     ps.add_argument("--package", default="com.example.egui")
     ps.add_argument("--force", action="store_true")
     ps.set_defaults(func=cmd_scaffold)
-    sub.add_parser("api", help="概览 :egui 公开 API 声明").set_defaults(func=cmd_api)
+    api_p = sub.add_parser("api", help="概览 / 校验 :egui 公开 API 声明")
+    api_p.add_argument("--check", action="store_true", help="与 tools/egui-public-api.txt 快照比对")
+    api_p.add_argument("--update", action="store_true", help="更新 tools/egui-public-api.txt 快照")
+    api_p.set_defaults(func=cmd_api)
     args = ap.parse_args()
     try:
         return args.func(args)
