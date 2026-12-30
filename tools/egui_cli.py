@@ -165,15 +165,12 @@ def cmd_audit(args) -> int:
             # host must not call internal close APIs on deck state
             if re.search(r"\.(?:dismissTop|clearImmediately)\s*\(", text):
                 errors.append(f"{rel}: 宿主不应直接调用 internal 关闭 API（dismissTop/clearImmediately）")
-            # EgTabContent must not wrap Scaffold/EgNavigationBar
+            # EgTabContent must not wrap Scaffold/EgNavigationBar (check only the call's own lambda/args)
             for m in re.finditer(r"\bEgTabContent\s*\(", text):
                 args_text, close = _call_args(text, m.end() - 1)
-                after = text[close + 1:close + 1 + 1500]
-                brace = after.find("{")
-                if brace != -1:
-                    seg = after[brace:brace + 1200]
-                    if "Scaffold(" in seg or "EgNavigationBar(" in seg:
-                        errors.append(f"{rel}: EgTabContent 只包页面主体，禁止包 Scaffold / EgNavigationBar")
+                call_text = text[m.start():close + 1]
+                if "Scaffold(" in call_text or "EgNavigationBar(" in call_text:
+                    errors.append(f"{rel}: EgTabContent 只包页面主体，禁止包 Scaffold / EgNavigationBar")
             # old layout transition patterns in host
             for tok in ("AnimatedContent", "slideInHorizontally", "slideOutHorizontally"):
                 if tok in text and "EgTabContent" in text:

@@ -44,7 +44,7 @@ Android 消费方所需的 7 个必要模块，每个都包含根模块元数据
 
 其余第三方依赖（AndroidX、Jetpack Compose、Material Color Utilities、NavigationEvent 等）由宿主的 `google()` / `mavenCentral()` 解析。
 
-## 3. 0.24.1 SDK 要点（附 egui CLI）
+## 3. 0.24.2 SDK 要点（附 egui CLI）
 
 - **牌堆：上滑只滚卡片内容**：卡身上滑绝不移动整卡、绝不切换队列、绝不关闭；纵向事件全部放行给卡内正文 `verticalScroll`，rows 多时可上下滚动，底部 Cancel / Confirm 固定卡底。
 - **牌堆：竖版卡牌比例**：`EgTokens.PopupCardAspectRatio = 0.70f`（宽/高，扑克牌比例），卡片做长；背景堆叠卡同尺寸缩放。
@@ -56,7 +56,7 @@ Android 消费方所需的 7 个必要模块，每个都包含根模块元数据
 - **所有弹窗只走 EgPopupDeck**：SDK 自身仅 `EgPopupDeck` 提供弹窗 UI（无 GlassDialog / AlertDialog）。
 - **主题色（默认绿色 `#36D167`）**：`EgTheme` / `rememberEgThemeController` / `EgThemeColor` / `EgColorMode`；7 套固定预设 + `EgThemeColor.System` 跟随系统主题色（keyColor=null 平台动态取色）；`EgColorMode.System/Light/Dark` 夜间 / 日间 / 跟随系统切换。
 - **默认底部悬浮玻璃导航栏**：`EgNavigationBar(items, selectedIndex, onSelect, modifier, backdrop)` + `EgNavItem`，上游 `GlassNavigationBar` 薄封装（直接映射 `GlassNavigationItem` 调用上游，仅额外 480dp 最大宽度 + 16dp 边距）。
-- **Tab 切页转场**：`EgTabContent(selectedIndex, modifier, content)`，0.24.1 常驻页面缓存 + `graphicsLayer` 整页平移（旧页 1/4 视差、缩放退后，300ms）+ `hideFromAccessibility` 语义隔离；不重建页面、无布局型转场、无无障碍事件风暴、无淡变 / 黑闪 / 重影。
+- **Tab 切页转场**：`EgTabContent(selectedIndex, modifier, content)`，0.24.2 常驻页面缓存 + `graphicsLayer` 整页平移（旧页 1/4 视差、缩放退后，300ms）+ `hideFromAccessibility` 语义隔离；不重建页面、无布局型转场、无无障碍事件风暴、无淡变 / 黑闪 / 重影。
 - **程序化展开**：`expandTop()` / `collapseExpanded()` / 返回键；横条上滑展开已移除。
 - **纯 UI 面板**：`EgEglcPanel` 与 `EgEgmPanel` 的状态、回调与文案全部由宿主注入，不包含任何 IO / 网络 / 进程调用；`EgEglcPanel` 日志列表为有界高度 `LazyColumn` 懒加载（`EgEglcLogListMaxHeight = 420.dp`、`key = { it.id }`）；`EgEgmPanel` 不展示 ADB 转发相关内容（`EgEgmPanelState` 无 `adbCommand` / `connectionHint`，`EgEgmPanelTexts` 14 字段）。
 
