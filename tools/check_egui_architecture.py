@@ -885,6 +885,11 @@ def group_h() -> None:
     check("Modifier.align(Alignment.BottomCenter)" in sg_tmpl and "NavClearance" in sg_tmpl and "WindowInsets.systemBars" in sg_tmpl,
           "egui scaffold 模板使用根级 Box + Alignment.BottomCenter overlay 与单份 NavClearance + systemBars",
           "egui scaffold 模板缺少 overlay 导航栏 / 单份余量")
+    sg_imports = ["import top.yukonga.miuix.kmp.blur.layerBackdrop", "import top.yukonga.miuix.kmp.icon.symbol.HomeScreen", "import top.yukonga.miuix.kmp.icon.symbol.AppSettings"]
+    miss_imp = [i for i in sg_imports if i not in sg_tmpl]
+    check(not miss_imp and "import androidx.compose.foundation.layout.calculateBottomPadding" not in sg_tmpl,
+          "egui scaffold 模板导入完整（layerBackdrop / HomeScreen / AppSettings，无无效 PaddingValues 扩展导入）",
+          f"egui scaffold 模板导入缺失或无效: {miss_imp}")
     sg_code = "\n".join(l for l in sg_tmpl.splitlines() if not l.strip().startswith(("*", "/**", "//")))
     check("bottomBar =" not in sg_code and not re.search(r"(?<![A-Za-z0-9_])Scaffold\s*\(", sg_code) and "basic.Scaffold" not in sg_tmpl,
           "egui scaffold 模板不含 Scaffold(bottomBar) 占位布局", "egui scaffold 模板仍使用 Scaffold / bottomBar")
