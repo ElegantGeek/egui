@@ -37,7 +37,7 @@ egui api --update                         # 显式更新公开 API 快照
 | `tools/check_egui_architecture.py` | 架构检查（A–H 组：上游 Miuix 完整性 / 模块与 Eg 命名边界 / 导航栏 / 主题 / 牌堆与面板 / 仓库纯度 / 版本与打包 / 文档一致） |
 | `tools/egui_cli.py` | 配套 `egui` CLI（audit 检查代码前剥离注释与字符串，避免误报） |
 | `tools/egui-public-api.txt` | `:egui` 公开 API 声明快照，`egui api --check` 校验 |
-| `.github/workflows/` | GitHub Actions：`ci.yml`（架构/API 检查 + Android/Compose UI 测试）与 `release.yml`（tag 发版） |
+| `.github/workflows/` | GitHub Actions：`ci.yml`（架构/API 检查 + Android/Compose UI 测试）与 `release.yml`（手动触发、按 tag 发版） |
 | `tools/package_egui_maven.py` | 打包 `EGUI-0.25.0-maven.zip`（EGUI + 7 个上游 Miuix 必要模块） |
 | `tools/SDK-MAVEN-README.md` | Maven zip 内接入说明模板 |
 | `AGENTS.md` | 仓库开发规则（上游 1:1、只做 `:egui` 加法、无 Demo/APK） |
