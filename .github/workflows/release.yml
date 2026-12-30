@@ -1,9 +1,12 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v0.25.0)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -15,6 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag }}
           fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
@@ -45,9 +49,11 @@ jobs:
           python3 tools/package_egui_maven.py --out-dir dist --staging-dir build/maven-repack
       - name: Assemble release assets
         id: assets
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${TAG#v}"
           DIST="egui-build-dist"
           mkdir -p "$DIST"
           cp "dist/EGUI-${VERSION}-maven.zip" "$DIST/"
@@ -58,13 +64,14 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
           VERSION: ${{ steps.assets.outputs.version }}
         run: |
           set -euo pipefail
           DIST="egui-build-dist"
-          gh release view "v${VERSION}" >/dev/null 2>&1 || \
-            gh release create "v${VERSION}" --title "EGUI ${VERSION}" --notes-file "${DIST}/EGUI-CHANGELOG-v${VERSION}.md"
-          gh release upload "v${VERSION}" \
+          gh release view "${TAG}" >/dev/null 2>&1 || \
+            gh release create "${TAG}" --verify-tag --title "EGUI ${VERSION}" --notes-file "${DIST}/EGUI-CHANGELOG-v${VERSION}.md"
+          gh release upload "${TAG}" \
             "${DIST}/EGUI-${VERSION}-maven.zip" \
             "${DIST}/EGUI-${VERSION}-src.zip" \
             "${DIST}/EGUI-CHANGELOG-v${VERSION}.md" \
