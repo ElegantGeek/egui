@@ -205,7 +205,8 @@ def cmd_audit(args) -> int:
     return 0 if not errors else 1
 
 
-SG_TEMPLATE = '''package __PKG__
+SG_TEMPLATE = '''// 依赖坐标：com.elegantgeek.egui:egui:__VERSION__（自包含 Maven：EGUI-__VERSION__-maven.zip）
+package __PKG__
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
@@ -385,7 +386,7 @@ def cmd_scaffold(args) -> int:
     if kt.exists() and not args.force:
         print(f"refuse to overwrite {kt} (use --force)", file=sys.stderr)
         return 2
-    kt.write_text(SG_TEMPLATE.replace("__PKG__", pkg))
+    kt.write_text(SG_TEMPLATE.replace("__PKG__", pkg).replace("__VERSION__", sdk_version()))
     rd.write_text(README_TEMPLATE.replace("__VERSION__", sdk_version()))
     print(f"generated: {kt}")
     print(f"generated: {rd}")
