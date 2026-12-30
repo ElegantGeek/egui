@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-37.2
+            build-tools;37.0.0
+            platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify, build and publish local Maven
+        run: |
+          python3 tools/check_egui_architecture.py
+          python3 tools/egui_cli.py api --check
+          chmod +x gradlew
+          ./gradlew :egui:testAndroidHostTest :egui:desktopTest --no-daemon --console=plain
+          ./gradlew -Prelease \
+            :miuix-core:publishAllPublicationsToLocalRepository \
+            :miuix-squircle:publishAllPublicationsToLocalRepository \
+            :miuix-material:publishAllPublicationsToLocalRepository \
+            :miuix-icons-symbol:publishAllPublicationsToLocalRepository \
+            :miuix-ui:publishAllPublicationsToLocalRepository \
+            :miuix-blur:publishAllPublicationsToLocalRepository \
+            :miuix-glass:publishAllPublicationsToLocalRepository \
+            :egui:publishAllPublicationsToLocalRepository --no-daemon --console=plain
+          python3 tools/package_egui_maven.py --out-dir dist --staging-dir build/maven-repack
+      - name: Assemble release assets
+        id: assets
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          DIST="egui-build-dist"
+          mkdir -p "$DIST"
+          cp "dist/EGUI-${VERSION}-maven.zip" "$DIST/"
+          git archive --format=zip --prefix=egui/ -o "$DIST/EGUI-${VERSION}-src.zip" HEAD
+          printf '# EGUI %s Changelog\n\n%s\n' "$VERSION" "$(git log -1 --pretty=%B)" > "$DIST/EGUI-CHANGELOG-v${VERSION}.md"
+          (cd "$DIST" && sha256sum "EGUI-${VERSION}-maven.zip" "EGUI-${VERSION}-src.zip" "EGUI-CHANGELOG-v${VERSION}.md" > "EGUI-SHA256SUMS-v${VERSION}.txt")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.assets.outputs.version }}
+        run: |
+          set -euo pipefail
+          DIST="egui-build-dist"
+          gh release view "v${VERSION}" >/dev/null 2>&1 || \
+            gh release create "v${VERSION}" --title "EGUI ${VERSION}" --notes-file "${DIST}/EGUI-CHANGELOG-v${VERSION}.md"
+          gh release upload "v${VERSION}" \
+            "${DIST}/EGUI-${VERSION}-maven.zip" \
+            "${DIST}/EGUI-${VERSION}-src.zip" \
+            "${DIST}/EGUI-CHANGELOG-v${VERSION}.md" \
+            "${DIST}/EGUI-SHA256SUMS-v${VERSION}.txt" --clobber
